@@ -1,1 +1,4 @@
 * text=auto eol=lf
+# GitHub Linguist 语言统计口径：与后端、学生端仓库保持一致
+*.uvue linguist-language=Vue
+*.uts linguist-language=TypeScript
