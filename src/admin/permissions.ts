@@ -18,6 +18,17 @@ export const RESTAURANT_ALLOWED_ROLES: readonly AdminRole[] = [
 /** 后端档口、分类、菜品管理 Controller 当前允许的角色。 */
 export const WINDOW_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER', 'RESTAURANT_MANAGER']
 
+/**
+ * 首页公告管理允许的角色。
+ *
+ * 公告是全平台内容，不属于某个餐厅的数据范围，因此只放行总经理与系统管理员；
+ * 餐厅经理维护的 restaurants.notice 是餐厅简介，不是首页公告。
+ */
+export const ANNOUNCEMENT_ALLOWED_ROLES: readonly AdminRole[] = [
+  'GENERAL_MANAGER',
+  'SYSTEM_ADMIN',
+]
+
 /** 页面角色矩阵；路由和侧栏都从该配置派生，避免权限文案分叉。 */
 export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   {
@@ -31,6 +42,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '档口管理',
     description: '维护档口资料、启停状态与营业状态。',
     allowedRoles: WINDOW_ALLOWED_ROLES,
+  },
+  {
+    name: 'announcements',
+    label: '公告管理',
+    description: '发布、编辑与下线学生端首页公告。',
+    allowedRoles: ANNOUNCEMENT_ALLOWED_ROLES,
   },
 ]
 

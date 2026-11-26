@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import {
+  ANNOUNCEMENT_ALLOWED_ROLES,
   CATALOG_ALLOWED_ROLES,
   HOME_ALLOWED_ROLES,
   pageTitle,
@@ -40,6 +41,12 @@ const router = createRouter({
           name: 'window-catalog',
           component: () => import('../views/WindowCatalogView.vue'),
           meta: { allowedRoles: CATALOG_ALLOWED_ROLES },
+        },
+        {
+          path: 'announcements',
+          name: 'announcements',
+          component: () => import('../views/AnnouncementsView.vue'),
+          meta: { allowedRoles: ANNOUNCEMENT_ALLOWED_ROLES },
         },
       ],
     },
