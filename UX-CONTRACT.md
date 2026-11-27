@@ -30,7 +30,7 @@
 
 | Capability     | Canonical owner                                  | Source of truth                                                        | Allowed variants                                      | Verification                         |
 | -------------- | ------------------------------------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------ |
-| Select/Listbox | 原生 `<select>`                                  | 本文件；`src/views/WindowsView.vue`、`src/views/WindowCatalogView.vue` | 固定有限选项；接受系统弹层尺寸与行为                  | 键盘选择、窄屏布局                   |
+| Select/Listbox | 原生 `<select>`                                  | 本文件；`src/pages/windows/WindowsView.vue`、`src/pages/windows/WindowCatalogView.vue` | 固定有限选项；接受系统弹层尺寸与行为                  | 键盘选择、窄屏布局                   |
 | Form           | `FormField.vue` + 语义原生字段                   | 本文件；各业务视图的字段与校验逻辑                                     | 创建/编辑；内联错误；`aria-describedby`；首错焦点     | 缺字段、字段错误、服务错误及输入保留 |
 | Scrollbar      | `src/assets/base.css`                            | `DESIGN.md` 与本文件                                                   | 全局语义颜色；仅允许局部滚动几何差异                  | 桌面/窄屏滚动和系统滚动条可见性      |
 | Toast          | 单一 `ToastHost.vue` / composable                | 本文件；`src/admin/feedback.ts`                                        | 成功/中性信息；关键错误仍显示在页面/对话框            | live region、重复反馈                |

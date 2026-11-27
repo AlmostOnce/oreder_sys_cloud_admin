@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
-import BaseButton from '../components/BaseButton.vue'
-import ConfirmDialog from '../components/ConfirmDialog.vue'
-import FormField from '../components/FormField.vue'
-import ImageUpload from '../components/ImageUpload.vue'
-import TableState from '../components/TableState.vue'
-import { notify } from '../admin/feedback.ts'
+import BaseButton from '../../components/BaseButton.vue'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
+import FormField from '../../components/FormField.vue'
+import ImageUpload from '../../components/ImageUpload.vue'
+import TableState from '../../components/TableState.vue'
+import { notify } from '../../admin/feedback.ts'
 import {
   bindProductImage,
   bindWindowImage,
@@ -24,14 +24,14 @@ import {
   type ProductSaveRequest,
   type CategorySaveRequest,
   type WindowAdmin,
-} from '../api/catalog.ts'
+} from '../../api/catalog.ts'
 import {
   deleteManagedFile,
   imageContentUrl,
   imageUrlUsesFileKey,
   uploadManagedImage,
-} from '../api/files.ts'
-import { ApiError } from '../auth/errors.ts'
+} from '../../api/files.ts'
+import { ApiError } from '../../auth/errors.ts'
 
 const route = useRoute()
 const routeWindowId = computed(() => {

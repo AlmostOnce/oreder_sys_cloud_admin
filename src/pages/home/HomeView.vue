@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { CATALOG_ALLOWED_ROLES, navigationForRole, roleCanAccess } from '../admin/permissions.ts'
-import { roleLabel } from '../auth/policy.ts'
-import { useAuthStore } from '../stores/auth.ts'
+import { CATALOG_ALLOWED_ROLES, navigationForRole, roleCanAccess } from '../../admin/permissions.ts'
+import { roleLabel } from '../../auth/policy.ts'
+import { useAuthStore } from '../../stores/auth.ts'
 
 const auth = useAuthStore()
 const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))

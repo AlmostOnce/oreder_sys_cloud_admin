@@ -80,14 +80,23 @@ src/
 ├── auth/                  # 认证、请求、错误、令牌存储
 ├── components/            # 按钮、字段、确认框、图片选择、表格状态、Toast
 ├── layouts/AdminLayout.vue
+├── pages/                 # 页面按业务模块分组；模块私有组件放 <模块>/components/
+│   ├── auth/LoginView.vue
+│   ├── home/HomeView.vue
+│   ├── restaurants/RestaurantsView.vue
+│   ├── windows/WindowsView.vue
+│   ├── windows/WindowCatalogView.vue
+│   ├── announcements/AnnouncementsView.vue
+│   ├── error/ForbiddenView.vue
+│   └── error/NotFoundView.vue
 ├── router/index.ts        # 路由、身份恢复和角色门禁
 ├── stores/auth.ts         # 不含 JWT 的认证视图状态
-├── views/                 # 登录、概览、餐厅、档口、档口菜单、403、404
 └── assets/
     ├── tokens.css         # 登录及运营 token 唯一值来源
     ├── base.css           # 全局焦点、基础样式和减少动态偏好
     ├── main.css           # 既有登录页样式
-    └── operations.css     # 仅作用于 .operations-theme 的运营样式
+    ├── operations.css     # 仅作用于 .operations-theme 的运营样式
+    └── element-plus.css   # Element Plus 组件变量桥接到 --ops-* 令牌
 ```
 
 ## 7. 图片更换链路

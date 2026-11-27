@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ApiError } from '../auth/errors.ts'
-import type { Captcha } from '../auth/contracts.ts'
-import { authSession } from '../auth/runtime.ts'
-import { useAuthStore } from '../stores/auth.ts'
+import { ApiError } from '../../auth/errors.ts'
+import type { Captcha } from '../../auth/contracts.ts'
+import { authSession } from '../../auth/runtime.ts'
+import { useAuthStore } from '../../stores/auth.ts'
 
 const route = useRoute()
 const router = useRouter()

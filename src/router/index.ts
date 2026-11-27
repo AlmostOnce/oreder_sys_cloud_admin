@@ -12,7 +12,7 @@ import { useAuthStore } from '../stores/auth.ts'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    { path: '/login', name: 'login', component: () => import('../views/LoginView.vue') },
+    { path: '/login', name: 'login', component: () => import('../pages/auth/LoginView.vue') },
     {
       path: '/',
       component: () => import('../layouts/AdminLayout.vue'),
@@ -21,31 +21,31 @@ const router = createRouter({
         {
           path: '',
           name: 'home',
-          component: () => import('../views/HomeView.vue'),
+          component: () => import('../pages/home/HomeView.vue'),
           meta: { allowedRoles: HOME_ALLOWED_ROLES },
         },
         {
           path: 'restaurants',
           name: 'restaurants',
-          component: () => import('../views/RestaurantsView.vue'),
+          component: () => import('../pages/restaurants/RestaurantsView.vue'),
           meta: { allowedRoles: RESTAURANT_ALLOWED_ROLES },
         },
         {
           path: 'windows',
           name: 'windows',
-          component: () => import('../views/WindowsView.vue'),
+          component: () => import('../pages/windows/WindowsView.vue'),
           meta: { allowedRoles: CATALOG_ALLOWED_ROLES },
         },
         {
           path: 'windows/:windowId/catalog',
           name: 'window-catalog',
-          component: () => import('../views/WindowCatalogView.vue'),
+          component: () => import('../pages/windows/WindowCatalogView.vue'),
           meta: { allowedRoles: CATALOG_ALLOWED_ROLES },
         },
         {
           path: 'announcements',
           name: 'announcements',
-          component: () => import('../views/AnnouncementsView.vue'),
+          component: () => import('../pages/announcements/AnnouncementsView.vue'),
           meta: { allowedRoles: ANNOUNCEMENT_ALLOWED_ROLES },
         },
       ],
@@ -53,12 +53,12 @@ const router = createRouter({
     {
       path: '/forbidden',
       name: 'forbidden',
-      component: () => import('../views/ForbiddenView.vue'),
+      component: () => import('../pages/error/ForbiddenView.vue'),
     },
     {
       path: '/:pathMatch(.*)*',
       name: 'not-found',
-      component: () => import('../views/NotFoundView.vue'),
+      component: () => import('../pages/error/NotFoundView.vue'),
     },
   ],
 })

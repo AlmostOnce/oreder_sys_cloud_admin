@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import BaseButton from '../components/BaseButton.vue'
-import ConfirmDialog from '../components/ConfirmDialog.vue'
-import FormField from '../components/FormField.vue'
-import TableState from '../components/TableState.vue'
-import { notify } from '../admin/feedback.ts'
+import BaseButton from '../../components/BaseButton.vue'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
+import FormField from '../../components/FormField.vue'
+import TableState from '../../components/TableState.vue'
+import { notify } from '../../admin/feedback.ts'
 import {
   createWindow,
   disableWindow,
@@ -13,10 +13,10 @@ import {
   updateWindow,
   type WindowAdmin,
   type WindowSaveRequest,
-} from '../api/catalog.ts'
-import { listRestaurants, type RestaurantAdmin } from '../api/restaurants.ts'
-import { ApiError } from '../auth/errors.ts'
-import { useAuthStore } from '../stores/auth.ts'
+} from '../../api/catalog.ts'
+import { listRestaurants, type RestaurantAdmin } from '../../api/restaurants.ts'
+import { ApiError } from '../../auth/errors.ts'
+import { useAuthStore } from '../../stores/auth.ts'
 
 const auth = useAuthStore()
 const route = useRoute()

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import BaseButton from '../components/BaseButton.vue'
-import ConfirmDialog from '../components/ConfirmDialog.vue'
-import FormField from '../components/FormField.vue'
-import TableState from '../components/TableState.vue'
-import { notify } from '../admin/feedback.ts'
+import BaseButton from '../../components/BaseButton.vue'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
+import FormField from '../../components/FormField.vue'
+import TableState from '../../components/TableState.vue'
+import { notify } from '../../admin/feedback.ts'
 import {
   createAnnouncement,
   listAnnouncements,
@@ -12,8 +12,8 @@ import {
   publishAnnouncement,
   updateAnnouncement,
   type AnnouncementAdmin,
-} from '../api/announcements.ts'
-import { ApiError } from '../auth/errors.ts'
+} from '../../api/announcements.ts'
+import { ApiError } from '../../auth/errors.ts'
 
 /** 表单内部值：datetime-local 输入以空串表示"未填写"，提交时再转成 null。 */
 interface FormValues {
