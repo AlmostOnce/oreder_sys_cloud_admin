@@ -48,6 +48,18 @@ export const REVIEW_ALLOWED_ROLES: readonly AdminRole[] = [
   'GENERAL_MANAGER',
 ]
 
+/**
+ * 售后工单允许的角色。
+ *
+ * 与支持管理接口的角色表达式一致：餐厅经理处理本餐厅用餐问题，总经理处理全平台，
+ * 系统管理员只处理软件问题；档口负责人不参与工单处理。
+ */
+export const TICKET_ALLOWED_ROLES: readonly AdminRole[] = [
+  'RESTAURANT_MANAGER',
+  'GENERAL_MANAGER',
+  'SYSTEM_ADMIN',
+]
+
 /** 页面角色矩阵；路由和侧栏都从该配置派生，避免权限文案分叉。 */
 export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   {
@@ -79,6 +91,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '评价管理',
     description: '按档口查看学生评价与讨论，回复官方说明并隐藏违规内容。',
     allowedRoles: REVIEW_ALLOWED_ROLES,
+  },
+  {
+    name: 'tickets',
+    label: '售后工单',
+    description: '受理学生反馈，公开回复、记录内部备注并在处理完成后关闭工单。',
+    allowedRoles: TICKET_ALLOWED_ROLES,
   },
   {
     name: 'announcements',

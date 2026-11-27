@@ -8,6 +8,7 @@ import {
   REFUND_ALLOWED_ROLES,
   RESTAURANT_ALLOWED_ROLES,
   REVIEW_ALLOWED_ROLES,
+  TICKET_ALLOWED_ROLES,
 } from '../admin/permissions.ts'
 import { ADMIN_ROLE_CODES } from '../auth/policy.ts'
 import { useAuthStore } from '../stores/auth.ts'
@@ -62,6 +63,12 @@ const router = createRouter({
           name: 'reviews',
           component: () => import('../pages/reviews/ReviewsView.vue'),
           meta: { allowedRoles: REVIEW_ALLOWED_ROLES },
+        },
+        {
+          path: 'tickets',
+          name: 'tickets',
+          component: () => import('../pages/tickets/TicketsView.vue'),
+          meta: { allowedRoles: TICKET_ALLOWED_ROLES },
         },
         {
           path: 'announcements',
