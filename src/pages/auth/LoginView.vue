@@ -1,50 +1,63 @@
 <template>
   <main class="login-page">
-    <section class="login-story" aria-labelledby="brand-title">
-      <div class="story-topline">
+    <section class="login-brief" aria-labelledby="brand-title">
+      <header class="brief-brand">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
         <span>校园点餐 · 运营管理</span>
+      </header>
+
+      <div class="brief-copy">
+        <h1 id="brand-title">运营管理端</h1>
+        <p>按岗位划分餐厅、档口与平台范围。登录后只进入你负责的部分，角色不能在前端切换。</p>
       </div>
 
-      <div class="story-copy">
-        <p class="eyebrow">档口、菜单与公告</p>
-        <h1 id="brand-title">档口、菜单、公告，<br />一处管理。</h1>
-        <p class="story-description">
-          统一管理档口、菜单与订单。登录后根据你的岗位权限进入运营工作台。
-        </p>
-      </div>
+      <ul class="role-list" aria-label="岗位与可见范围">
+        <li class="role-row">
+          <span class="role-index" aria-hidden="true">01</span>
+          <span class="role-body">
+            <strong>档口负责人</strong>
+            <small>菜单、库存与取餐核销</small>
+          </span>
+          <span class="role-scope">本档口</span>
+        </li>
+        <li class="role-row">
+          <span class="role-index" aria-hidden="true">02</span>
+          <span class="role-body">
+            <strong>餐厅经理</strong>
+            <small>档口、退款与评价</small>
+          </span>
+          <span class="role-scope">本餐厅</span>
+        </li>
+        <li class="role-row">
+          <span class="role-index" aria-hidden="true">03</span>
+          <span class="role-body">
+            <strong>总经理</strong>
+            <small>经营报表与优惠券</small>
+          </span>
+          <span class="role-scope">全平台</span>
+        </li>
+        <li class="role-row">
+          <span class="role-index" aria-hidden="true">04</span>
+          <span class="role-body">
+            <strong>系统管理员</strong>
+            <small>账号、工单与公告</small>
+          </span>
+          <span class="role-scope">平台治理</span>
+        </li>
+      </ul>
 
-      <div class="story-ticket" aria-label="出餐窗口票据示意">
-        <div class="ticket-head">
-          <span>出餐窗口</span>
-          <span>一号食堂 · 3 号窗口</span>
-        </div>
-        <div class="ticket-body">
-          <div class="ticket-code">
-            <span>取餐码</span>
-            <strong>102304</strong>
-          </div>
-          <div class="ticket-meta">
-            <span class="ticket-status">待取餐</span>
-            <span>2 份</span>
-          </div>
-        </div>
-        <div class="ticket-foot">取餐时向窗口出示此码</div>
-      </div>
-
-      <p class="story-footer">校园点餐管理平台 <span>·</span> 内部运营入口</p>
+      <p class="brief-footer">内部运营入口 · 账号由系统管理员开通</p>
     </section>
 
     <section class="login-panel" aria-labelledby="login-title">
       <div class="panel-inner">
         <div class="mobile-brand">
           <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-          食堂运营平台
+          校园点餐 · 运营管理
         </div>
         <div class="form-heading">
-          <p class="eyebrow">内部入口</p>
           <h2 id="login-title">登录管理端</h2>
-          <p>使用你的运营账号继续</p>
+          <p>使用十位用户号或邮箱进入你负责的工作区</p>
         </div>
 
         <form
@@ -83,7 +96,7 @@
               class="field-hint"
               :class="{ 'error-text': accountError }"
               aria-live="polite"
-              >{{ accountError || '使用十位用户号或邮箱登录，昵称仅用于展示' }}</span
+              >{{ accountError || '十位用户号或邮箱，昵称不能用于登录' }}</span
             >
           </div>
 
@@ -194,10 +207,13 @@
         </form>
 
         <div class="security-note">
-          <span class="security-shield" aria-hidden="true"></span
-          ><span>身份由服务端校验<br /><small>仅授权运营账号可以进入管理端</small></span>
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <rect x="4" y="8.5" width="12" height="8" rx="2" />
+            <path d="M7 8.5V6a3 3 0 016 0v2.5" />
+          </svg>
+          <span>仅限授权运营账号，登录记录会留存</span>
         </div>
-        <p class="panel-footer">遇到登录问题？请联系系统管理员</p>
+        <p class="panel-footer">忘记密码或账号被停用，请联系系统管理员</p>
       </div>
     </section>
   </main>
@@ -365,41 +381,27 @@ function messageFor(error: unknown): string {
 /* 页面私有样式：仅作用于本页面，公共布局与共享元素样式保留在 src/assets 中。 */
 .login-page {
   display: grid;
-  grid-template-columns: minmax(360px, 1.05fr) minmax(480px, 0.95fr);
+  grid-template-columns: minmax(0, 1.12fr) minmax(430px, 0.88fr);
   min-height: 100vh;
-  padding: 24px;
-  gap: 24px;
-  background: var(--color-background);
+  background: var(--color-surface);
 }
 
-.login-story {
-  position: relative;
+.login-brief {
   display: flex;
-  min-height: calc(100vh - 48px);
+  min-height: 100vh;
   flex-direction: column;
-  overflow: hidden;
-  padding: clamp(32px, 4vw, 56px);
-  border-radius: var(--radius-panel);
-  color: #fff;
-  background: var(--color-panel);
+  padding: clamp(28px, 3.5vw, 48px) clamp(32px, 5vw, 72px);
+  border-right: 1px solid #ded8c9;
+  background: #f2eee3;
 }
 
-.story-topline,
-.story-copy,
-.story-ticket,
-.story-footer {
-  position: relative;
-  z-index: 1;
-}
-
-.story-topline {
+.brief-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: #a9bab3;
-  font-size: 12px;
+  gap: 12px;
+  color: var(--color-panel);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0;
 }
 
 .brand-mark {
@@ -411,16 +413,15 @@ function messageFor(error: unknown): string {
   justify-content: center;
   gap: 2px;
   flex: 0 0 auto;
-  border: 1px solid rgb(255 255 255 / 18%);
   border-radius: var(--radius-control);
-  background: var(--color-brand);
+  background: var(--color-panel);
 }
 
 .brand-mark span {
   width: 3px;
   height: 12px;
   border-radius: 2px;
-  background: #fff;
+  background: #f2eee3;
 }
 
 .brand-mark span:nth-child(2) {
@@ -431,144 +432,95 @@ function messageFor(error: unknown): string {
   height: 8px;
 }
 
-.story-copy {
-  max-width: 560px;
-  margin: clamp(48px, 9vh, 96px) 0 40px;
+.brief-copy {
+  max-width: 540px;
+  margin: clamp(48px, 9vh, 96px) 0 0;
 }
 
-.eyebrow {
-  margin: 0 0 12px;
-  color: var(--color-muted);
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-.story-copy .eyebrow {
-  color: #d4b06a;
-}
-
-.story-copy h1 {
+.brief-copy h1 {
   margin: 0;
-  font-size: clamp(34px, 3.4vw, 48px);
+  color: var(--color-panel);
+  font-size: clamp(36px, 4vw, 56px);
   font-weight: 600;
   letter-spacing: -0.02em;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
-.story-description {
-  max-width: 400px;
+.brief-copy p {
+  max-width: 460px;
   margin: 20px 0 0;
-  color: #b8c7c0;
+  color: #5c6b64;
   font-size: 14px;
-  line-height: 1.8;
+  line-height: 1.9;
 }
 
-.story-ticket {
-  max-width: 340px;
-  margin-top: auto;
-  padding: 20px;
-  border-radius: 16px;
-  color: var(--color-ink);
-  background: #f7f3e8;
-  box-shadow: 0 18px 40px rgb(0 0 0 / 16%);
+.role-list {
+  max-width: 560px;
+  margin: 48px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.ticket-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 14px;
-  border-bottom: 1px dashed rgb(37 43 41 / 22%);
-  color: var(--color-muted);
-  font-size: 12px;
-}
-
-.ticket-head span:first-child {
-  color: var(--color-ink);
-  font-weight: 500;
-}
-
-.ticket-body {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 18px 0 16px;
-}
-
-.ticket-code span {
-  display: block;
-  margin-bottom: 4px;
-  color: var(--color-muted);
-  font-size: 12px;
-}
-
-.ticket-code strong {
-  font-family: var(--font-mono);
-  font-size: 40px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.04em;
-  line-height: 1.1;
-}
-
-.ticket-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  color: var(--color-muted);
-  font-size: 12px;
-}
-
-.ticket-status {
-  display: inline-flex;
+.role-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
-  color: var(--color-success);
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid #ded8c9;
+}
+
+.role-row:last-child {
+  border-bottom: 1px solid #ded8c9;
+}
+
+.role-index {
+  color: #8b8f86;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.role-body strong {
+  display: block;
+  color: #1f2a26;
+  font-size: 14px;
   font-weight: 500;
 }
 
-.ticket-status::before {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentcolor;
-  content: '';
-}
-
-.ticket-foot {
-  padding-top: 12px;
-  border-top: 1px dashed rgb(37 43 41 / 22%);
-  color: var(--color-muted);
+.role-body small {
+  display: block;
+  margin-top: 2px;
+  color: #6b756f;
   font-size: 12px;
+  line-height: 1.6;
 }
 
-.story-footer {
-  margin-top: 24px;
-  color: #93a7a0;
+.role-scope {
+  color: #6b5a33;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.brief-footer {
+  margin: auto 0 0;
+  padding-top: 32px;
+  color: #8b8f86;
   font-size: 12px;
-}
-
-.story-footer span {
-  padding: 0 4px;
-  color: #d4b06a;
 }
 
 .login-panel {
-  display: grid;
-  min-height: calc(100vh - 48px);
-  place-items: center;
-  padding: 32px 24px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
+  display: flex;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  padding: 48px clamp(24px, 5vw, 72px);
   background: var(--color-surface);
 }
 
 .panel-inner {
-  width: min(100%, 390px);
+  width: min(100%, 380px);
 }
 
 .mobile-brand {
@@ -576,25 +528,22 @@ function messageFor(error: unknown): string {
 }
 
 .form-heading {
-  margin-bottom: 28px;
-}
-
-.form-heading .eyebrow {
-  margin-bottom: 8px;
+  margin-bottom: 32px;
 }
 
 .form-heading h2 {
   margin: 0;
-  color: var(--color-ink);
-  font-size: 26px;
+  color: var(--color-panel);
+  font-size: 32px;
   font-weight: 500;
   letter-spacing: -0.01em;
 }
 
 .form-heading > p:last-child {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   color: var(--color-muted);
   font-size: 14px;
+  line-height: 1.6;
 }
 
 .login-form {
@@ -876,65 +825,41 @@ function messageFor(error: unknown): string {
 .security-note {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 24px;
-  color: var(--color-ink);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.security-note small {
+  gap: 8px;
+  margin-top: 28px;
   color: var(--color-muted);
-  font-size: 11px;
-  font-weight: 400;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
-.security-shield {
-  position: relative;
-  display: block;
-  width: 28px;
-  height: 30px;
+.security-note svg {
+  width: 16px;
+  height: 16px;
   flex: 0 0 auto;
-  border: 1.5px solid var(--color-border);
-  border-radius: 8px;
-}
-
-.security-shield::after {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  width: 8px;
-  height: 5px;
-  border-bottom: 1.5px solid var(--color-success);
-  border-left: 1.5px solid var(--color-success);
-  content: '';
-  transform: rotate(-45deg);
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
 .panel-footer {
-  margin: 28px 0 0;
+  margin: 10px 0 0;
   color: var(--color-muted);
   font-size: 12px;
-  text-align: center;
+  line-height: 1.6;
 }
 
 @media (max-width: 980px) {
   .login-page {
-    grid-template-columns: minmax(300px, 0.9fr) minmax(420px, 1.1fr);
-    padding: 16px;
-    gap: 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 0.92fr);
   }
 
-  .login-story,
-  .login-panel {
-    min-height: calc(100vh - 32px);
-  }
-
-  .login-story {
+  .login-brief {
     padding: 32px;
   }
 
-  .story-copy h1 {
+  .brief-copy h1 {
     font-size: 36px;
   }
 }
@@ -943,17 +868,14 @@ function messageFor(error: unknown): string {
   .login-page {
     display: block;
     min-height: 100svh;
-    padding: 16px;
   }
 
-  .login-story {
+  .login-brief {
     display: none;
   }
 
   .login-panel {
-    display: flex;
-    min-height: calc(100svh - 32px);
-    align-items: center;
+    min-height: 100svh;
     padding: 32px 24px;
   }
 
@@ -967,6 +889,7 @@ function messageFor(error: unknown): string {
     align-items: center;
     gap: 10px;
     margin-bottom: 40px;
+    color: var(--color-panel);
     font-size: 13px;
     font-weight: 500;
   }
@@ -978,15 +901,8 @@ function messageFor(error: unknown): string {
 }
 
 @media (max-width: 480px) {
-  .login-page {
-    padding: 0;
-  }
-
   .login-panel {
-    min-height: 100svh;
     padding: 28px 22px;
-    border: 0;
-    border-radius: 0;
   }
 
   .form-heading {
