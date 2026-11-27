@@ -9,8 +9,12 @@
       <BaseButton v-if="canCreate" @click="openForm()">新建档口</BaseButton>
     </section>
 
+    <p v-if="restaurantsError" class="ops-inline-note" role="alert">
+      {{ restaurantsError }}；已授权档口仍可查看和编辑。
+      <BaseButton variant="quiet" @click="loadRecords">重试</BaseButton>
+    </p>
     <p
-      v-if="isRestaurantManager && restaurants.length === 0 && !loading && !loadError"
+      v-else-if="isRestaurantManager && restaurants.length === 0 && !loading && !loadError"
       class="ops-inline-note"
     >
       当前账号没有可选择的新建餐厅范围；仍可维护已授权的档口。
@@ -324,6 +328,8 @@ const restaurants = ref<RestaurantAdmin[]>([])
 const loading = ref(true)
 /** 列表级错误文案；非空时展示重试入口。 */
 const loadError = ref('')
+/** 餐厅候选加载失败文案；只影响新建档口，不影响已加载的档口列表。 */
+const restaurantsError = ref('')
 /** 本地关键词，初始值取自 URL，便于刷新后保留筛选。 */
 const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '')
 const formDialog = ref<HTMLDialogElement | null>(null)
@@ -346,8 +352,10 @@ let loadSequence = 0
 
 /** 只有餐厅经理可以新建档口；服务端仍会再次校验。 */
 const isRestaurantManager = computed(() => auth.profile?.roleCode === 'RESTAURANT_MANAGER')
-/** 新建入口还需要至少一个可选餐厅，避免打开空表单。 */
-const canCreate = computed(() => isRestaurantManager.value && restaurants.value.length > 0)
+/** 新建入口还需要至少一个可选餐厅；候选加载失败时同样禁用，避免打开无法选择归属的空表单。 */
+const canCreate = computed(
+  () => isRestaurantManager.value && restaurants.value.length > 0 && !restaurantsError.value,
+)
 const form = reactive({
   restaurantId: null as number | null,
   windowCode: '',
@@ -374,26 +382,43 @@ const disableDescription = computed(
     '”。这不会删除档口或菜单记录；如无法停用，请查看服务端返回的关联业务约束。',
 )
 
-/** 只读取对当前角色有意义的范围数据，档口负责人不调用餐厅列表接口。 */
+/**
+ * 加载档口列表与餐厅候选。
+ *
+ * 两次请求用 allSettled 分别结算：档口列表决定页面是否可用，餐厅候选只服务新建表单。
+ * 若餐厅候选超时或返回 5xx，只禁用“新建档口”并给出局部提示，已加载的档口仍可查看、编辑和停用；
+ * 反之档口列表失败才算整页失败，此时保留重试入口且不展示可能过期的餐厅候选。
+ * 并发场景用递增序号丢弃过期响应，避免旧请求覆盖新数据。
+ */
 async function loadRecords(): Promise<void> {
   const currentSequence = ++loadSequence
   loading.value = true
   loadError.value = ''
+  restaurantsError.value = ''
   const roleCode = auth.profile?.roleCode
-  try {
-    const [windowRows, restaurantRows] = await Promise.all([
-      listWindows(),
-      roleCode === 'RESTAURANT_MANAGER' ? listRestaurants() : Promise.resolve([]),
-    ])
-    if (currentSequence !== loadSequence) return
-    windows.value = windowRows
-    restaurants.value = restaurantRows
-  } catch (error) {
-    if (currentSequence !== loadSequence) return
-    loadError.value = errorMessage(error, '档口列表加载失败，请重试。')
-  } finally {
-    if (currentSequence === loadSequence) loading.value = false
+  const [windowResult, restaurantResult] = await Promise.allSettled([
+    listWindows(),
+    roleCode === 'RESTAURANT_MANAGER' ? listRestaurants() : Promise.resolve([]),
+  ])
+  if (currentSequence !== loadSequence) return
+  if (windowResult.status === 'fulfilled') {
+    windows.value = windowResult.value
+  } else {
+    loadError.value = errorMessage(windowResult.reason, '档口列表加载失败，请重试。')
   }
+  if (restaurantResult.status === 'fulfilled') {
+    restaurants.value = restaurantResult.value
+  } else {
+    // 候选失败时清空旧数据，防止用上一次的餐厅列表创建出错归属的档口。
+    restaurants.value = []
+    if (roleCode === 'RESTAURANT_MANAGER') {
+      restaurantsError.value = errorMessage(
+        restaurantResult.reason,
+        '暂时无法读取可选餐厅，新建档口已暂时不可用',
+      )
+    }
+  }
+  loading.value = false
 }
 
 /** 本地筛选仅作用于服务端已返回的可见档口，并同步到 URL。 */
