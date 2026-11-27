@@ -8,31 +8,30 @@
 
 .submit-button {
   display: flex;
-  min-height: 50px;
+  min-height: 44px;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 0 18px;
+  gap: 8px;
+  padding: 0 16px;
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-control);
   color: #fff;
   background: var(--color-primary);
   font-size: 14px;
-  font-weight: 650;
+  font-weight: 500;
   cursor: pointer;
   transition:
     background-color 140ms ease,
-    border-color 140ms ease,
-    transform 140ms ease;
+    border-color 140ms ease;
 }
 
 .submit-button:hover:not(:disabled) {
-  border-color: #9a3412;
-  background: #9a3412;
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
 }
 
 .submit-button:active:not(:disabled) {
-  transform: translateY(1px);
+  background: var(--color-primary-hover);
 }
 
 .submit-button:disabled {
@@ -63,15 +62,16 @@
 .state-code {
   color: var(--color-brand);
   font-family: var(--font-mono);
-  font-size: 64px;
-  font-weight: 700;
+  font-size: 56px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.1;
 }
 
 .state-page h1 {
-  margin: 18px 0 6px;
-  font-size: 24px;
-  font-weight: 680;
+  margin: 16px 0 8px;
+  font-size: 22px;
+  font-weight: 600;
 }
 
 .state-page p {

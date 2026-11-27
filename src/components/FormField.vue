@@ -34,7 +34,7 @@ defineProps<{
 .ops-field {
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 </style>

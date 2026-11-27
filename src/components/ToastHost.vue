@@ -31,11 +31,11 @@ const messages = useToasts()
 .ops-toast-host {
   position: fixed;
   z-index: 100;
-  top: 18px;
-  right: 20px;
+  top: 16px;
+  right: 16px;
   display: grid;
   width: min(380px, calc(100vw - 32px));
-  gap: 9px;
+  gap: 8px;
   pointer-events: none;
 }
 
@@ -45,12 +45,12 @@ const messages = useToasts()
   gap: 10px;
   padding: 12px 14px;
   border: 1px solid var(--ops-border);
-  border-radius: 10px;
+  border-radius: var(--ops-radius-card);
   color: var(--ops-ink);
   background: var(--ops-surface);
-  box-shadow: 0 14px 32px rgb(20 43 53 / 14%);
-  font-size: 11px;
-  line-height: 1.65;
+  box-shadow: var(--ops-shadow-panel);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .ops-toast--success .ops-toast__mark {
@@ -74,6 +74,6 @@ const messages = useToasts()
 .ops-toast-enter-from,
 .ops-toast-leave-to {
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateY(-4px);
 }
 </style>

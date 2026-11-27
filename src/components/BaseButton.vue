@@ -40,26 +40,21 @@ withDefaults(
 /* 组件私有样式：仅作用于本组件，公共样式保留在 src/assets 中。 */
 .ops-button {
   display: inline-flex;
-  min-height: 40px;
+  min-height: 36px;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 0 15px;
+  padding: 0 14px;
   border: 1px solid transparent;
   border-radius: var(--ops-radius-control);
-  font-size: 12px;
-  font-weight: 680;
+  font-size: 13px;
+  font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 140ms ease,
     border-color 140ms ease,
-    color 140ms ease,
-    transform 140ms ease;
-}
-
-.ops-button:not(:disabled):active {
-  transform: translateY(1px);
+    color 140ms ease;
 }
 
 .ops-button:disabled {
@@ -83,8 +78,8 @@ withDefaults(
 }
 
 .ops-button--neutral:not(:disabled):hover {
-  border-color: #aabcb7;
-  background: #f3f7f5;
+  border-color: var(--ops-muted);
+  background: var(--ops-surface-sunken);
 }
 
 .ops-button--danger {
@@ -98,14 +93,14 @@ withDefaults(
 }
 
 .ops-button--quiet {
-  min-height: 34px;
+  min-height: 32px;
   padding: 0 10px;
   color: var(--ops-primary);
   background: transparent;
 }
 
 .ops-button--quiet:not(:disabled):hover {
-  background: #edf4f2;
+  background: var(--ops-surface-sunken);
 }
 
 .ops-button__spinner {

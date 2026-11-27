@@ -23,7 +23,6 @@
       <div class="ops-sidebar__caption">工作区</div>
       <nav class="ops-navigation" aria-label="运营管理">
         <RouterLink class="ops-nav-link" :to="{ name: 'home' }" exact-active-class="is-active">
-          <span class="ops-nav-link__pin" aria-hidden="true"></span>
           <span>运营概览</span>
         </RouterLink>
         <RouterLink
@@ -37,7 +36,6 @@
               (route.name === 'window-catalog' && item.name === 'windows'),
           }"
         >
-          <span class="ops-nav-link__pin" aria-hidden="true"></span>
           <span>{{ item.label }}</span>
         </RouterLink>
       </nav>
@@ -45,7 +43,7 @@
       <div class="ops-sidebar__bottom">
         <span class="ops-sidebar__rule"></span>
         <p>角色和数据范围由业务服务校验。</p>
-        <span class="ops-sidebar__edition">ORDER SYSTEM <i>·</i> ADMIN</span>
+        <span class="ops-sidebar__edition">运营管理端 <i>·</i> 内部系统</span>
       </div>
     </aside>
 

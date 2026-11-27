@@ -134,30 +134,30 @@ onBeforeUnmount(() => {
 /* 组件私有样式：仅作用于本组件，公共样式保留在 src/assets 中。 */
 .ops-image-upload {
   display: grid;
-  gap: 9px;
+  gap: 8px;
 }
 
 .ops-image-upload__row {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 16px;
 }
 
 .ops-image-upload__preview {
   display: grid;
   width: 112px;
-  height: 86px;
+  height: 88px;
   flex: 0 0 auto;
   overflow: hidden;
   place-items: center;
   border: 1px solid var(--ops-border);
-  border-radius: 9px;
-  background: #f1f5f3;
+  border-radius: 8px;
+  background: var(--ops-surface-sunken);
 }
 
 .ops-image-upload__preview.is-empty {
-  color: #879894;
-  font-size: 10px;
+  color: var(--ops-muted);
+  font-size: 12px;
 }
 
 .ops-image-upload__preview img {
@@ -169,21 +169,21 @@ onBeforeUnmount(() => {
 .ops-image-upload__controls {
   display: grid;
   justify-items: start;
-  gap: 5px;
+  gap: 4px;
 }
 
 .ops-file-picker {
   position: relative;
   display: inline-flex;
-  min-height: 35px;
+  min-height: 32px;
   align-items: center;
-  padding: 0 11px;
+  padding: 0 10px;
   border: 1px solid var(--ops-border);
-  border-radius: 7px;
+  border-radius: var(--ops-radius-control);
   color: var(--ops-ink);
-  background: #fff;
-  font-size: 10px;
-  font-weight: 700;
+  background: var(--ops-surface);
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -193,7 +193,7 @@ onBeforeUnmount(() => {
 }
 
 .ops-file-picker:focus-within {
-  outline: 3px solid rgb(8 122 120 / 27%);
+  outline: 2px solid var(--ops-primary);
   outline-offset: 2px;
 }
 
@@ -209,14 +209,14 @@ onBeforeUnmount(() => {
 .ops-image-upload__hint,
 .ops-image-upload__filename {
   color: var(--ops-muted);
-  font-size: 9px;
-  line-height: 1.55;
+  font-size: 11px;
+  line-height: 1.6;
 }
 
 .ops-image-upload__filename {
   max-width: 260px;
   overflow-wrap: anywhere;
-  color: var(--ops-ink);
+  color: var(--ops-ink-secondary);
 }
 
 .ops-image-upload__clear {
@@ -224,7 +224,7 @@ onBeforeUnmount(() => {
   border: 0;
   color: var(--ops-primary);
   background: transparent;
-  font-size: 9px;
+  font-size: 11px;
   cursor: pointer;
 }
 

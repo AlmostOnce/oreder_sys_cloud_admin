@@ -1,46 +1,62 @@
 :root {
   color-scheme: light;
-  --color-primary: #c2410c;
-  --color-brand: #e4572e;
-  --color-ink: #252b29;
-  --color-muted: #64716b;
-  --color-surface: #fff;
-  --color-background: #f5f7f5;
-  --color-border: #d6ddd7;
-  --color-danger: #b42318;
-  --color-success: #23704d;
-  --color-panel: #243e35;
-  --color-panel-soft: #dce9df;
+  /* 登录页与通用页面共用的暖白纸面与墨绿体系，与运营工作区保持一致。 */
+  --color-primary: #0b6b63;
+  --color-primary-hover: #095a53;
+  --color-brand: #0b6b63;
+  --color-accent: #b57f24;
+  --color-ink: #1e2b28;
+  --color-muted: #6f7c77;
+  --color-surface: #fffdfa;
+  --color-background: #f4f4ef;
+  --color-border: #dedfd5;
+  --color-danger: #a83a32;
+  --color-success: #2c6b4f;
+  --color-panel: #1b322c;
+  --color-panel-soft: #e6ede6;
   --font-body: system-ui, -apple-system, 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
-  --radius-control: 10px;
-  --radius-panel: 20px;
+  --radius-control: 8px;
+  --radius-panel: 16px;
   --space-section: 32px;
-  --page-max: 1200px;
+  --page-max: 1440px;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
 
-/* 运营工作区采用独立色彩体系；登录页仍只读取上方 --color-*。 */
+/*
+ * 运营工作区色彩体系：深墨绿导航 + 暖白纸面 + 单一青绿强调色 + 琥珀色标记。
+ * 中性色统一向墨绿方向微调，避免页面里出现十几种互不相关的灰。
+ */
 .operations-theme {
-  --ops-nav: #142b35;
-  --ops-nav-raised: #1d3a45;
-  --ops-primary: #087a78;
-  --ops-primary-hover: #066866;
-  --ops-accent: #d3a447;
-  --ops-background: #eef3f1;
-  --ops-surface: #fcfdfc;
-  --ops-border: #d5dfdc;
-  --ops-ink: #203239;
-  --ops-muted: #64777a;
-  --ops-danger: #aa4039;
-  --ops-danger-soft: #fbefed;
-  --ops-success: #2c7358;
-  --ops-success-soft: #eaf4ee;
-  --ops-info-soft: #edf3f4;
-  --ops-radius-control: 9px;
-  --ops-radius-panel: 14px;
-  --ops-shadow-panel: 0 14px 36px rgb(20 43 53 / 5%);
+  --ops-nav: #162b2a;
+  --ops-nav-raised: #223b38;
+  --ops-nav-text: #c8d3cf;
+  --ops-nav-muted: #9db0aa;
+  --ops-nav-line: rgb(255 255 255 / 10%);
+  --ops-primary: #0b6b63;
+  --ops-primary-hover: #095a53;
+  --ops-accent: #b57f24;
+  --ops-background: #f4f4ef;
+  --ops-surface: #fffdfa;
+  --ops-surface-sunken: #f8f8f3;
+  --ops-border: #dedfd5;
+  --ops-border-soft: #ebebe3;
+  --ops-ink: #1e2b28;
+  --ops-ink-secondary: #46534f;
+  --ops-muted: #6f7c77;
+  --ops-danger: #a83a32;
+  --ops-danger-soft: #f8eeec;
+  --ops-success: #2c6b4f;
+  --ops-success-soft: #eaf2ec;
+  --ops-warning: #86631a;
+  --ops-warning-soft: #f7f0df;
+  --ops-info-soft: #eef1ed;
+  --ops-radius-control: 8px;
+  --ops-radius-card: 12px;
+  --ops-radius-panel: 16px;
+  --ops-shadow-panel: 0 1px 2px rgb(28 40 36 / 4%), 0 10px 24px rgb(28 40 36 / 4%);
+  --ops-focus-ring: 0 0 0 3px rgb(11 107 99 / 16%);
   min-height: 100vh;
   color: var(--ops-ink);
   background: var(--ops-background);
