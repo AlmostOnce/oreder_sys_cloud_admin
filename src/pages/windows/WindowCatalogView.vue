@@ -640,6 +640,8 @@ async function openCategoryForm(record?: ProductCategoryAdmin): Promise<void> {
 
 /** 校验分类名称和排序值后提交到当前档口的分类管理接口。 */
 async function saveCategory(): Promise<void> {
+  // 显式忙碌守卫：重复触发会创建重复分类，不能只依赖按钮禁用。
+  if (categoryBusy.value) return
   Object.keys(categoryErrors).forEach((key) => delete categoryErrors[key])
   if (!categoryForm.categoryName.trim()) categoryErrors.categoryName = '请输入分类名称。'
   else if (categoryForm.categoryName.trim().length > 64)
@@ -740,6 +742,8 @@ function hasMoreThanTwoDecimalPlaces(value: number): boolean {
 
 /** 先保存菜品资料；若替换图片失败，会说明资料已保存但图片未更新。 */
 async function saveProduct(): Promise<void> {
+  // 显式忙碌守卫：菜品保存包含上传与绑定两步写操作，重复触发会多传文件并二次绑定。
+  if (productBusy.value) return
   if (!validateProductForm()) return
   const windowId = routeWindowId.value
   if (!windowId) return

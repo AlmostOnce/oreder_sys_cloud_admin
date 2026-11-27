@@ -347,6 +347,8 @@ function validateForm(): boolean {
 
 /** 提交新建或更新；成功后才刷新列表，失败保留输入。 */
 async function saveForm(): Promise<void> {
+  // 显式忙碌守卫：避免 Enter 连按或其他触发方式绕过按钮禁用造成重复公告。
+  if (formBusy.value) return
   if (!validateForm()) return
   formBusy.value = true
   formError.value = ''

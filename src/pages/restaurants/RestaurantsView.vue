@@ -428,6 +428,8 @@ function validateForm(): boolean {
 
 /** 提交餐厅新建或更新；失败时保留输入，不乐观修改列表。 */
 async function saveForm(): Promise<void> {
+  // 显式忙碌守卫：不能只依赖按钮禁用，Enter 连按或脚本触发 requestSubmit 仍可能重复提交。
+  if (formBusy.value) return
   if (!validateForm()) return
   formBusy.value = true
   formError.value = ''

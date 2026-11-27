@@ -478,6 +478,8 @@ function validateForm(): boolean {
 
 /** 通过后端创建或更新档口；成功后重载列表确认服务端最终状态。 */
 async function saveWindow(): Promise<void> {
+  // 显式忙碌守卫：避免 Enter 连按等绕过按钮禁用，重复创建或更新同一档口。
+  if (formBusy.value) return
   if (!validateForm() || !form.restaurantId) return
   formBusy.value = true
   formError.value = ''
