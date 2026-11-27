@@ -1019,54 +1019,55 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 18px;
-  margin-bottom: 17px;
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 .ops-subsection-heading h2 {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   margin: 0;
   color: var(--ops-ink);
-  font-size: 17px;
-  font-weight: 710;
-  letter-spacing: -0.025em;
-}
-
-.ops-subsection-heading .ops-kicker {
-  margin-bottom: 5px;
-}
-
-.ops-subsection-heading--panel {
-  margin: 0;
-  padding: 20px 21px 17px;
-  border-bottom: 1px solid #e5ece9;
-}
-
-.ops-count-mark {
-  display: inline-grid;
-  min-width: 24px;
-  height: 22px;
-  padding: 0 6px;
-  place-items: center;
-  border-radius: 999px;
-  color: var(--ops-muted);
-  background: #f0f4f2;
-  font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 16px;
   font-weight: 600;
   letter-spacing: 0;
 }
 
+.ops-subsection-heading .ops-kicker {
+  margin-bottom: 4px;
+}
+
+.ops-subsection-heading--panel {
+  margin: 0;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--ops-border-soft);
+}
+
+.ops-count-mark {
+  display: inline-grid;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--ops-muted);
+  background: var(--ops-surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
 .ops-menu-section {
-  margin-top: 22px;
+  margin-top: 24px;
 }
 
 .ops-image-panel {
   display: grid;
-  gap: 17px;
-  padding: 20px 22px;
+  gap: 16px;
+  padding: 20px;
 }
 
 .ops-image-panel .ops-subsection-heading {
@@ -1088,16 +1089,16 @@ onBeforeUnmount(() => {
 .ops-product-cell img,
 .ops-product-cell__placeholder {
   display: grid;
-  width: 39px;
-  height: 39px;
+  width: 40px;
+  height: 40px;
   flex: 0 0 auto;
   overflow: hidden;
   place-items: center;
-  border: 1px solid #e0e8e5;
+  border: 1px solid var(--ops-border);
   border-radius: 8px;
-  color: #778a86;
-  background: #f0f4f2;
-  font-size: 10px;
+  color: var(--ops-muted);
+  background: var(--ops-surface-sunken);
+  font-size: 11px;
   object-fit: cover;
 }
 

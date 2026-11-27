@@ -498,15 +498,15 @@ onBeforeUnmount(() => {
 /* 页面私有样式：仅作用于本页面，公共布局与共享元素样式保留在 src/assets 中。 */
 .ops-readonly-value {
   display: flex;
-  min-height: 40px;
+  min-height: 38px;
   align-items: center;
   margin: 0;
   padding: 8px 10px;
-  border: 1px solid #d5dfdc;
-  border-radius: 7px;
-  color: #64777a;
-  background: #f0f4f2;
-  font-size: 11px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-control);
+  color: var(--ops-ink-secondary);
+  background: var(--ops-surface-sunken);
+  font-size: 12px;
   line-height: 1.6;
 }
 </style>
