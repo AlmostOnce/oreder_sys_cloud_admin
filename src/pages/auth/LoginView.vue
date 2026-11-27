@@ -1,239 +1,270 @@
 <template>
   <main class="login-page">
-    <section class="ledger" aria-labelledby="brand-title">
-      <header class="masthead">
-        <div class="masthead-brand">
-          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-          <span>校园点餐 · 运营管理</span>
+    <div class="page-glow" aria-hidden="true"></div>
+
+    <div class="app-window">
+      <header class="window-bar">
+        <div class="window-brand">
+          <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <circle cx="20" cy="21" r="14" stroke="#E4572E" stroke-width="2.2" />
+            <circle cx="20" cy="21" r="8" stroke="#E4572E" stroke-width="1.4" opacity="0.6" />
+            <path d="M8 6 33 12" stroke="#F2A93B" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+          <span>校园点餐 · 管理端</span>
         </div>
-        <span class="masthead-meta">内部系统 · 仅限授权账号</span>
+        <span class="window-meta">内部系统 · 仅限授权账号</span>
       </header>
 
-      <div class="ledger-copy">
-        <p class="ledger-kicker">食堂运营 · 岗位入口</p>
-        <h1 id="brand-title">运营<br />管理端</h1>
-        <p class="ledger-deck">
-          按岗位划分餐厅、档口与平台范围。登录后只进入你负责的部分，角色不能在前端切换。
-        </p>
-      </div>
-
-      <div class="register">
-        <div class="register-head" aria-hidden="true"><span>岗位</span><span>可见范围</span></div>
-        <ul aria-label="岗位与可见范围">
-          <li>
-            <span class="num">01</span>
-            <span class="role">
-              <strong>档口负责人</strong>
-              <small>菜单、库存与取餐核销</small>
-            </span>
-            <span class="leader" aria-hidden="true"></span>
-            <span class="scope">本档口</span>
-          </li>
-          <li>
-            <span class="num">02</span>
-            <span class="role">
-              <strong>餐厅经理</strong>
-              <small>档口、退款与评价</small>
-            </span>
-            <span class="leader" aria-hidden="true"></span>
-            <span class="scope">本餐厅</span>
-          </li>
-          <li>
-            <span class="num">03</span>
-            <span class="role">
-              <strong>总经理</strong>
-              <small>经营报表与优惠券</small>
-            </span>
-            <span class="leader" aria-hidden="true"></span>
-            <span class="scope">全平台</span>
-          </li>
-          <li>
-            <span class="num">04</span>
-            <span class="role">
-              <strong>系统管理员</strong>
-              <small>账号、工单与公告</small>
-            </span>
-            <span class="leader" aria-hidden="true"></span>
-            <span class="scope">平台治理</span>
-          </li>
-        </ul>
-      </div>
-
-      <footer class="ledger-footer">
-        <p>账号由系统管理员开通<br />登录记录会留存，用于安全审计</p>
-        <span class="seal" aria-hidden="true">营</span>
-      </footer>
-    </section>
-
-    <section class="access" aria-labelledby="login-title">
-      <div class="access-inner">
-        <div class="mobile-brand">
-          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-          校园点餐 · 运营管理
-        </div>
-
-        <div class="access-heading">
-          <p class="access-kicker">身份验证</p>
-          <h2 id="login-title">进入工作区</h2>
-          <p>使用十位用户号或邮箱验证身份</p>
-        </div>
-
-        <form
-          class="login-form"
-          novalidate
-          @submit.prevent="submitLogin"
-          @keydown.enter="
-            (event) => {
-              if (event.isComposing) event.preventDefault()
-            }
-          "
-        >
-          <div class="field-group">
-            <label for="account">用户号或邮箱</label>
-            <div class="input-wrap">
-              <span class="field-icon user-icon" aria-hidden="true"></span>
-              <input
-                id="account"
-                ref="accountInput"
-                v-model="account"
-                name="account"
-                type="text"
-                autocomplete="username"
-                autocapitalize="none"
-                :spellcheck="false"
-                maxlength="254"
-                placeholder="请输入十位用户号或邮箱"
-                :disabled="auth.busy"
-                :aria-invalid="!!accountError"
-                aria-describedby="account-hint"
-                @input="accountError = ''"
-              />
-            </div>
-            <span
-              id="account-hint"
-              class="field-hint"
-              :class="{ 'error-text': accountError }"
-              aria-live="polite"
-              >{{ accountError || '十位用户号或邮箱，昵称不能用于登录' }}</span
-            >
-          </div>
-
-          <!-- 错误提示元素带 v-if，aria-describedby 必须同步按条件绑定，避免引用未渲染的 id。 -->
-          <div class="field-group">
-            <div class="label-row"><label for="password">密码</label></div>
-            <div class="input-wrap">
-              <span class="field-icon lock-icon" aria-hidden="true"></span>
-              <input
-                id="password"
-                ref="passwordInput"
-                v-model="password"
-                name="password"
-                :type="showPassword ? 'text' : 'password'"
-                autocomplete="current-password"
-                maxlength="64"
-                placeholder="请输入密码"
-                :disabled="auth.busy"
-                :aria-invalid="!!passwordError"
-                :aria-describedby="passwordError ? 'password-hint' : undefined"
-                @input="passwordError = ''"
-              />
-              <button
-                class="visibility-button"
-                type="button"
-                :aria-label="showPassword ? '隐藏密码' : '显示密码'"
-                :aria-pressed="showPassword"
-                :disabled="auth.busy"
-                @click="showPassword = !showPassword"
-              >
-                <svg v-if="showPassword" viewBox="0 0 24 24" aria-hidden="true">
-                  <path
-                    d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.7 10.7 0 0112 5c5 0 8.5 4.2 9.5 7-.4 1.1-1.3 2.5-2.6 3.7M6.2 6.3C3.8 7.8 2.7 10 2.5 12c.5 1.4 2.2 4 5.7 5.8A10.3 10.3 0 0012 19c.7 0 1.4-.1 2-.2"
-                  />
-                </svg>
-                <svg v-else viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-              </button>
-            </div>
-            <span
-              v-if="passwordError"
-              id="password-hint"
-              class="field-hint error-text"
-              role="status"
-              >{{ passwordError }}</span
-            >
-          </div>
-
-          <div class="field-group captcha-group">
-            <div class="label-row">
-              <label for="captcha">图片验证码</label
-              ><span class="field-hint">看不清？点击图片更换</span>
-            </div>
-            <div class="captcha-row">
-              <div class="input-wrap captcha-input-wrap">
-                <span class="field-icon captcha-icon" aria-hidden="true"></span>
-                <input
-                  id="captcha"
-                  ref="captchaInput"
-                  v-model="captchaCode"
-                  name="captcha"
-                  type="text"
-                  autocomplete="off"
-                  inputmode="text"
-                  maxlength="8"
-                  placeholder="输入验证码"
-                  :disabled="auth.busy"
-                  :aria-invalid="!!captchaCodeError"
-                  :aria-describedby="captchaError || captchaCodeError ? 'captcha-hint' : undefined"
-                  @input="captchaCodeError = ''"
-                />
-              </div>
-              <button
-                class="captcha-image-button"
-                type="button"
-                :disabled="captchaLoading || auth.busy"
-                aria-label="更换图片验证码"
-                @click="loadCaptcha"
-              >
-                <img v-if="captchaImage" :src="captchaImage" alt="图片验证码，点击更换" />
-                <span v-else class="captcha-placeholder">{{
-                  captchaLoading ? '正在加载' : '点击重试'
-                }}</span>
-              </button>
-            </div>
-            <span
-              v-if="captchaError || captchaCodeError"
-              id="captcha-hint"
-              class="inline-hint error-text"
-              role="status"
-              >{{ captchaError || captchaCodeError }}</span
-            >
-          </div>
-
-          <p v-if="formError" class="form-alert" role="alert">
-            <span aria-hidden="true">!</span>{{ formError }}
-          </p>
-
-          <button class="submit-button" type="submit" :disabled="auth.busy || captchaLoading">
-            <span v-if="auth.busy" class="button-spinner" aria-hidden="true"></span>
-            {{ auth.busy ? '正在验证…' : '登录' }}
-            <svg v-if="!auth.busy" viewBox="0 0 20 20" aria-hidden="true">
-              <path d="M4 10h11M10 5l5 5-5 5" />
-            </svg>
-          </button>
-        </form>
-
-        <div class="security-note">
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <rect x="4" y="8.5" width="12" height="8" rx="2" />
-            <path d="M7 8.5V6a3 3 0 016 0v2.5" />
+      <div class="window-body">
+        <section class="notice" aria-labelledby="brand-title">
+          <svg class="plate-art" viewBox="0 0 640 640" fill="none" aria-hidden="true">
+            <circle pathLength="1" cx="320" cy="338" r="248" stroke="#E4572E" stroke-width="2.4" />
+            <circle
+              pathLength="1"
+              cx="320"
+              cy="338"
+              r="206"
+              stroke="#E4572E"
+              stroke-width="1.2"
+              opacity="0.5"
+            />
+            <circle
+              pathLength="1"
+              cx="320"
+              cy="338"
+              r="118"
+              stroke="#E4572E"
+              stroke-width="2"
+              opacity="0.85"
+            />
+            <path
+              pathLength="1"
+              d="M112 128 570 250"
+              stroke="#F2A93B"
+              stroke-width="6"
+              stroke-linecap="round"
+            />
+            <path
+              pathLength="1"
+              d="M126 186 584 308"
+              stroke="#F2A93B"
+              stroke-width="4"
+              stroke-linecap="round"
+              opacity="0.85"
+            />
+            <path
+              pathLength="1"
+              d="M256 214c8-26 32-42 64-42s56 16 64 42"
+              stroke="#E4572E"
+              stroke-width="2"
+              stroke-linecap="round"
+              opacity="0.55"
+            />
+            <path
+              pathLength="1"
+              d="M286 158v-38M320 150v-52M354 158v-38"
+              stroke="#E4572E"
+              stroke-width="2"
+              stroke-linecap="round"
+              opacity="0.4"
+            />
           </svg>
-          <span>仅限授权运营账号，登录记录会留存</span>
-        </div>
-        <p class="panel-footer">忘记密码或账号被停用，请联系系统管理员</p>
+
+          <header class="brand">
+            <svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <circle cx="20" cy="21" r="14" stroke="#E4572E" stroke-width="2.2" />
+              <circle cx="20" cy="21" r="8" stroke="#E4572E" stroke-width="1.4" opacity="0.6" />
+              <path d="M8 6 33 12" stroke="#F2A93B" stroke-width="2.2" stroke-linecap="round" />
+            </svg>
+            <span>校园点餐 · 运营管理</span>
+          </header>
+
+          <div class="notice-copy">
+            <p class="eyebrow">食堂运营 · 岗位入口</p>
+            <h1 id="brand-title">食堂运营<br />管理端</h1>
+            <p class="notice-deck">
+              档口、菜单、取餐核销、退款与评价。登录后按岗位进入对应范围，角色不能在前端切换。
+            </p>
+            <p class="notice-scope">
+              <span>档口</span><i aria-hidden="true"></i><span>餐厅</span><i aria-hidden="true"></i
+              ><span>平台</span><em>权限由服务端判定</em>
+            </p>
+          </div>
+
+          <footer class="notice-footer">
+            <span>仅限授权运营账号</span>
+            <span>账号由系统管理员开通</span>
+          </footer>
+        </section>
+
+        <section class="form-side" aria-labelledby="login-title">
+          <div class="form-card">
+            <div class="form-heading">
+              <p class="form-kicker">内部入口</p>
+              <h2 id="login-title">登录管理端</h2>
+              <p>使用运营账号进入管理工作区</p>
+            </div>
+
+            <form
+              class="login-form"
+              novalidate
+              @submit.prevent="submitLogin"
+              @keydown.enter="
+                (event) => {
+                  if (event.isComposing) event.preventDefault()
+                }
+              "
+            >
+              <div class="field-group">
+                <label for="account">用户号或邮箱</label>
+                <div class="input-wrap">
+                  <span class="field-icon user-icon" aria-hidden="true"></span>
+                  <input
+                    id="account"
+                    ref="accountInput"
+                    v-model="account"
+                    name="account"
+                    type="text"
+                    autocomplete="username"
+                    autocapitalize="none"
+                    :spellcheck="false"
+                    maxlength="254"
+                    placeholder="请输入十位用户号或邮箱"
+                    :disabled="auth.busy"
+                    :aria-invalid="!!accountError"
+                    aria-describedby="account-hint"
+                    @input="accountError = ''"
+                  />
+                </div>
+                <span
+                  id="account-hint"
+                  class="field-hint"
+                  :class="{ 'error-text': accountError }"
+                  aria-live="polite"
+                  >{{ accountError || '昵称不能用于登录' }}</span
+                >
+              </div>
+
+              <!-- 错误提示元素带 v-if，aria-describedby 必须同步按条件绑定，避免引用未渲染的 id。 -->
+              <div class="field-group">
+                <div class="label-row"><label for="password">密码</label></div>
+                <div class="input-wrap">
+                  <span class="field-icon lock-icon" aria-hidden="true"></span>
+                  <input
+                    id="password"
+                    ref="passwordInput"
+                    v-model="password"
+                    name="password"
+                    :type="showPassword ? 'text' : 'password'"
+                    autocomplete="current-password"
+                    maxlength="64"
+                    placeholder="请输入密码"
+                    :disabled="auth.busy"
+                    :aria-invalid="!!passwordError"
+                    :aria-describedby="passwordError ? 'password-hint' : undefined"
+                    @input="passwordError = ''"
+                  />
+                  <button
+                    class="visibility-button"
+                    type="button"
+                    :aria-label="showPassword ? '隐藏密码' : '显示密码'"
+                    :aria-pressed="showPassword"
+                    :disabled="auth.busy"
+                    @click="showPassword = !showPassword"
+                  >
+                    <svg v-if="showPassword" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        d="M3 3l18 18M10.6 10.6a2 2 0 002.8 2.8M9.9 5.2A10.7 10.7 0 0112 5c5 0 8.5 4.2 9.5 7-.4 1.1-1.3 2.5-2.6 3.7M6.2 6.3C3.8 7.8 2.7 10 2.5 12c.5 1.4 2.2 4 5.7 5.8A10.3 10.3 0 0012 19c.7 0 1.4-.1 2-.2"
+                      />
+                    </svg>
+                    <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </button>
+                </div>
+                <span
+                  v-if="passwordError"
+                  id="password-hint"
+                  class="field-hint error-text"
+                  role="status"
+                  >{{ passwordError }}</span
+                >
+              </div>
+
+              <div class="field-group captcha-group">
+                <div class="label-row">
+                  <label for="captcha">图片验证码</label
+                  ><span class="field-hint">看不清？点击图片更换</span>
+                </div>
+                <div class="captcha-row">
+                  <div class="input-wrap captcha-input-wrap">
+                    <span class="field-icon captcha-icon" aria-hidden="true"></span>
+                    <input
+                      id="captcha"
+                      ref="captchaInput"
+                      v-model="captchaCode"
+                      name="captcha"
+                      type="text"
+                      autocomplete="off"
+                      inputmode="text"
+                      maxlength="8"
+                      placeholder="输入验证码"
+                      :disabled="auth.busy"
+                      :aria-invalid="!!captchaCodeError"
+                      :aria-describedby="
+                        captchaError || captchaCodeError ? 'captcha-hint' : undefined
+                      "
+                      @input="captchaCodeError = ''"
+                    />
+                  </div>
+                  <button
+                    class="captcha-image-button"
+                    type="button"
+                    :disabled="captchaLoading || auth.busy"
+                    aria-label="更换图片验证码"
+                    @click="loadCaptcha"
+                  >
+                    <img v-if="captchaImage" :src="captchaImage" alt="图片验证码，点击更换" />
+                    <span v-else class="captcha-placeholder">{{
+                      captchaLoading ? '正在加载' : '点击重试'
+                    }}</span>
+                  </button>
+                </div>
+                <span
+                  v-if="captchaError || captchaCodeError"
+                  id="captcha-hint"
+                  class="inline-hint error-text"
+                  role="status"
+                  >{{ captchaError || captchaCodeError }}</span
+                >
+              </div>
+
+              <p v-if="formError" class="form-alert" role="alert">
+                <span aria-hidden="true">!</span>{{ formError }}
+              </p>
+
+              <button class="submit-button" type="submit" :disabled="auth.busy || captchaLoading">
+                <span v-if="auth.busy" class="button-spinner" aria-hidden="true"></span>
+                {{ auth.busy ? '正在验证…' : '登录管理端' }}
+                <svg v-if="!auth.busy" viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M4 10h11M10 5l5 5-5 5" />
+                </svg>
+              </button>
+            </form>
+
+            <div class="security-note">
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <rect x="4" y="8.5" width="12" height="8" rx="2" />
+                <path d="M7 8.5V6a3 3 0 016 0v2.5" />
+              </svg>
+              <span>仅限授权运营账号，登录记录会留存</span>
+            </div>
+            <p class="panel-footer">遇到登录问题？请联系系统管理员</p>
+          </div>
+        </section>
       </div>
-    </section>
+    </div>
   </main>
 </template>
 
@@ -397,262 +428,252 @@ function messageFor(error: unknown): string {
 
 <style scoped>
 /*
- * 登录页视觉方向：食堂运营值班簿。
- * 暖纸底、宋体大标题、虚线引导的岗位名册，右侧是下划线式登录登记栏。
- * 深墨绿承担品牌与操作，朱红只用于印章，作为页面唯一的记忆点。
+ * 登录页视觉方向：食堂运营公告板。
+ * 桌面端是一个居中的应用窗口：米色标题栏、深绿公告板、米色登录区。
+ * 橙色餐盘线稿只负责品牌气氛，登录表单始终留在窗口内，不贴屏幕边缘。
  */
 .login-page {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.22fr) minmax(420px, 0.78fr);
   min-height: 100vh;
-  color: var(--color-ink);
-  background: #efe9db;
+  place-items: center;
+  overflow: hidden;
+  padding: 40px 24px;
+  color: #f6efe3;
+  background: #12241f;
 }
 
-.ledger {
+.page-glow {
+  position: absolute;
+  top: -20vh;
+  left: -10vw;
+  width: 64vw;
+  height: 64vw;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(228 87 46 / 14%), transparent 62%);
+  pointer-events: none;
+}
+
+.app-window {
+  position: relative;
+  z-index: 2;
   display: flex;
-  min-height: 100vh;
+  width: min(1140px, 100%);
+  height: min(720px, calc(100vh - 80px));
   flex-direction: column;
-  padding: clamp(28px, 3.4vw, 52px) clamp(32px, 5vw, 76px) clamp(24px, 3vw, 40px);
-  border-right: 1px solid #d3cbb8;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 18px;
+  background: #fdf6f0;
+  box-shadow: 0 40px 100px rgb(0 0 0 / 45%);
+  animation: window-in 480ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
-.masthead {
+.window-bar {
   display: flex;
+  height: 48px;
+  flex: 0 0 48px;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #c9c0ac;
+  padding: 0 20px;
+  border-bottom: 1px solid #e5d7c8;
+  background: #f7ecdf;
 }
 
-.masthead-brand {
+.window-brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  color: #3d4a45;
   font-size: 12px;
+  font-weight: 500;
+}
+
+.window-brand svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+}
+
+.window-meta {
+  color: #8b7f73;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.window-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(420px, 0.92fr);
+  min-height: 0;
+  flex: 1;
+}
+
+.notice {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 44px 52px 28px;
+  background: #1b322c;
+}
+
+.plate-art {
+  position: absolute;
+  top: 50%;
+  right: -80px;
+  width: 340px;
+  height: auto;
+  opacity: 0.55;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.brand {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  color: #f6efe3;
+  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.02em;
 }
 
 .brand-mark {
-  display: inline-flex;
-  width: 34px;
-  height: 34px;
-  align-items: center;
-  justify-content: center;
-  gap: 3px;
+  width: 38px;
+  height: 38px;
   flex: 0 0 auto;
-  border-radius: 2px;
-  background: var(--color-panel);
 }
 
-.brand-mark span {
-  width: 3px;
-  height: 13px;
-  border-radius: 1px;
-  background: #f0eadc;
+.notice-copy {
+  position: relative;
+  z-index: 1;
+  max-width: 470px;
+  margin: auto 0;
 }
 
-.brand-mark span:nth-child(2) {
-  height: 18px;
-}
-
-.brand-mark span:nth-child(3) {
-  height: 9px;
-}
-
-.masthead-meta {
-  color: #7c786c;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-
-.ledger-copy {
-  margin-top: clamp(32px, 5vh, 56px);
-}
-
-.ledger-kicker {
+.eyebrow {
   margin: 0 0 18px;
-  color: #7c786c;
-  font-family: var(--font-mono);
-  font-size: 11px;
+  color: #f2a93b;
+  font-size: 12px;
+  font-weight: 500;
   letter-spacing: 0.08em;
 }
 
-.ledger h1 {
+.notice h1 {
   margin: 0;
-  color: #1b2c27;
-  font-family: 'Noto Serif CJK SC', 'Songti SC', 'Source Han Serif SC', serif;
-  font-size: clamp(48px, 5.6vw, 76px);
+  color: #fbf3e6;
+  font-size: clamp(44px, 4.4vw, 64px);
   font-weight: 600;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
   line-height: 1.08;
 }
 
-.ledger-deck {
-  max-width: 460px;
-  margin: 20px 0 0;
-  color: #5f6b64;
+.notice-deck {
+  max-width: 400px;
+  margin: 22px 0 0;
+  color: #c3cfc8;
   font-size: 13px;
-  line-height: 1.85;
-}
-
-.register {
-  max-width: 620px;
-  margin-top: clamp(24px, 4vh, 40px);
-}
-
-.register-head {
-  display: flex;
-  justify-content: space-between;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #b9b09c;
-  color: #7c786c;
-  font-size: 11px;
-}
-
-.register ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.register li {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 12px 0;
-  border-bottom: 1px solid #ded6c4;
-}
-
-.register .num {
-  color: #8a8477;
-  font-family: var(--font-mono);
-  font-size: 10px;
   line-height: 1.9;
 }
 
-.register .role strong {
-  display: block;
-  color: #22312c;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.register .role small {
-  display: block;
-  margin-top: 2px;
-  color: #6f746c;
-  font-size: 12px;
-}
-
-.leader {
-  min-width: 24px;
-  flex: 1;
-  border-bottom: 1px dotted #afa692;
-}
-
-.register .scope {
-  color: #6b5a33;
-  font-size: 11px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.ledger-footer {
+.notice-scope {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin: 26px 0 0;
+  color: #e6ddcf;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.notice-scope i {
+  width: 16px;
+  height: 1px;
+  background: rgb(242 169 59 / 55%);
+}
+
+.notice-scope em {
+  margin-left: 6px;
+  color: #93a79d;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 400;
+}
+
+.notice-footer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 24px;
-  margin-top: auto;
-  padding-top: 24px;
-}
-
-.ledger-footer p {
-  margin: 0;
-  color: #7c786c;
+  padding-top: 20px;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  color: #8fa49a;
   font-size: 11px;
-  line-height: 1.8;
 }
 
-.seal {
-  display: grid;
-  width: 46px;
-  height: 46px;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid #a6402f;
-  color: #a6402f;
-  font-family: 'Noto Serif CJK SC', 'Songti SC', serif;
-  font-size: 22px;
-  font-weight: 600;
-  line-height: 1;
-  opacity: 0.92;
-  transform: rotate(-4deg);
-  box-shadow:
-    inset 0 0 0 2px #efe9db,
-    inset 0 0 0 3px #a6402f;
-}
-
-.access {
+.form-side {
+  position: relative;
+  z-index: 2;
   display: flex;
-  min-height: 100vh;
+  min-width: 0;
   align-items: center;
   justify-content: center;
-  padding: 48px clamp(24px, 4vw, 56px);
-  background: #fbf8f0;
+  overflow-y: auto;
+  padding: 40px 44px;
+  background: #fdf6f0;
 }
 
-.access-inner {
-  width: min(100%, 360px);
+.form-card {
+  width: 100%;
+  max-width: 356px;
 }
 
-.mobile-brand {
-  display: none;
+.form-heading {
+  margin-bottom: 26px;
 }
 
-.access-kicker {
-  margin: 0 0 10px;
-  color: #8a8477;
-  font-family: var(--font-mono);
-  font-size: 10px;
+.form-kicker {
+  margin: 0 0 8px;
+  color: #c2410c;
+  font-size: 11px;
+  font-weight: 500;
   letter-spacing: 0.08em;
 }
 
-.access-heading h2 {
+.form-heading h2 {
   margin: 0;
-  color: #1b2c27;
-  font-family: 'Noto Serif CJK SC', 'Songti SC', 'Source Han Serif SC', serif;
-  font-size: 30px;
+  color: #252b29;
+  font-size: 28px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-.access-heading > p:last-child {
+.form-heading > p:last-child {
   margin: 8px 0 0;
-  color: #6f7c77;
+  color: #64716b;
   font-size: 13px;
 }
 
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 22px;
-  margin-top: 36px;
+  gap: 18px;
 }
 
 .field-group {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 8px;
+  gap: 7px;
 }
 
 .field-group label {
-  color: #4b5852;
+  color: #3d4a45;
   font-size: 12px;
   font-weight: 500;
 }
@@ -662,16 +683,18 @@ function messageFor(error: unknown): string {
   height: 44px;
   align-items: center;
   gap: 10px;
-  padding: 0;
-  border: 0;
-  border-bottom: 1px solid #c9c0ac;
-  border-radius: 0;
-  background: transparent;
-  transition: box-shadow 140ms ease;
+  padding: 0 12px;
+  border: 1px solid #e0d3c5;
+  border-radius: 10px;
+  background: #fffdfa;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .input-wrap:focus-within {
-  box-shadow: inset 0 -1px 0 var(--color-panel);
+  border-color: #c2410c;
+  box-shadow: 0 0 0 3px rgb(194 65 12 / 14%);
 }
 
 .input-wrap input {
@@ -681,20 +704,16 @@ function messageFor(error: unknown): string {
   padding: 0;
   border: 0;
   outline: none;
-  color: var(--color-ink);
+  color: #252b29;
   background: transparent;
   font-size: 14px;
 }
 
 .input-wrap input::placeholder {
-  color: #9a9385;
+  color: #a99c90;
 }
 
 .input-wrap input:focus-visible {
-  outline: none;
-}
-
-.input-wrap:has(input:focus-visible) {
   outline: none;
 }
 
@@ -708,7 +727,7 @@ function messageFor(error: unknown): string {
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
-  color: #8a8477;
+  color: #a99c90;
 }
 
 .user-icon::before {
@@ -770,7 +789,7 @@ function messageFor(error: unknown): string {
   top: 2px;
   left: 2px;
   box-shadow:
-    7px 7px 0 -1px #fbf8f0,
+    7px 7px 0 -1px #fffdfa,
     7px 7px 0 0 currentcolor;
 }
 
@@ -781,7 +800,7 @@ function messageFor(error: unknown): string {
 
 .field-hint,
 .inline-hint {
-  color: #8a8477;
+  color: #8b7f73;
   font-size: 11px;
 }
 
@@ -799,14 +818,14 @@ function messageFor(error: unknown): string {
   flex: 0 0 auto;
   place-items: center;
   border: 0;
-  border-radius: 2px;
-  color: #8a8477;
+  border-radius: 6px;
+  color: #a99c90;
   background: transparent;
   cursor: pointer;
 }
 
 .visibility-button:hover {
-  color: var(--color-panel);
+  color: #c2410c;
 }
 
 .visibility-button:disabled,
@@ -827,7 +846,7 @@ function messageFor(error: unknown): string {
 .captcha-row {
   display: flex;
   align-items: stretch;
-  gap: 12px;
+  gap: 10px;
 }
 
 .captcha-input-wrap {
@@ -842,15 +861,15 @@ function messageFor(error: unknown): string {
   place-items: center;
   overflow: hidden;
   padding: 0;
-  border: 1px solid #c9c0ac;
-  border-radius: 2px;
-  background: #f4eee2;
+  border: 1px solid #e0d3c5;
+  border-radius: 10px;
+  background: #fffdfa;
   cursor: pointer;
   transition: border-color 140ms ease;
 }
 
 .captcha-image-button:hover {
-  border-color: var(--color-panel);
+  border-color: #c2410c;
 }
 
 .captcha-image-button img {
@@ -861,24 +880,24 @@ function messageFor(error: unknown): string {
 }
 
 .captcha-placeholder {
-  color: #8a8477;
+  color: #8b7f73;
   font-size: 11px;
 }
 
 .error-text {
-  color: var(--color-danger);
+  color: #b42318;
 }
 
 .form-alert {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  margin: -4px 0 0;
+  margin: -2px 0 0;
   padding: 10px 12px;
-  border: 1px solid #d9b8b2;
-  border-radius: 2px;
-  color: var(--color-danger);
-  background: #f7ece8;
+  border: 1px solid #eccfc8;
+  border-radius: 8px;
+  color: #b42318;
+  background: #fbeeea;
   font-size: 12px;
   line-height: 1.6;
 }
@@ -891,24 +910,24 @@ function messageFor(error: unknown): string {
   place-items: center;
   border-radius: 50%;
   color: #fff;
-  background: var(--color-danger);
+  background: #b42318;
   font-size: 11px;
   font-weight: 500;
 }
 
 .submit-button {
   min-height: 48px;
-  margin-top: 2px;
-  border-color: var(--color-panel);
-  border-radius: 2px;
-  background: var(--color-panel);
+  margin-top: 4px;
+  border-color: #c2410c;
+  border-radius: 10px;
+  background: #c2410c;
   font-size: 14px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
 }
 
 .submit-button:hover:not(:disabled) {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
+  border-color: #9f340a;
+  background: #9f340a;
 }
 
 .button-spinner {
@@ -930,8 +949,8 @@ function messageFor(error: unknown): string {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 28px;
-  color: #8a8477;
+  margin-top: 24px;
+  color: #8b7f73;
   font-size: 11px;
   line-height: 1.6;
 }
@@ -948,17 +967,41 @@ function messageFor(error: unknown): string {
 }
 
 .panel-footer {
-  margin: 10px 0 0;
-  color: #8a8477;
+  margin: 8px 0 0;
+  color: #8b7f73;
   font-size: 11px;
   line-height: 1.6;
 }
 
-/* 页面加载只做一次轻微上浮，按“标题—名册—表单”顺序错开。 */
-@keyframes rise {
+/* 餐盘线稿按笔画描出，登录卡随后上浮；只做一次入场。 */
+.plate-art :is(circle, path) {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 1.1s 120ms ease forwards;
+}
+
+.plate-art :is(circle, path):nth-child(2) {
+  animation-delay: 220ms;
+}
+
+.plate-art :is(circle, path):nth-child(3) {
+  animation-delay: 320ms;
+}
+
+.plate-art :is(circle, path):nth-child(n + 4) {
+  animation-delay: 420ms;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes window-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(10px) scale(0.992);
   }
 
   to {
@@ -967,86 +1010,152 @@ function messageFor(error: unknown): string {
   }
 }
 
-.ledger-copy,
-.register,
-.access-inner {
-  animation: rise 520ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
-}
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 
-.register {
-  animation-delay: 80ms;
-}
-
-.access-inner {
-  animation-delay: 120ms;
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ledger-copy,
-  .register,
-  .access-inner {
+  .plate-art :is(circle, path) {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+
+  .app-window,
+  .form-card {
     animation: none;
   }
 }
 
-@media (max-width: 1020px) {
+@media (max-width: 1180px) {
   .login-page {
-    grid-template-columns: minmax(0, 1fr) minmax(390px, 0.85fr);
+    padding: 28px 20px;
   }
 
-  .ledger {
-    padding: 32px;
+  .app-window {
+    height: min(700px, calc(100vh - 56px));
   }
 
-  .ledger h1 {
-    font-size: clamp(48px, 6vw, 64px);
+  .window-body {
+    grid-template-columns: minmax(0, 1fr) minmax(390px, 0.9fr);
   }
 
-  .ledger-deck {
-    font-size: 13px;
+  .notice {
+    padding: 40px 44px 26px;
+  }
+
+  .plate-art {
+    right: -90px;
+    width: 320px;
+  }
+
+  .form-side {
+    padding: 32px 36px;
   }
 }
 
-@media (max-width: 880px) {
+@media (max-width: 960px) {
   .login-page {
     display: block;
     min-height: 100svh;
+    overflow: auto;
+    padding: 0;
+    background: #1b322c;
   }
 
-  .ledger {
+  .app-window {
+    width: 100%;
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    animation: none;
+  }
+
+  .window-bar {
     display: none;
   }
 
-  .access {
-    min-height: 100svh;
-    padding: 32px 24px;
-    background: #f7f2e6;
+  .window-body {
+    display: block;
   }
 
-  .access-inner {
-    max-width: 400px;
-    margin: auto;
+  .notice {
+    min-height: auto;
+    overflow: visible;
+    padding: 24px 24px 88px;
   }
 
-  .mobile-brand {
+  .brand {
     display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 44px;
-    color: var(--color-panel);
-    font-size: 12px;
-    font-weight: 500;
-    letter-spacing: 0.02em;
+  }
+
+  .notice-copy {
+    margin: 40px 0 0;
+  }
+
+  .notice h1 {
+    font-size: 42px;
+  }
+
+  .notice-deck {
+    max-width: 360px;
+  }
+
+  .notice-footer {
+    display: none;
+  }
+
+  .plate-art {
+    top: 100px;
+    right: -160px;
+    width: 460px;
+    opacity: 0.32;
+    transform: none;
+  }
+
+  .form-side {
+    position: relative;
+    z-index: 3;
+    display: block;
+    overflow: visible;
+    padding: 0 20px 32px;
+    margin-top: -64px;
+    background: transparent;
+  }
+
+  .form-card {
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 28px 24px 24px;
+    border-radius: 20px;
+    background: #fdf6f0;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 28%);
+    animation: card-in 520ms 120ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
   }
 }
 
 @media (max-width: 480px) {
-  .access {
-    padding: 26px 20px;
+  .notice h1 {
+    font-size: 38px;
   }
 
-  .access-heading h2 {
-    font-size: 27px;
+  .notice-scope {
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .notice-scope em {
+    display: none;
   }
 
   .captcha-image-button {
