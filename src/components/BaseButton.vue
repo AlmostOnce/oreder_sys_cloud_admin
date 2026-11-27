@@ -1,7 +1,7 @@
 <template>
   <button
     class="ops-button"
-    :class="[`ops-button--${variant}`, { 'is-loading': loading }]"
+    :class="`ops-button--${variant}`"
     :type="type"
     :disabled="disabled || loading"
     :aria-busy="loading"
