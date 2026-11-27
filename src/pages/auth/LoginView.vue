@@ -89,6 +89,7 @@
             >
           </div>
 
+          <!-- 错误提示元素带 v-if，aria-describedby 必须同步按条件绑定，避免引用未渲染的 id。 -->
           <div class="field-group">
             <div class="label-row"><label for="password">密码</label></div>
             <div class="input-wrap">
@@ -104,7 +105,7 @@
                 placeholder="请输入密码"
                 :disabled="auth.busy"
                 :aria-invalid="!!passwordError"
-                aria-describedby="password-hint"
+                :aria-describedby="passwordError ? 'password-hint' : undefined"
                 @input="passwordError = ''"
               />
               <button
@@ -155,7 +156,9 @@
                   placeholder="输入验证码"
                   :disabled="auth.busy"
                   :aria-invalid="!!captchaCodeError"
-                  aria-describedby="captcha-hint"
+                  :aria-describedby="
+                    captchaError || captchaCodeError ? 'captcha-hint' : undefined
+                  "
                   @input="captchaCodeError = ''"
                 />
               </div>
