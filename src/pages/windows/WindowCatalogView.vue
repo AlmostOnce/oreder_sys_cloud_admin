@@ -967,3 +967,131 @@ onBeforeUnmount(() => {
   productDialog.value?.close()
 })
 </script>
+
+<style scoped>
+/* 页面私有样式：仅作用于本页面，公共布局与共享元素样式保留在 src/assets 中。 */
+.ops-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 18px;
+  color: var(--ops-muted);
+  font-size: 11px;
+}
+
+.ops-breadcrumb a {
+  color: var(--ops-primary);
+  text-decoration: none;
+}
+
+.ops-breadcrumb a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ops-subsection-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 17px;
+}
+
+.ops-subsection-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--ops-ink);
+  font-size: 17px;
+  font-weight: 710;
+  letter-spacing: -0.025em;
+}
+
+.ops-subsection-heading .ops-kicker {
+  margin-bottom: 5px;
+}
+
+.ops-subsection-heading--panel {
+  margin: 0;
+  padding: 20px 21px 17px;
+  border-bottom: 1px solid #e5ece9;
+}
+
+.ops-count-mark {
+  display: inline-grid;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  place-items: center;
+  border-radius: 999px;
+  color: var(--ops-muted);
+  background: #f0f4f2;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.ops-menu-section {
+  margin-top: 22px;
+}
+
+.ops-image-panel {
+  display: grid;
+  gap: 17px;
+  padding: 20px 22px;
+}
+
+.ops-image-panel .ops-subsection-heading {
+  margin: 0;
+}
+
+.ops-dialog-image {
+  display: grid;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.ops-product-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ops-product-cell img,
+.ops-product-cell__placeholder {
+  display: grid;
+  width: 39px;
+  height: 39px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid #e0e8e5;
+  border-radius: 8px;
+  color: #778a86;
+  background: #f0f4f2;
+  font-size: 10px;
+  object-fit: cover;
+}
+
+.ops-catalog-heading {
+  margin-bottom: 25px;
+}
+
+@media (max-width: 760px) {
+  .ops-image-panel {
+    padding: 16px 14px;
+  }
+
+  .ops-subsection-heading--panel {
+    padding: 16px 14px 13px;
+  }
+}
+
+@media (max-width: 520px) {
+  .ops-subsection-heading {
+    align-items: flex-start;
+  }
+}
+</style>

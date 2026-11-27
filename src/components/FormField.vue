@@ -27,3 +27,13 @@ defineProps<{
   required?: boolean
 }>()
 </script>
+
+<style scoped>
+/* 组件私有样式：仅作用于本组件，公共样式保留在 src/assets 中。 */
+.ops-field {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+}
+</style>

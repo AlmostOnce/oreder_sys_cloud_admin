@@ -95,3 +95,25 @@ function onClose(): void {
   if (props.open && !props.loading) emit('update:open', false)
 }
 </script>
+
+<style scoped>
+/* 组件私有样式：仅作用于本组件，公共样式保留在 src/assets 中。 */
+.ops-confirm-dialog {
+  width: min(460px, calc(100vw - 26px));
+  padding: 25px;
+}
+
+.ops-confirm-dialog .ops-dialog__header {
+  margin-bottom: 20px;
+}
+
+.ops-confirm-dialog .ops-dialog__actions {
+  margin-top: 19px;
+}
+
+@media (max-width: 520px) {
+  .ops-confirm-dialog {
+    padding: 20px;
+  }
+}
+</style>

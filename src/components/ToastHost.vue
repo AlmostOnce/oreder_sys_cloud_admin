@@ -25,3 +25,55 @@ import { useToasts } from '../admin/feedback.ts'
  */
 const messages = useToasts()
 </script>
+
+<style scoped>
+/* 组件私有样式：仅作用于本组件，公共样式保留在 src/assets 中。 */
+.ops-toast-host {
+  position: fixed;
+  z-index: 100;
+  top: 18px;
+  right: 20px;
+  display: grid;
+  width: min(380px, calc(100vw - 32px));
+  gap: 9px;
+  pointer-events: none;
+}
+
+.ops-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--ops-border);
+  border-radius: 10px;
+  color: var(--ops-ink);
+  background: var(--ops-surface);
+  box-shadow: 0 14px 32px rgb(20 43 53 / 14%);
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+.ops-toast--success .ops-toast__mark {
+  border-color: var(--ops-success);
+  background: var(--ops-success);
+}
+
+.ops-toast--info .ops-toast__mark {
+  border-color: var(--ops-primary);
+  background: var(--ops-primary);
+}
+
+.ops-toast-enter-active,
+.ops-toast-leave-active,
+.ops-toast-move {
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.ops-toast-enter-from,
+.ops-toast-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+</style>

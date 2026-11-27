@@ -536,3 +536,23 @@ onBeforeUnmount(() => {
   formDialog.value?.close()
 })
 </script>
+
+<style scoped>
+/* 页面私有样式：仅作用于本页面，公共布局与共享元素样式保留在 src/assets 中。 */
+.ops-inline-link {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: var(--ops-primary);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ops-inline-link:hover {
+  background: #edf4f2;
+}
+</style>

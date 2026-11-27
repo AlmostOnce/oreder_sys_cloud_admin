@@ -94,12 +94,12 @@ src/
 └── assets/
     ├── tokens.css         # 登录及运营 token 唯一值来源
     ├── base.css           # 全局焦点、基础样式和减少动态偏好
-    ├── main.css           # 既有登录页样式
-    ├── operations.css     # 仅作用于 .operations-theme 的运营样式
+    ├── main.css           # 全局基础、403/404 共享的 state-page/submit-button
+    ├── operations.css     # 运营端公共布局、表格、表单、状态等共享元素
     └── element-plus.css   # Element Plus 组件变量桥接到 --ops-* 令牌
 ```
 
-所有 `.vue` 统一块顺序为 `<template>` → `<script setup>` → `<style>`；`script` 内部按“模块职责说明 → 响应式状态 → 计算属性 → 生命周期 → 函数”排列，新增页面和维护既有页面都遵循该顺序。
+样式归属规则：`src/assets` 只放全局与跨页面共享的样式；页面与组件的私有样式写在各自 `.vue` 的 `<style scoped>` 中，避免全局文件继续膨胀和页面之间互相污染。所有 `.vue` 统一块顺序为 `<template>` → `<script setup>` → `<style scoped>`；`script` 内部按“模块职责说明 → 响应式状态 → 计算属性 → 生命周期 → 函数”排列。
 
 ## 7. 图片更换链路
 

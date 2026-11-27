@@ -127,3 +127,114 @@ onBeforeUnmount(() => {
   if (previewUrl.value) URL.revokeObjectURL(previewUrl.value)
 })
 </script>
+
+<style scoped>
+/* 组件私有样式：仅作用于本组件，公共样式保留在 src/assets 中。 */
+.ops-image-upload {
+  display: grid;
+  gap: 9px;
+}
+
+.ops-image-upload__row {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.ops-image-upload__preview {
+  display: grid;
+  width: 112px;
+  height: 86px;
+  flex: 0 0 auto;
+  overflow: hidden;
+  place-items: center;
+  border: 1px solid var(--ops-border);
+  border-radius: 9px;
+  background: #f1f5f3;
+}
+
+.ops-image-upload__preview.is-empty {
+  color: #879894;
+  font-size: 10px;
+}
+
+.ops-image-upload__preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ops-image-upload__controls {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+}
+
+.ops-file-picker {
+  position: relative;
+  display: inline-flex;
+  min-height: 35px;
+  align-items: center;
+  padding: 0 11px;
+  border: 1px solid var(--ops-border);
+  border-radius: 7px;
+  color: var(--ops-ink);
+  background: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ops-file-picker:hover {
+  border-color: var(--ops-primary);
+  color: var(--ops-primary);
+}
+
+.ops-file-picker:focus-within {
+  outline: 3px solid rgb(8 122 120 / 27%);
+  outline-offset: 2px;
+}
+
+.ops-file-picker__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ops-image-upload__hint,
+.ops-image-upload__filename {
+  color: var(--ops-muted);
+  font-size: 9px;
+  line-height: 1.55;
+}
+
+.ops-image-upload__filename {
+  max-width: 260px;
+  overflow-wrap: anywhere;
+  color: var(--ops-ink);
+}
+
+.ops-image-upload__clear {
+  padding: 0;
+  border: 0;
+  color: var(--ops-primary);
+  background: transparent;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.ops-image-upload__clear:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+@media (max-width: 520px) {
+  .ops-image-upload__row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+</style>
