@@ -60,6 +60,14 @@ export const TICKET_ALLOWED_ROLES: readonly AdminRole[] = [
   'SYSTEM_ADMIN',
 ]
 
+/**
+ * 平台优惠券模板仅总经理可管理。
+ *
+ * 券由平台预算承担并面向全校发放，不属于餐厅或档口的经营范围；
+ * 服务端仍会复核平台数据范围，前端只负责隐藏入口。
+ */
+export const COUPON_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGER']
+
 /** 页面角色矩阵；路由和侧栏都从该配置派生，避免权限文案分叉。 */
 export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   {
@@ -97,6 +105,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '售后工单',
     description: '受理学生反馈，公开回复、记录内部备注并在处理完成后关闭工单。',
     allowedRoles: TICKET_ALLOWED_ROLES,
+  },
+  {
+    name: 'coupons',
+    label: '优惠券模板',
+    description: '创建平台满减券草稿，发布活动并控制停止领取或停止使用。',
+    allowedRoles: COUPON_ALLOWED_ROLES,
   },
   {
     name: 'announcements',

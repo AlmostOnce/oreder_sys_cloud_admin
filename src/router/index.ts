@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import {
   ANNOUNCEMENT_ALLOWED_ROLES,
   CATALOG_ALLOWED_ROLES,
+  COUPON_ALLOWED_ROLES,
   HOME_ALLOWED_ROLES,
   pageTitle,
   PICKUP_ALLOWED_ROLES,
@@ -69,6 +70,12 @@ const router = createRouter({
           name: 'tickets',
           component: () => import('../pages/tickets/TicketsView.vue'),
           meta: { allowedRoles: TICKET_ALLOWED_ROLES },
+        },
+        {
+          path: 'coupons',
+          name: 'coupons',
+          component: () => import('../pages/coupons/CouponsView.vue'),
+          meta: { allowedRoles: COUPON_ALLOWED_ROLES },
         },
         {
           path: 'announcements',
