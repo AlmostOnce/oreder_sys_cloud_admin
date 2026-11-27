@@ -23,6 +23,14 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     server: {
+      /**
+       * 显式绑定 IPv4 回环地址。
+       *
+       * Vite 默认 host 为 localhost，在 Windows 上可能只解析并监听 IPv6 的 [::1]，
+       * 而浏览器或代理优先走 127.0.0.1，表现为服务已启动却“无法访问”。
+       * 固定为 127.0.0.1 后地址与浏览器访问方式一致；需要局域网访问时再改为 true。
+       */
+      host: '127.0.0.1',
       proxy: {
         '/api': {
           target: env.VITE_GATEWAY_URL || 'http://127.0.0.1:9090',
