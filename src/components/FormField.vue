@@ -1,5 +1,6 @@
 <template>
-  <div class="ops-field" :class="{ 'ops-field--invalid': error }">
+  <!-- 无效态仅通过错误提示与输入框 aria-invalid 表达，没有额外的 .ops-field--invalid 样式。 -->
+  <div class="ops-field">
     <label class="ops-field__label" :for="id">
       {{ label }}<span v-if="required" aria-hidden="true"> *</span>
     </label>
