@@ -289,8 +289,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 import BaseButton from '../../components/BaseButton.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormField from '../../components/FormField.vue'
@@ -306,6 +306,7 @@ import {
 } from '../../api/catalog.ts'
 import { listRestaurants, type RestaurantAdmin } from '../../api/restaurants.ts'
 import { describeApiError } from '../../api/http.ts'
+import { useSearchQuery } from '../../admin/useSearchQuery.ts'
 import { useAuthStore } from '../../stores/auth.ts'
 
 /**
@@ -318,8 +319,6 @@ import { useAuthStore } from '../../stores/auth.ts'
  * - 并发加载用递增序号丢弃过期响应，避免旧请求覆盖新数据。
  */
 const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
 /** 当前账号可见的档口列表。 */
 const windows = ref<WindowAdmin[]>([])
 /** 餐厅候选，仅餐厅经理加载，用于新建档口时选择归属。 */
@@ -330,8 +329,8 @@ const loading = ref(true)
 const loadError = ref('')
 /** 餐厅候选加载失败文案；只影响新建档口，不影响已加载的档口列表。 */
 const restaurantsError = ref('')
-/** 本地关键词，初始值取自 URL，便于刷新后保留筛选。 */
-const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '')
+/** 本地关键词与 URL 的 q 参数双向同步，刷新后仍保留筛选。 */
+const { searchText } = useSearchQuery()
 const formDialog = ref<HTMLDialogElement | null>(null)
 const firstField = ref<HTMLInputElement | null>(null)
 /** 表单提交进行中，用于禁用按钮并阻止关闭对话框。 */
@@ -420,21 +419,6 @@ async function loadRecords(): Promise<void> {
   }
   loading.value = false
 }
-
-/** 本地筛选仅作用于服务端已返回的可见档口，并同步到 URL。 */
-watch(searchText, (value) => {
-  const nextQuery = { ...route.query, q: value.trim() || undefined }
-  if (route.query.q !== nextQuery.q) void router.replace({ query: nextQuery })
-})
-
-/** 浏览器前进/后退时恢复筛选框文本。 */
-watch(
-  () => route.query.q,
-  (value) => {
-    const nextValue = typeof value === 'string' ? value : ''
-    if (searchText.value !== nextValue) searchText.value = nextValue
-  },
-)
 
 /** 清除编辑错误并将表单初始化为新建或所选档口当前值。 */
 async function openForm(record?: WindowAdmin): Promise<void> {

@@ -238,8 +238,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import BaseButton from '../../components/BaseButton.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormField from '../../components/FormField.vue'
@@ -254,6 +253,7 @@ import {
   type RestaurantSaveRequest,
 } from '../../api/restaurants.ts'
 import { describeApiError } from '../../api/http.ts'
+import { useSearchQuery } from '../../admin/useSearchQuery.ts'
 import { useAuthStore } from '../../stores/auth.ts'
 
 type FormValues = RestaurantSaveRequest
@@ -268,16 +268,14 @@ type FormValues = RestaurantSaveRequest
  * - 并发加载用递增序号丢弃过期响应，避免快速切换时旧响应覆盖新数据。
  */
 const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
 /** 服务端按角色与数据范围过滤后的餐厅列表。 */
 const records = ref<RestaurantAdmin[]>([])
 /** 首次及重试加载进行中，用于展示加载态而非空态。 */
 const loading = ref(true)
 /** 列表级错误文案；非空时展示重试入口。 */
 const loadError = ref('')
-/** 本地关键词，初始值取自 URL 的 q 参数，便于刷新后保留筛选条件。 */
-const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '')
+/** 本地关键词与 URL 的 q 参数双向同步，刷新后仍保留筛选条件。 */
+const { searchText } = useSearchQuery()
 const formDialog = ref<HTMLDialogElement | null>(null)
 const firstField = ref<HTMLInputElement | null>(null)
 /** 表单提交进行中，用于禁用按钮并阻止关闭对话框。 */
@@ -349,21 +347,6 @@ async function loadRecords(): Promise<void> {
     if (currentSequence === loadSequence) loading.value = false
   }
 }
-
-/** 使用 URL 查询参数保存当前本地筛选，便于复制地址和浏览器前进后退。 */
-watch(searchText, (value) => {
-  const nextQuery = { ...route.query, q: value.trim() || undefined }
-  if (route.query.q !== nextQuery.q) void router.replace({ query: nextQuery })
-})
-
-/** 浏览器历史变化时同步筛选框，不额外发起后端查询。 */
-watch(
-  () => route.query.q,
-  (value) => {
-    const nextValue = typeof value === 'string' ? value : ''
-    if (searchText.value !== nextValue) searchText.value = nextValue
-  },
-)
 
 /** 打开新建或编辑表单，并在模态对话框出现后将焦点放入首字段。 */
 async function openForm(record?: RestaurantAdmin): Promise<void> {
