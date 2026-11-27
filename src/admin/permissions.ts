@@ -21,6 +21,29 @@ export const WINDOW_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER', 'RES
 /** 取餐核销仅开放给档口负责人与餐厅经理，与订单服务核销接口一致。 */
 export const PICKUP_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER', 'RESTAURANT_MANAGER']
 
+/**
+ * 订单工作台允许档口负责人与餐厅经理访问。
+ *
+ * 与订单服务 `GET /orders/admin/queue` 及状态推进接口一致；具体看到哪个档口的订单
+ * 由服务端按数据范围校验，前端只负责选择自己范围内的档口。
+ */
+export const ORDER_QUEUE_ALLOWED_ROLES: readonly AdminRole[] = [
+  'STALL_MANAGER',
+  'RESTAURANT_MANAGER',
+]
+
+/**
+ * 经营报表允许三种业务角色访问。
+ *
+ * 档口负责人看直接授权档口，餐厅经理看本餐厅下属档口，总经理看全平台；
+ * 报表数值全部由订单服务聚合，前端不做范围放大或重算。
+ */
+export const REPORT_ALLOWED_ROLES: readonly AdminRole[] = [
+  'STALL_MANAGER',
+  'RESTAURANT_MANAGER',
+  'GENERAL_MANAGER',
+]
+
 /** 退款审批允许档口负责人、餐厅经理与总经理，总经理查看全平台争议。 */
 export const REFUND_ALLOWED_ROLES: readonly AdminRole[] = [
   'STALL_MANAGER',
@@ -106,6 +129,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     allowedRoles: PICKUP_ALLOWED_ROLES,
   },
   {
+    name: 'orders',
+    label: '订单工作台',
+    description: '按档口查看已支付订单，推进制作与出餐；取餐完成仍走取餐核销。',
+    allowedRoles: ORDER_QUEUE_ALLOWED_ROLES,
+  },
+  {
     name: 'refunds',
     label: '退款审批',
     description: '处理待审批退款与学生升级的争议退款。',
@@ -140,6 +169,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '数据范围',
     description: '为运营账号授予或撤销餐厅、档口范围，决定其能看到哪些业务数据。',
     allowedRoles: SCOPE_ALLOWED_ROLES,
+  },
+  {
+    name: 'reports',
+    label: '经营报表',
+    description: '按数据范围查看销售额、订单数、客单价与菜品份数，支持时间筛选。',
+    allowedRoles: REPORT_ALLOWED_ROLES,
   },
   {
     name: 'announcements',

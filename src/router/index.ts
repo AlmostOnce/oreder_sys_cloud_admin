@@ -5,9 +5,11 @@ import {
   CATALOG_ALLOWED_ROLES,
   COUPON_ALLOWED_ROLES,
   HOME_ALLOWED_ROLES,
+  ORDER_QUEUE_ALLOWED_ROLES,
   pageTitle,
   PICKUP_ALLOWED_ROLES,
   REFUND_ALLOWED_ROLES,
+  REPORT_ALLOWED_ROLES,
   RESTAURANT_ALLOWED_ROLES,
   REVIEW_ALLOWED_ROLES,
   SCOPE_ALLOWED_ROLES,
@@ -56,6 +58,12 @@ const router = createRouter({
           meta: { allowedRoles: PICKUP_ALLOWED_ROLES },
         },
         {
+          path: 'orders',
+          name: 'orders',
+          component: () => import('../pages/orders/OrdersView.vue'),
+          meta: { allowedRoles: ORDER_QUEUE_ALLOWED_ROLES },
+        },
+        {
           path: 'refunds',
           name: 'refunds',
           component: () => import('../pages/refunds/RefundQueueView.vue'),
@@ -90,6 +98,12 @@ const router = createRouter({
           name: 'scopes',
           component: () => import('../pages/scopes/ScopesView.vue'),
           meta: { allowedRoles: SCOPE_ALLOWED_ROLES },
+        },
+        {
+          path: 'reports',
+          name: 'reports',
+          component: () => import('../pages/reports/ReportsView.vue'),
+          meta: { allowedRoles: REPORT_ALLOWED_ROLES },
         },
         {
           path: 'announcements',
