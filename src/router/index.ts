@@ -5,6 +5,7 @@ import {
   HOME_ALLOWED_ROLES,
   pageTitle,
   PICKUP_ALLOWED_ROLES,
+  REFUND_ALLOWED_ROLES,
   RESTAURANT_ALLOWED_ROLES,
 } from '../admin/permissions.ts'
 import { ADMIN_ROLE_CODES } from '../auth/policy.ts'
@@ -48,6 +49,12 @@ const router = createRouter({
           name: 'pickup',
           component: () => import('../pages/pickup/PickupView.vue'),
           meta: { allowedRoles: PICKUP_ALLOWED_ROLES },
+        },
+        {
+          path: 'refunds',
+          name: 'refunds',
+          component: () => import('../pages/refunds/RefundQueueView.vue'),
+          meta: { allowedRoles: REFUND_ALLOWED_ROLES },
         },
         {
           path: 'announcements',

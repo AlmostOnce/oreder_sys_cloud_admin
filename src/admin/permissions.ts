@@ -21,6 +21,13 @@ export const WINDOW_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER', 'RES
 /** 取餐核销仅开放给档口负责人与餐厅经理，与订单服务核销接口一致。 */
 export const PICKUP_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER', 'RESTAURANT_MANAGER']
 
+/** 退款审批允许档口负责人、餐厅经理与总经理，总经理查看全平台争议。 */
+export const REFUND_ALLOWED_ROLES: readonly AdminRole[] = [
+  'STALL_MANAGER',
+  'RESTAURANT_MANAGER',
+  'GENERAL_MANAGER',
+]
+
 /**
  * 首页公告管理允许的角色。
  *
@@ -48,6 +55,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '取餐核销',
     description: '输入学生出示的六位取餐码，完成取餐履约。',
     allowedRoles: PICKUP_ALLOWED_ROLES,
+  },
+  {
+    name: 'refunds',
+    label: '退款审批',
+    description: '处理待审批退款与学生升级的争议退款。',
+    allowedRoles: REFUND_ALLOWED_ROLES,
   },
   {
     name: 'announcements',
