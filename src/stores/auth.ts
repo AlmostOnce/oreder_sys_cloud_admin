@@ -69,13 +69,6 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  /** 清空过期会话后统一由路由回到登录页。 */
-  function expireSession(): void {
-    authSession.clear()
-    profile.value = null
-    errorMessage.value = '登录状态已失效，请重新登录。'
-  }
-
   /** 读取登录成功后的身份资料。 */
   const isAuthenticated = computed(() => profile.value !== null)
 
@@ -88,6 +81,5 @@ export const useAuthStore = defineStore('auth', () => {
     initialize,
     signIn,
     signOut,
-    expireSession,
   }
 })
