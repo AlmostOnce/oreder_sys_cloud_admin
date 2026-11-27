@@ -597,8 +597,31 @@ async function loadRecords(): Promise<void> {
   }
 }
 
-/** 档口路由参数变化时重新读取新档口，不复用旧列表数据。 */
-watch(routeWindowId, () => void loadRecords())
+/**
+ * 清空只属于上一个档口的本地状态。
+ *
+ * 待上传文件由页面持有，图片上传又使用当前路由档口 ID；若切换档口后不清空，
+ * 在档口 A 选好的文件会被上传并绑定到档口 B，属于写错数据。
+ * 同时关闭编辑对话框并丢弃上一个档口的待确认动作，避免误操作新档口。
+ */
+function resetWindowScopedState(): void {
+  windowImageFile.value = null
+  windowImageError.value = ''
+  productImageFile.value = null
+  editingCategory.value = null
+  editingProduct.value = null
+  categoryDialog.value?.close()
+  productDialog.value?.close()
+  confirmOpen.value = false
+  pendingAction.value = null
+  confirmError.value = ''
+}
+
+/** 档口路由参数变化时先清理旧档口状态，再重新读取新档口，不复用旧列表数据。 */
+watch(routeWindowId, () => {
+  resetWindowScopedState()
+  void loadRecords()
+})
 
 /** 在所选档口创建分类，并将键盘焦点放在分类名称字段。 */
 async function openCategoryForm(record?: ProductCategoryAdmin): Promise<void> {
