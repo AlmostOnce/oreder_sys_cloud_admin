@@ -92,6 +92,10 @@ watch(
 function chooseFile(event: Event): void {
   const input = event.target as HTMLInputElement
   const file = input.files?.[0] ?? null
+  // 浏览器对同一路径的文件不会再次触发 change，因此读取后立即清空原生输入值；
+  // 否则用户选错后重新选择同一张图片时，预览和待上传文件仍是上一次的结果。
+  // File 对象已保存在内存中，清空 input.value 不影响后续上传。
+  input.value = ''
   validationMessage.value = ''
   if (!file) {
     emit('update:modelValue', null)
@@ -101,13 +105,11 @@ function chooseFile(event: Event): void {
   const allowedTypes = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
   if (!allowedTypes.includes(file.type.toLocaleLowerCase())) {
     validationMessage.value = '请选择 JPG、PNG、GIF 或 WebP 图片。'
-    input.value = ''
     emit('update:modelValue', null)
     return
   }
   if (file.size > 5 * 1024 * 1024) {
     validationMessage.value = '图片不能超过 5 MB。'
-    input.value = ''
     emit('update:modelValue', null)
     return
   }
