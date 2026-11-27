@@ -460,9 +460,18 @@ function toInputValue(value: string | null): string {
   return value.length > 16 ? value.slice(0, 16) : value
 }
 
-/** 解析时间戳；无效值返回 0，避免 NaN 参与比较导致状态误判。 */
+/**
+ * 解析后端时间戳；无效值返回 0，避免 NaN 参与比较导致状态误判。
+ *
+ * 后端部分接口返回不带时区的 "YYYY-MM-DD HH:mm:ss"，直接交给 new Date 会按浏览器本地时区解析，
+ * 运营人员浏览器时区与服务端不一致时，“待生效/已过期”会提前或延后。
+ * 因此：已带 Z 或 ±HH:mm 时区的时间原样解析；不带时区的按平台统一时区 UTC+8 解释。
+ * 该判断只影响列表展示，公告是否真实可见仍由服务端决定。
+ */
 function parseTime(value: string): number {
-  const parsed = new Date(value).getTime()
+  const normalized = value.trim().replace(' ', 'T')
+  const hasTimeZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized)
+  const parsed = Date.parse(hasTimeZone ? normalized : normalized + '+08:00')
   return Number.isNaN(parsed) ? 0 : parsed
 }
 
