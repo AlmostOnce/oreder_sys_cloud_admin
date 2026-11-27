@@ -172,7 +172,8 @@
             label="门面图片地址"
             description="当前后端没有餐厅图片绑定接口，本次不提供上传或修改入口。"
           >
-            <p id="restaurant-imageUrl-hint" class="ops-readonly-value">
+            <!-- 只读展示不需要被引用；FormField 的 description 已用 restaurant-imageUrl-hint 作为说明元素，此处不再重复 id。 -->
+            <p class="ops-readonly-value">
               {{ form.imageUrl ? '已有门面图片地址将原样保留。' : '当前未配置门面图片。' }}
             </p>
           </FormField>
