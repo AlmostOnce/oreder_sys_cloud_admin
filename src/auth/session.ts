@@ -17,13 +17,22 @@ export interface AuthSnapshot {
   authenticated: boolean
 }
 
+/**
+ * 身份恢复结果。
+ *
+ * authenticated：会话有效并已取回资料；
+ * anonymous：服务端明确拒绝（无本地会话、401、角色不符），本地会话已清除；
+ * unavailable：网络中断、超时或 5xx 等瞬时故障，无法判断会话是否有效，本地会话必须保留以便重试。
+ */
+export type RestoreOutcome = 'authenticated' | 'anonymous' | 'unavailable'
+
 /** 管理端登录、身份恢复、令牌轮换与注销的唯一协调入口。 */
 export class AuthSession {
   private session: StoredSession | null = null
   private profile: AdminProfile | null = null
   private revision = 0
   private refreshFlight: Promise<string> | null = null
-  private restoreFlight: Promise<boolean> | null = null
+  private restoreFlight: Promise<RestoreOutcome> | null = null
   private readonly listeners = new Set<(snapshot: AuthSnapshot) => void>()
 
   constructor(
@@ -83,7 +92,7 @@ export class AuthSession {
   }
 
   /** 检查会话存储、续期临期令牌并从后端重新加载用户身份。 */
-  restore(): Promise<boolean> {
+  restore(): Promise<RestoreOutcome> {
     if (this.restoreFlight) return this.restoreFlight
 
     const task = this.restoreSession()
@@ -149,27 +158,31 @@ export class AuthSession {
     this.clearState(true)
   }
 
-  /** 读取并校验服务端身份；失败会清除会话，避免页面误认为仍已登录。 */
-  private async restoreSession(): Promise<boolean> {
+  /** 读取并校验服务端身份；只有服务端明确拒绝时才清除会话，瞬时故障保留会话供重试。 */
+  private async restoreSession(): Promise<RestoreOutcome> {
     const stored = readSession(this.storage, this.now())
     if (!stored) {
       this.clearState(true)
-      return false
+      return 'anonymous'
     }
 
     const revision = ++this.revision
     this.session = stored
     try {
       const profile = await this.fetchProfile()
-      if (revision !== this.revision) return false
+      if (revision !== this.revision) return 'anonymous'
       if (!canAccessAdmin(profile)) throw new AuthenticationError('该账号没有管理端访问权限。')
 
       this.profile = profile
       this.emit()
-      return true
-    } catch {
+      return 'authenticated'
+    } catch (error) {
+      // 网关未启动、请求超时或服务端 5xx 不能证明会话失效：保留本地令牌与内存状态，
+      // 返回 unavailable，让上层不把初始化标记为完成，下次导航时重新尝试恢复。
+      // 其余错误（401、角色不符、令牌格式异常）属于明确拒绝，必须清除会话避免反复请求。
+      if (isTransientApiFailure(error)) return 'unavailable'
       if (revision === this.revision) this.clearState(true)
-      return false
+      return 'anonymous'
     }
   }
 
@@ -225,7 +238,9 @@ export class AuthSession {
       saveSession(this.storage, next)
       return next.accessToken
     } catch (error) {
-      if (revision === this.revision) this.clearState(true)
+      // 只有服务端明确拒绝刷新（如 Refresh Token 已失效）才清除会话；
+      // 网络中断、超时或 5xx 属于瞬时故障，保留双令牌等待下次重试，避免一次抖动就要求重新登录。
+      if (revision === this.revision && !isTransientApiFailure(error)) this.clearState(true)
       throw error
     }
   }
@@ -292,4 +307,17 @@ function createStoredSession(tokens: TokenPair, now: number): StoredSession {
     accessExpiresAt: now + tokens.expiresIn * 1000,
     refreshExpiresAt: now + tokens.refreshExpiresIn * 1000,
   }
+}
+
+/**
+ * 判断请求失败是否属于瞬时故障。
+ *
+ * 网络不可达（status 0）、请求超时（408）和服务端 5xx 都不能证明会话已被服务端拒绝，
+ * 因此这些错误既不清除本地会话，也不把初始化标记为完成，留给下次导航重试。
+ * 401/403 等明确拒绝不在此列，必须按会话失效处理。
+ */
+function isTransientApiFailure(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.status === 0 || error.status === 408 || error.status >= 500)
+  )
 }

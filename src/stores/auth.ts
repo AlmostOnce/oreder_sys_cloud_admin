@@ -16,15 +16,26 @@ export const useAuthStore = defineStore('auth', () => {
     profile.value = snapshot.profile
   })
 
-  /** 在路由判权前恢复一次服务端确认的身份。 */
+  /**
+   * 在路由判权前恢复一次服务端确认的身份。
+   *
+   * 只有“已恢复”或“服务端明确拒绝”（无会话、401、角色不符）才算初始化完成；
+   * 网络中断或 5xx 时 restore 返回 unavailable，此时保留本地会话但不置 initialized，
+   * 让下一次导航再次尝试恢复，避免一次瞬时故障就丢弃仍可用的会话。
+   */
   async function initialize(): Promise<boolean> {
     if (initialized.value) return profile.value !== null
     if (initialization) return initialization
 
-    const task = authSession.restore().finally(() => {
-      initialized.value = true
-      initialization = null
-    })
+    const task = authSession
+      .restore()
+      .then((outcome) => {
+        if (outcome !== 'unavailable') initialized.value = true
+        return outcome === 'authenticated'
+      })
+      .finally(() => {
+        if (initialization === task) initialization = null
+      })
     initialization = task
     return task
   }
