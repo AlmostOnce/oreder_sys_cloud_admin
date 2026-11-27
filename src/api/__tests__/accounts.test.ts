@@ -1,0 +1,87 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { request } = vi.hoisted(() => ({ request: vi.fn() }))
+
+vi.mock('../../auth/runtime.ts', () => ({ authSession: { request } }))
+
+import {
+  listAccountDirectory,
+  listScopeCandidates,
+  listUserScopes,
+  replaceUserScopes,
+  revokeUserScope,
+  updateUserRole,
+  updateUserStatus,
+} from '../accounts.ts'
+
+/**
+ * 账号与数据范围接口契约的最小用例。
+ *
+ * 固定目录/候选检索的查询串、角色与状态写请求体、范围读写路径，
+ * 防止把覆盖式保存误接到单条撤销端点上。
+ */
+describe('accounts api', () => {
+  beforeEach(() => {
+    request.mockReset()
+    request.mockResolvedValue({ items: [], nextCursor: null, hasMore: false })
+  })
+
+  it('账号目录携带筛选与固定页大小', async () => {
+    await listAccountDirectory({ keyword: 'ali', roleCode: 'STALL_MANAGER', status: 1 })
+    expect(request).toHaveBeenCalledWith(
+      '/users/admin/directory?keyword=ali&roleCode=STALL_MANAGER&status=1&size=20',
+      { signal: undefined },
+    )
+  })
+
+  it('范围候选只发送关键词与游标', async () => {
+    await listScopeCandidates({ keyword: 'li', cursor: '42' })
+    expect(request).toHaveBeenCalledWith(
+      '/users/admin/scope-candidates?keyword=li&cursor=42&size=20',
+      { signal: undefined },
+    )
+  })
+
+  it('改角色与启停账号使用各自端点', async () => {
+    request.mockResolvedValue({})
+    await updateUserRole('uuid-1', 'RESTAURANT_MANAGER')
+    await updateUserStatus('uuid-1', 0)
+
+    expect(request).toHaveBeenNthCalledWith(1, '/users/uuid-1/role', {
+      method: 'PUT',
+      body: { roleCode: 'RESTAURANT_MANAGER' },
+    })
+    expect(request).toHaveBeenNthCalledWith(2, '/users/uuid-1/status', {
+      method: 'PATCH',
+      body: { status: 0 },
+    })
+  })
+
+  it('覆盖保存范围发送完整列表，撤销走单条删除端点', async () => {
+    request.mockResolvedValue([])
+    await replaceUserScopes('uuid-2', [
+      { scopeType: 'PLATFORM', scopeRef: null },
+      { scopeType: 'RESTAURANT', scopeRef: 3 },
+      { scopeType: 'WINDOW', scopeRef: 8 },
+    ])
+    await listUserScopes('uuid-2')
+    await revokeUserScope('uuid-2', 11)
+
+    expect(request).toHaveBeenNthCalledWith(1, '/users/uuid-2/scopes', {
+      method: 'PUT',
+      body: {
+        scopes: [
+          { scopeType: 'PLATFORM', scopeRef: null },
+          { scopeType: 'RESTAURANT', scopeRef: 3 },
+          { scopeType: 'WINDOW', scopeRef: 8 },
+        ],
+      },
+    })
+    expect(request).toHaveBeenNthCalledWith(2, '/users/uuid-2/scopes', {
+      signal: undefined,
+    })
+    expect(request).toHaveBeenNthCalledWith(3, '/users/uuid-2/scopes/11', {
+      method: 'DELETE',
+    })
+  })
+})

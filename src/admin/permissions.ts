@@ -68,6 +68,23 @@ export const TICKET_ALLOWED_ROLES: readonly AdminRole[] = [
  */
 export const COUPON_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGER']
 
+/**
+ * 账号管理仅系统管理员可访问。
+ *
+ * 角色与账号启停属于技术职责，不涉及餐厅、档口等业务数据；
+ * 后端 UserRoleAdministrationController 与 UserStatusAdministrationController 同样限定
+ * {@code SYSTEM_ADMIN}，前端隐藏入口不是安全边界。
+ */
+export const ACCOUNT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
+
+/**
+ * 数据范围授予开放给餐厅经理与总经理。
+ *
+ * 经理只能授予本餐厅及其下属档口，总经理可授任意餐厅；服务端会按操作者范围
+ * 逐项复核，越权返回 403。系统管理员与档口负责人不参与范围分配。
+ */
+export const SCOPE_ALLOWED_ROLES: readonly AdminRole[] = ['RESTAURANT_MANAGER', 'GENERAL_MANAGER']
+
 /** 页面角色矩阵；路由和侧栏都从该配置派生，避免权限文案分叉。 */
 export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   {
@@ -111,6 +128,18 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '优惠券模板',
     description: '创建平台满减券草稿，发布活动并控制停止领取或停止使用。',
     allowedRoles: COUPON_ALLOWED_ROLES,
+  },
+  {
+    name: 'accounts',
+    label: '账号管理',
+    description: '检索账号，调整角色并启用或禁用账号；改角色会使旧登录令牌立即失效。',
+    allowedRoles: ACCOUNT_ALLOWED_ROLES,
+  },
+  {
+    name: 'scopes',
+    label: '数据范围',
+    description: '为运营账号授予或撤销餐厅、档口范围，决定其能看到哪些业务数据。',
+    allowedRoles: SCOPE_ALLOWED_ROLES,
   },
   {
     name: 'announcements',

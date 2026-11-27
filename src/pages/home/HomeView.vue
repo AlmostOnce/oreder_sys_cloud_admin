@@ -53,20 +53,6 @@
       </div>
     </section>
 
-    <section
-      v-if="auth.profile?.roleCode === 'SYSTEM_ADMIN'"
-      class="ops-honest-gap"
-      aria-labelledby="gap-title"
-    >
-      <div>
-        <p class="ops-kicker">能力边界</p>
-        <h2 id="gap-title">账号管理尚不可用</h2>
-        <p>
-          后端目前没有管理端用户列表或检索接口。为避免手填用户编号造成误操作，这里暂不提供改角色或停用账号的入口。
-        </p>
-      </div>
-    </section>
-
     <footer class="ops-home__footnote">
       <p>
         页面入口只用于导航。每条餐厅、档口和菜单数据的可见范围及操作权限，仍由对应业务服务实时校验。
@@ -244,29 +230,6 @@ const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
 .ops-empty-capability p {
   max-width: 460px;
   margin: 0;
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.ops-honest-gap {
-  margin-top: 24px;
-  padding: 16px 20px;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-card);
-  background: var(--ops-surface-sunken);
-}
-
-.ops-honest-gap h2 {
-  margin: 0;
-  color: var(--ops-ink);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.ops-honest-gap p:last-child {
-  max-width: 760px;
-  margin: 4px 0 0;
-  color: var(--ops-muted);
   font-size: 13px;
   line-height: 1.7;
 }

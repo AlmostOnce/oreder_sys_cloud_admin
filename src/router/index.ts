@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import {
+  ACCOUNT_ALLOWED_ROLES,
   ANNOUNCEMENT_ALLOWED_ROLES,
   CATALOG_ALLOWED_ROLES,
   COUPON_ALLOWED_ROLES,
@@ -9,6 +10,7 @@ import {
   REFUND_ALLOWED_ROLES,
   RESTAURANT_ALLOWED_ROLES,
   REVIEW_ALLOWED_ROLES,
+  SCOPE_ALLOWED_ROLES,
   TICKET_ALLOWED_ROLES,
 } from '../admin/permissions.ts'
 import { ADMIN_ROLE_CODES } from '../auth/policy.ts'
@@ -76,6 +78,18 @@ const router = createRouter({
           name: 'coupons',
           component: () => import('../pages/coupons/CouponsView.vue'),
           meta: { allowedRoles: COUPON_ALLOWED_ROLES },
+        },
+        {
+          path: 'accounts',
+          name: 'accounts',
+          component: () => import('../pages/accounts/AccountsView.vue'),
+          meta: { allowedRoles: ACCOUNT_ALLOWED_ROLES },
+        },
+        {
+          path: 'scopes',
+          name: 'scopes',
+          component: () => import('../pages/scopes/ScopesView.vue'),
+          meta: { allowedRoles: SCOPE_ALLOWED_ROLES },
         },
         {
           path: 'announcements',
