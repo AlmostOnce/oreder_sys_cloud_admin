@@ -18,12 +18,10 @@
           <p class="ops-kicker">可用工作区</p>
           <h2 id="available-tools-title">从这里继续处理日常运营</h2>
         </div>
-        <span class="ops-section-heading__count"
-          >{{ navigation.length + (canOpenCatalog ? 1 : 0) }} 项</span
-        >
+        <span class="ops-section-heading__count">{{ navigation.length }} 项</span>
       </div>
 
-      <div v-if="navigation.length || canOpenCatalog" class="ops-feature-grid">
+      <div v-if="navigation.length" class="ops-feature-grid">
         <RouterLink
           v-for="item in navigation"
           :key="item.name"
@@ -34,16 +32,6 @@
           <span class="ops-feature-card__title">{{ item.label }}</span>
           <span class="ops-feature-card__description">{{ item.description }}</span>
           <span class="ops-feature-card__action">打开模块 <span aria-hidden="true">→</span></span>
-        </RouterLink>
-        <RouterLink
-          v-if="canOpenCatalog"
-          class="ops-feature-card ops-feature-card--catalog"
-          :to="{ name: 'windows' }"
-        >
-          <span class="ops-feature-card__eyebrow">商品维护</span>
-          <span class="ops-feature-card__title">分类与菜品</span>
-          <span class="ops-feature-card__description">从档口进入菜单，维护分类、菜品和图片。</span>
-          <span class="ops-feature-card__action">先选择档口 <span aria-hidden="true">→</span></span>
         </RouterLink>
       </div>
 
@@ -81,7 +69,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { CATALOG_ALLOWED_ROLES, navigationForRole, roleCanAccess } from '../../admin/permissions.ts'
+import { navigationForRole } from '../../admin/permissions.ts'
 import { roleLabel } from '../../auth/policy.ts'
 import { useAuthStore } from '../../stores/auth.ts'
 
@@ -90,14 +78,14 @@ import { useAuthStore } from '../../stores/auth.ts'
  *
  * 入口完全由 permissions.ts 的角色矩阵派生，不展示后端尚未提供的功能占位卡，
  * 避免用户点击后进入空页面；具体数据范围仍由服务端逐个接口校验。
+ * 菜单维护与档口管理的角色边界相同，入口统一收敛到“档口管理”卡，
+ * 不再额外渲染一张指向同一路由的重复卡片（否则计数和入口含义都会失真）。
  */
 const auth = useAuthStore()
 /** 当前角色中文名，仅用于展示。 */
 const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
 /** 当前角色可见的业务模块入口；为空表示该角色没有可操作模块。 */
 const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
-/** 菜单维护与档口管理共用角色边界，因此单独派生一张“分类与菜品”入口卡。 */
-const canOpenCatalog = computed(() => roleCanAccess(auth.profile?.roleCode, CATALOG_ALLOWED_ROLES))
 </script>
 
 <style scoped>
@@ -193,10 +181,6 @@ const canOpenCatalog = computed(() => roleCanAccess(auth.profile?.roleCode, CATA
   border-radius: 0 0 4px 4px;
   background: var(--ops-accent);
   content: '';
-}
-
-.ops-feature-card--catalog::before {
-  background: var(--ops-primary);
 }
 
 .ops-feature-card__eyebrow {

@@ -40,7 +40,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   {
     name: 'windows',
     label: '档口管理',
-    description: '维护档口资料、启停状态与营业状态。',
+    description: '维护档口资料、启停状态与营业状态，并从档口进入菜单维护。',
     allowedRoles: WINDOW_ALLOWED_ROLES,
   },
   {
