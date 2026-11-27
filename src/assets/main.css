@@ -1,4 +1,8 @@
-@import './base.css' @import './operations.css' #app {
+/* 两条 @import 必须各自以分号结束，否则 PostCSS 会把后续内容并入导入参数，operations.css 不会生效。 */
+@import './base.css';
+@import './operations.css';
+
+#app {
   min-height: 100vh;
 }
 
