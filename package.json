@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
+    "test": "vitest run",
     "lint": "run-s \"lint:*\"",
     "lint:oxlint": "oxlint . --fix",
     "lint:eslint": "eslint . --fix --cache",
@@ -37,6 +38,7 @@
     "typescript": "~6.0.0",
     "unplugin-vue-components": "^32.1.0",
     "vite": "^8.2.2",
+    "vitest": "^5.1.2",
     "vue-eslint-parser": "^10.4.1",
     "vue-tsc": "^3.3.11"
   },
