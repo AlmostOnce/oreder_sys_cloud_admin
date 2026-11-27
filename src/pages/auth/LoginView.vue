@@ -3,12 +3,12 @@
     <section class="login-story" aria-labelledby="brand-title">
       <div class="story-topline">
         <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span>ORDERING SYSTEM</span>
+        <span>校园点餐 · 运营管理</span>
       </div>
 
       <div class="story-copy">
-        <p class="eyebrow">CAMPUS DINING · OPERATIONS</p>
-        <h1 id="brand-title">让每一餐，<br />都有序抵达。</h1>
+        <p class="eyebrow">档口、菜单与公告</p>
+        <h1 id="brand-title">档口、菜单、公告，<br />一处管理。</h1>
         <p class="story-description">
           统一管理档口、菜单与订单。登录后根据你的岗位权限进入运营工作台。
         </p>
@@ -31,7 +31,6 @@
             <span class="flow-icon flow-service" aria-hidden="true"></span><span>履约</span>
           </div>
         </div>
-        <p class="board-note">食堂运营 · 从容协作</p>
       </div>
 
       <p class="story-footer">校园点餐管理平台 <span>·</span> 内部运营入口</p>
@@ -44,7 +43,7 @@
           食堂运营平台
         </div>
         <div class="form-heading">
-          <p class="eyebrow">STAFF ACCESS</p>
+          <p class="eyebrow">内部入口</p>
           <h2 id="login-title">登录管理端</h2>
           <p>使用你的运营账号继续</p>
         </div>
@@ -371,45 +370,21 @@ function messageFor(error: unknown): string {
   display: grid;
   grid-template-columns: minmax(360px, 1.05fr) minmax(480px, 0.95fr);
   min-height: 100vh;
-  padding: 28px;
-  gap: 28px;
+  padding: 24px;
+  gap: 24px;
   background: var(--color-background);
 }
 
 .login-story {
   position: relative;
   display: flex;
-  min-height: calc(100vh - 56px);
+  min-height: calc(100vh - 48px);
   flex-direction: column;
   overflow: hidden;
-  padding: clamp(30px, 5vw, 72px);
+  padding: clamp(32px, 4vw, 56px);
   border-radius: var(--radius-panel);
   color: #fff;
   background: var(--color-panel);
-}
-
-.login-story::before,
-.login-story::after {
-  position: absolute;
-  z-index: 0;
-  width: 420px;
-  height: 420px;
-  border: 1px solid rgb(255 255 255 / 8%);
-  border-radius: 50%;
-  content: '';
-  pointer-events: none;
-}
-
-.login-story::before {
-  top: 18%;
-  right: -290px;
-}
-
-.login-story::after {
-  right: -220px;
-  bottom: -300px;
-  width: 540px;
-  height: 540px;
 }
 
 .story-topline,
@@ -423,84 +398,82 @@ function messageFor(error: unknown): string {
 .story-topline {
   display: flex;
   align-items: center;
-  gap: 12px;
-  color: #d5e3da;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.16em;
+  gap: 10px;
+  color: #a9bab3;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .brand-mark {
   position: relative;
   display: inline-flex;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
   flex: 0 0 auto;
-  border: 1px solid rgb(255 255 255 / 25%);
-  border-radius: 11px;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: var(--radius-control);
   background: var(--color-brand);
-  transform: rotate(-4deg);
 }
 
 .brand-mark span {
-  width: 4px;
-  height: 14px;
-  border-radius: 4px;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
   background: #fff;
-  transform: rotate(4deg);
 }
 
 .brand-mark span:nth-child(2) {
-  height: 19px;
+  height: 17px;
 }
 
 .brand-mark span:nth-child(3) {
-  height: 10px;
+  height: 8px;
 }
 
 .story-copy {
   max-width: 560px;
-  margin: clamp(56px, 11vh, 116px) 0 42px;
+  margin: clamp(48px, 9vh, 96px) 0 40px;
 }
 
 .eyebrow {
-  margin: 0 0 14px;
-  color: var(--color-primary);
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.14em;
+  margin: 0 0 12px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .story-copy .eyebrow {
-  color: #e9a077;
+  color: #d4b06a;
 }
 
 .story-copy h1 {
   margin: 0;
-  font-size: clamp(38px, 4vw, 58px);
-  font-weight: 680;
-  letter-spacing: -0.055em;
-  line-height: 1.22;
+  font-size: clamp(34px, 3.4vw, 48px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
 .story-description {
-  max-width: 390px;
-  margin: 22px 0 0;
-  color: #c4d2ca;
-  font-size: 15px;
-  line-height: 1.9;
+  max-width: 400px;
+  margin: 20px 0 0;
+  color: #b8c7c0;
+  font-size: 14px;
+  line-height: 1.8;
 }
 
 .story-board {
   max-width: 520px;
   margin-top: auto;
-  padding: 20px 22px 15px;
-  border: 1px solid rgb(255 255 255 / 13%);
-  border-radius: 16px;
-  background: rgb(255 255 255 / 6%);
+  padding: 16px 20px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--radius-panel);
+  background: rgb(255 255 255 / 4%);
 }
 
 .board-heading,
@@ -515,45 +488,44 @@ function messageFor(error: unknown): string {
   justify-content: space-between;
   color: #f4f7f4;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .board-status {
-  gap: 7px;
-  color: #cad9cf;
-  font-size: 11px;
-  font-weight: 450;
+  gap: 6px;
+  color: #a9bab3;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .board-status i {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: #66c394;
-  box-shadow: 0 0 0 3px rgb(102 195 148 / 15%);
 }
 
 .board-flow {
-  margin-top: 24px;
+  margin-top: 20px;
   justify-content: space-between;
 }
 
 .flow-node {
-  min-width: 66px;
+  min-width: 64px;
   flex-direction: column;
   gap: 8px;
-  color: #e4ece6;
+  color: #dbe5df;
   font-size: 12px;
 }
 
 .flow-icon {
   position: relative;
   display: block;
-  width: 38px;
-  height: 38px;
-  border: 1px solid rgb(255 255 255 / 18%);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 8%);
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  border-radius: 10px;
+  background: rgb(255 255 255 / 6%);
 }
 
 .flow-menu::before,
@@ -564,7 +536,7 @@ function messageFor(error: unknown): string {
   left: 10px;
   width: 16px;
   height: 16px;
-  border: 1.5px solid #f0b28d;
+  border: 1.5px solid #d4b06a;
   border-radius: 3px;
   content: '';
 }
@@ -575,8 +547,8 @@ function messageFor(error: unknown): string {
   left: 14px;
   width: 9px;
   height: 1px;
-  background: #f0b28d;
-  box-shadow: 0 4px #f0b28d;
+  background: #d4b06a;
+  box-shadow: 0 4px #d4b06a;
   content: '';
 }
 
@@ -590,7 +562,7 @@ function messageFor(error: unknown): string {
   left: 15px;
   width: 7px;
   height: 7px;
-  border: 1px solid #f0b28d;
+  border: 1px solid #d4b06a;
   border-radius: 50%;
   content: '';
 }
@@ -606,7 +578,7 @@ function messageFor(error: unknown): string {
   left: 14px;
   width: 8px;
   height: 8px;
-  border: 1px solid #f0b28d;
+  border: 1px solid #d4b06a;
   border-radius: 50%;
   background: var(--color-panel);
   content: '';
@@ -615,33 +587,26 @@ function messageFor(error: unknown): string {
 .flow-line {
   width: min(10vw, 72px);
   height: 1px;
-  margin: 0 5px 24px;
-  background: rgb(255 255 255 / 22%);
-}
-
-.board-note {
-  margin: 16px 0 0;
-  color: #adc1b5;
-  font-size: 11px;
-  text-align: center;
+  margin: 0 4px 24px;
+  background: rgb(255 255 255 / 18%);
 }
 
 .story-footer {
   margin-top: 24px;
-  color: #a8bbb0;
-  font-size: 11px;
+  color: #93a7a0;
+  font-size: 12px;
 }
 
 .story-footer span {
-  padding: 0 5px;
-  color: #e58b5d;
+  padding: 0 4px;
+  color: #d4b06a;
 }
 
 .login-panel {
   display: grid;
-  min-height: calc(100vh - 56px);
+  min-height: calc(100vh - 48px);
   place-items: center;
-  padding: 36px 30px;
+  padding: 32px 24px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-panel);
   background: var(--color-surface);
@@ -656,7 +621,7 @@ function messageFor(error: unknown): string {
 }
 
 .form-heading {
-  margin-bottom: 34px;
+  margin-bottom: 28px;
 }
 
 .form-heading .eyebrow {
@@ -666,9 +631,9 @@ function messageFor(error: unknown): string {
 .form-heading h2 {
   margin: 0;
   color: var(--color-ink);
-  font-size: 30px;
-  font-weight: 680;
-  letter-spacing: -0.045em;
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .form-heading > p:last-child {
@@ -680,7 +645,7 @@ function messageFor(error: unknown): string {
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
 }
 
 .field-group {
@@ -693,18 +658,18 @@ function messageFor(error: unknown): string {
 .field-group label {
   color: var(--color-ink);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .input-wrap {
   display: flex;
-  height: 50px;
+  height: 44px;
   align-items: center;
-  gap: 12px;
-  padding: 0 14px;
+  gap: 10px;
+  padding: 0 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #fff;
+  background: var(--color-surface);
   transition:
     border-color 140ms ease,
     box-shadow 140ms ease;
@@ -712,7 +677,7 @@ function messageFor(error: unknown): string {
 
 .input-wrap:focus-within {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgb(194 65 12 / 10%);
+  box-shadow: 0 0 0 3px rgb(11 107 99 / 15%);
 }
 
 .input-wrap input {
@@ -728,7 +693,7 @@ function messageFor(error: unknown): string {
 }
 
 .input-wrap input::placeholder {
-  color: #9ba69f;
+  color: var(--color-muted);
 }
 
 .input-wrap input:focus-visible {
@@ -736,8 +701,8 @@ function messageFor(error: unknown): string {
 }
 
 .input-wrap:has(input:focus-visible) {
-  outline: 3px solid color-mix(in srgb, var(--color-primary) 48%, transparent);
-  outline-offset: 3px;
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 .input-wrap input:disabled {
@@ -750,7 +715,7 @@ function messageFor(error: unknown): string {
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
-  color: #849189;
+  color: var(--color-muted);
 }
 
 .user-icon::before {
@@ -824,7 +789,7 @@ function messageFor(error: unknown): string {
 .field-hint,
 .inline-hint {
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .label-row {
@@ -836,12 +801,12 @@ function messageFor(error: unknown): string {
 
 .visibility-button {
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   flex: 0 0 auto;
   place-items: center;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   color: var(--color-muted);
   background: transparent;
   cursor: pointer;
@@ -849,7 +814,7 @@ function messageFor(error: unknown): string {
 
 .visibility-button:hover {
   color: var(--color-primary);
-  background: #fff4ed;
+  background: #edf2ee;
 }
 
 .visibility-button:disabled,
@@ -879,15 +844,15 @@ function messageFor(error: unknown): string {
 
 .captcha-image-button {
   display: grid;
-  width: 132px;
-  height: 50px;
-  flex: 0 0 132px;
+  width: 128px;
+  height: 44px;
+  flex: 0 0 128px;
   place-items: center;
   overflow: hidden;
   padding: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-control);
-  background: #f8f5ed;
+  background: var(--color-surface);
   cursor: pointer;
 }
 
@@ -914,28 +879,28 @@ function messageFor(error: unknown): string {
 .form-alert {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
-  margin: -3px 0 0;
+  gap: 8px;
+  margin: -4px 0 0;
   padding: 10px 12px;
-  border: 1px solid #f0c7c1;
-  border-radius: 9px;
-  color: #8f2119;
-  background: #fff6f4;
+  border: 1px solid #e5cfcb;
+  border-radius: 8px;
+  color: var(--color-danger);
+  background: #faf1ef;
   font-size: 12px;
   line-height: 1.6;
 }
 
 .form-alert > span {
   display: grid;
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   flex: 0 0 auto;
   place-items: center;
   border-radius: 50%;
   color: #fff;
   background: var(--color-danger);
   font-size: 11px;
-  font-weight: 750;
+  font-weight: 500;
 }
 
 .button-spinner {
@@ -956,11 +921,11 @@ function messageFor(error: unknown): string {
 .security-note {
   display: flex;
   align-items: center;
-  gap: 11px;
-  margin-top: 27px;
+  gap: 10px;
+  margin-top: 24px;
   color: var(--color-ink);
   font-size: 12px;
-  font-weight: 620;
+  font-weight: 500;
 }
 
 .security-note small {
@@ -972,19 +937,18 @@ function messageFor(error: unknown): string {
 .security-shield {
   position: relative;
   display: block;
-  width: 32px;
-  height: 36px;
+  width: 28px;
+  height: 30px;
   flex: 0 0 auto;
-  border: 1.5px solid #7e9b88;
-  border-radius: 12px 12px 13px 13px;
-  clip-path: polygon(50% 0, 100% 18%, 93% 68%, 50% 100%, 7% 68%, 0 18%);
+  border: 1.5px solid var(--color-border);
+  border-radius: 8px;
 }
 
 .security-shield::after {
   position: absolute;
-  top: 9px;
-  left: 10px;
-  width: 9px;
+  top: 8px;
+  left: 8px;
+  width: 8px;
   height: 5px;
   border-bottom: 1.5px solid var(--color-success);
   border-left: 1.5px solid var(--color-success);
@@ -993,30 +957,30 @@ function messageFor(error: unknown): string {
 }
 
 .panel-footer {
-  margin: 34px 0 0;
-  color: #8a958f;
-  font-size: 11px;
+  margin: 28px 0 0;
+  color: var(--color-muted);
+  font-size: 12px;
   text-align: center;
 }
 
 @media (max-width: 980px) {
   .login-page {
     grid-template-columns: minmax(300px, 0.9fr) minmax(420px, 1.1fr);
-    padding: 18px;
-    gap: 18px;
+    padding: 16px;
+    gap: 16px;
   }
 
   .login-story,
   .login-panel {
-    min-height: calc(100vh - 36px);
+    min-height: calc(100vh - 32px);
   }
 
   .login-story {
-    padding: 34px;
+    padding: 32px;
   }
 
   .story-copy h1 {
-    font-size: 42px;
+    font-size: 36px;
   }
 }
 
@@ -1024,7 +988,7 @@ function messageFor(error: unknown): string {
   .login-page {
     display: block;
     min-height: 100svh;
-    padding: 18px;
+    padding: 16px;
   }
 
   .login-story {
@@ -1033,9 +997,9 @@ function messageFor(error: unknown): string {
 
   .login-panel {
     display: flex;
-    min-height: calc(100svh - 36px);
+    min-height: calc(100svh - 32px);
     align-items: center;
-    padding: 34px 24px;
+    padding: 32px 24px;
   }
 
   .panel-inner {
@@ -1047,9 +1011,9 @@ function messageFor(error: unknown): string {
     display: flex;
     align-items: center;
     gap: 10px;
-    margin-bottom: 44px;
+    margin-bottom: 40px;
     font-size: 13px;
-    font-weight: 680;
+    font-weight: 500;
   }
 
   .mobile-brand .brand-mark {

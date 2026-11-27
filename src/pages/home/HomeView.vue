@@ -2,36 +2,47 @@
   <main class="ops-page ops-home" aria-labelledby="page-title">
     <section class="ops-page-heading ops-home__heading">
       <div>
-        <p class="ops-kicker">CAMPUS DINING · OPERATIONS</p>
-        <h1 id="page-title">你好，{{ auth.profile?.username }}</h1>
-        <p class="ops-page-lead">以下是当前账号可访问的管理功能。</p>
+        <p class="ops-kicker">校园食堂 · 运营后台</p>
+        <h1 id="page-title">运营工作台</h1>
+        <p class="ops-page-lead">
+          你好，{{ auth.profile?.username }}。以下入口由当前岗位的数据范围决定。
+        </p>
       </div>
-      <div class="ops-identity-chip">
+      <span class="ops-identity-chip">
         <span class="ops-identity-chip__dot" aria-hidden="true"></span>
-        <span>{{ roleName }}</span>
-      </div>
+        {{ roleName }}
+      </span>
     </section>
 
     <section class="ops-home__section" aria-labelledby="available-tools-title">
       <div class="ops-section-heading">
         <div>
-          <p class="ops-kicker">可用工作区</p>
-          <h2 id="available-tools-title">从这里继续处理日常运营</h2>
+          <p class="ops-kicker">工作区</p>
+          <h2 id="available-tools-title">可访问的运营模块</h2>
         </div>
-        <span class="ops-section-heading__count">{{ navigation.length }} 项</span>
+        <span class="ops-section-heading__count">{{ navigation.length }} 个模块</span>
       </div>
 
-      <div v-if="navigation.length" class="ops-feature-grid">
+      <div v-if="navigation.length" class="ops-panel ops-workspace-list">
         <RouterLink
-          v-for="item in navigation"
+          v-for="(item, index) in navigation"
           :key="item.name"
-          class="ops-feature-card"
+          class="ops-workspace-row"
           :to="{ name: item.name }"
         >
-          <span class="ops-feature-card__eyebrow">管理模块</span>
-          <span class="ops-feature-card__title">{{ item.label }}</span>
-          <span class="ops-feature-card__description">{{ item.description }}</span>
-          <span class="ops-feature-card__action">打开模块 <span aria-hidden="true">→</span></span>
+          <span class="ops-workspace-row__index" aria-hidden="true">
+            {{ String(index + 1).padStart(2, '0') }}
+          </span>
+          <span class="ops-workspace-row__body">
+            <span class="ops-workspace-row__title">{{ item.label }}</span>
+            <span class="ops-workspace-row__description">{{ item.description }}</span>
+          </span>
+          <span class="ops-workspace-row__action">
+            打开
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" />
+            </svg>
+          </span>
         </RouterLink>
       </div>
 
@@ -47,7 +58,6 @@
       class="ops-honest-gap"
       aria-labelledby="gap-title"
     >
-      <div class="ops-honest-gap__mark" aria-hidden="true">i</div>
       <div>
         <p class="ops-kicker">能力边界</p>
         <h2 id="gap-title">账号管理尚不可用</h2>
@@ -57,12 +67,11 @@
       </div>
     </section>
 
-    <section class="ops-home__footnote" aria-label="数据安全说明">
-      <span class="ops-home__footnote-rule" aria-hidden="true"></span>
+    <footer class="ops-home__footnote">
       <p>
         页面入口只用于导航。每条餐厅、档口和菜单数据的可见范围及操作权限，仍由对应业务服务实时校验。
       </p>
-    </section>
+    </footer>
   </main>
 </template>
 
@@ -74,12 +83,11 @@ import { roleLabel } from '../../auth/policy.ts'
 import { useAuthStore } from '../../stores/auth.ts'
 
 /**
- * 工作台页：把当前角色真正可用的导航入口以卡片形式列出。
+ * 工作台页：把当前角色真正可用的导航入口以清单形式列出。
  *
  * 入口完全由 permissions.ts 的角色矩阵派生，不展示后端尚未提供的功能占位卡，
  * 避免用户点击后进入空页面；具体数据范围仍由服务端逐个接口校验。
- * 菜单维护与档口管理的角色边界相同，入口统一收敛到“档口管理”卡，
- * 不再额外渲染一张指向同一路由的重复卡片（否则计数和入口含义都会失真）。
+ * 页面标题使用工作台语境，不在标题里寒暄；账号问候降级为导语，保持信息层级稳定。
  */
 const auth = useAuthStore()
 /** 当前角色中文名，仅用于展示。 */
@@ -89,233 +97,206 @@ const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
 </script>
 
 <style scoped>
-/* 页面私有样式：仅作用于本页面，公共布局与共享元素样式保留在 src/assets 中。 */
+/*
+ * 工作台私有样式：模块入口用清单行而不是等宽卡片阵列，
+ * 行高、编号与按钮都落在同一套 4px 节奏内，避免三张同构卡片带来的模板感。
+ */
 .ops-home__heading {
   align-items: center;
 }
 
 .ops-identity-chip {
   display: inline-flex;
-  min-height: 34px;
+  min-height: 28px;
   align-items: center;
-  gap: 8px;
-  padding: 0 11px;
-  border: 1px solid #d6e4df;
-  border-radius: 999px;
-  color: var(--ops-success);
-  background: #f4faf6;
-  font-size: 11px;
-  font-weight: 680;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-control);
+  color: var(--ops-ink-secondary);
+  background: var(--ops-surface);
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .ops-identity-chip__dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--ops-success);
 }
 
 .ops-home__section {
-  margin-top: 48px;
+  margin-top: 40px;
 }
 
 .ops-section-heading {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 16px;
+  gap: 16px;
+  margin-bottom: 12px;
 }
 
 .ops-section-heading h2 {
   margin: 0;
   color: var(--ops-ink);
   font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-weight: 600;
+  letter-spacing: 0;
 }
 
 .ops-section-heading__count {
   color: var(--ops-muted);
-  font-size: 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
-.ops-feature-grid {
+.ops-workspace-list {
+  overflow: hidden;
+}
+
+.ops-workspace-row {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.ops-feature-card {
-  position: relative;
-  display: flex;
-  min-height: 202px;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 22px 22px 18px;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-panel);
-  color: inherit;
-  background: var(--ops-surface);
-  box-shadow: var(--ops-shadow-panel);
-  text-decoration: none;
-  transition:
-    transform 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease;
-}
-
-.ops-feature-card:hover {
-  border-color: #a9c6bd;
-  box-shadow: 0 17px 36px rgb(20 43 53 / 9%);
-  transform: translateY(-2px);
-}
-
-.ops-feature-card::before {
-  position: absolute;
-  top: -1px;
-  right: 21px;
-  width: 27px;
-  height: 4px;
-  border-radius: 0 0 4px 4px;
-  background: var(--ops-accent);
-  content: '';
-}
-
-.ops-feature-card__eyebrow {
-  color: var(--ops-muted);
-  font-size: 9px;
-  font-weight: 750;
-  letter-spacing: 0.1em;
-}
-
-.ops-feature-card__title {
-  margin-top: 19px;
-  color: var(--ops-ink);
-  font-size: 19px;
-  font-weight: 720;
-  letter-spacing: -0.035em;
-}
-
-.ops-feature-card__description {
-  max-width: 250px;
-  margin-top: 7px;
-  color: var(--ops-muted);
-  font-size: 11px;
-  line-height: 1.7;
-}
-
-.ops-feature-card__action {
-  display: flex;
+  min-height: 72px;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 16px;
-  color: var(--ops-primary);
-  font-size: 11px;
-  font-weight: 700;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--ops-border-soft);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 140ms ease;
 }
 
-.ops-feature-card__action span {
+.ops-workspace-row:last-child {
+  border-bottom: 0;
+}
+
+.ops-workspace-row:hover {
+  background: var(--ops-surface-sunken);
+}
+
+.ops-workspace-row__index {
+  color: var(--ops-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ops-workspace-row__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ops-workspace-row__title {
+  color: var(--ops-ink);
   font-size: 15px;
-  transition: transform 150ms ease;
+  font-weight: 600;
 }
 
-.ops-feature-card:hover .ops-feature-card__action span {
-  transform: translateX(3px);
+.ops-workspace-row__description {
+  color: var(--ops-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.ops-workspace-row__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ops-primary);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ops-workspace-row__action svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
 .ops-empty-capability {
+  display: grid;
   min-height: 200px;
+  align-content: center;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px;
+  color: var(--ops-muted);
+  text-align: center;
+}
+
+.ops-empty-capability h3 {
+  margin: 4px 0 0;
+  color: var(--ops-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ops-empty-capability p {
+  max-width: 460px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.7;
 }
 
 .ops-honest-gap {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  margin-top: 28px;
-  padding: 20px 22px;
-  border: 1px solid #e6ddc7;
-  border-radius: 12px;
-  background: #fbf8ef;
-}
-
-.ops-honest-gap__mark {
-  display: grid;
-  width: 25px;
-  height: 25px;
-  flex: 0 0 auto;
-  place-items: center;
-  border-radius: 50%;
-  color: #745812;
-  background: #f2e6c7;
-  font-family: Georgia, serif;
-  font-size: 14px;
-  font-style: italic;
-  font-weight: 700;
-}
-
-.ops-honest-gap .ops-kicker {
-  color: #82631b;
+  margin-top: 24px;
+  padding: 16px 20px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-card);
+  background: var(--ops-surface-sunken);
 }
 
 .ops-honest-gap h2 {
   margin: 0;
   color: var(--ops-ink);
   font-size: 14px;
+  font-weight: 600;
 }
 
 .ops-honest-gap p:last-child {
   max-width: 760px;
-  margin: 5px 0 0;
-  color: #6f6a5c;
-  font-size: 11px;
-  line-height: 1.75;
+  margin: 4px 0 0;
+  color: var(--ops-muted);
+  font-size: 13px;
+  line-height: 1.7;
 }
 
 .ops-home__footnote {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  margin-top: 38px;
-  padding-top: 17px;
+  margin-top: 32px;
+  padding-top: 16px;
   border-top: 1px solid var(--ops-border);
-}
-
-.ops-home__footnote-rule {
-  width: 3px;
-  height: 29px;
-  flex: 0 0 auto;
-  border-radius: 3px;
-  background: var(--ops-primary);
 }
 
 .ops-home__footnote p {
   max-width: 760px;
   margin: 0;
   color: var(--ops-muted);
-  font-size: 10px;
-  line-height: 1.8;
-}
-
-@media (max-width: 1000px) {
-  .ops-feature-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+  font-size: 12px;
+  line-height: 1.7;
 }
 
 @media (max-width: 760px) {
-  .ops-feature-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .ops-feature-card {
-    min-height: 177px;
-  }
-
   .ops-home__section {
-    margin-top: 36px;
+    margin-top: 32px;
+  }
+
+  .ops-workspace-row {
+    grid-template-columns: 32px minmax(0, 1fr);
+    padding: 14px 16px;
+  }
+
+  .ops-workspace-row__action {
+    display: none;
   }
 }
 
@@ -323,11 +304,6 @@ const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
   .ops-home__heading {
     flex-direction: row;
     align-items: flex-start;
-  }
-
-  .ops-identity-chip {
-    padding: 0 8px;
-    font-size: 10px;
   }
 }
 </style>
