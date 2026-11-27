@@ -1,0 +1,27 @@
+/*
+ * Element Plus 主题桥接层。
+ *
+ * 目的：组件库默认主色是蓝色 #409eff，与运营端既有的墨绿主色割裂。
+ * 这里只覆盖 CSS 变量，把主色、派生色、圆角和字体映射到现有设计令牌，
+ * 不重写组件结构，也不推翻已有自研控件的视觉。
+ *
+ * 选择器使用 :root:root 而非 :root：按需加载时组件样式随异步路由分块注入，
+ * 渲染顺序晚于入口样式，单靠 :root 无法保证覆盖生效；重复伪类提高优先级后
+ * 覆盖结果与样式注入顺序无关。--ops-* 令牌挂在 .operations-theme 上，
+ * 而弹窗、消息会 teleport 到 body，因此这里使用与令牌相同的字面值。
+ */
+:root:root {
+  /* 主色取 --ops-primary(#087a78)；派生色按 Element Plus 与白/黑混合比例推算 */
+  --el-color-primary: #087a78;
+  --el-color-primary-light-3: #52a2a1;
+  --el-color-primary-light-5: #84bdbc;
+  --el-color-primary-light-7: #b5d7d7;
+  --el-color-primary-light-8: #cee4e4;
+  --el-color-primary-light-9: #e6f2f2;
+  --el-color-primary-dark-2: #066866;
+
+  /* 圆角与字体对齐既有令牌（--ops-radius-control 为 9px），避免控件风格割裂 */
+  --el-border-radius-base: 9px;
+  --el-border-radius-small: 7px;
+  --el-font-family: var(--font-body);
+}
