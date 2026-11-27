@@ -1,63 +1,81 @@
 <template>
   <main class="login-page">
-    <section class="login-brief" aria-labelledby="brand-title">
-      <header class="brief-brand">
-        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
-        <span>校园点餐 · 运营管理</span>
+    <section class="ledger" aria-labelledby="brand-title">
+      <header class="masthead">
+        <div class="masthead-brand">
+          <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span>校园点餐 · 运营管理</span>
+        </div>
+        <span class="masthead-meta">内部系统 · 仅限授权账号</span>
       </header>
 
-      <div class="brief-copy">
-        <h1 id="brand-title">运营管理端</h1>
-        <p>按岗位划分餐厅、档口与平台范围。登录后只进入你负责的部分，角色不能在前端切换。</p>
+      <div class="ledger-copy">
+        <p class="ledger-kicker">食堂运营 · 岗位入口</p>
+        <h1 id="brand-title">运营<br />管理端</h1>
+        <p class="ledger-deck">
+          按岗位划分餐厅、档口与平台范围。登录后只进入你负责的部分，角色不能在前端切换。
+        </p>
       </div>
 
-      <ul class="role-list" aria-label="岗位与可见范围">
-        <li class="role-row">
-          <span class="role-index" aria-hidden="true">01</span>
-          <span class="role-body">
-            <strong>档口负责人</strong>
-            <small>菜单、库存与取餐核销</small>
-          </span>
-          <span class="role-scope">本档口</span>
-        </li>
-        <li class="role-row">
-          <span class="role-index" aria-hidden="true">02</span>
-          <span class="role-body">
-            <strong>餐厅经理</strong>
-            <small>档口、退款与评价</small>
-          </span>
-          <span class="role-scope">本餐厅</span>
-        </li>
-        <li class="role-row">
-          <span class="role-index" aria-hidden="true">03</span>
-          <span class="role-body">
-            <strong>总经理</strong>
-            <small>经营报表与优惠券</small>
-          </span>
-          <span class="role-scope">全平台</span>
-        </li>
-        <li class="role-row">
-          <span class="role-index" aria-hidden="true">04</span>
-          <span class="role-body">
-            <strong>系统管理员</strong>
-            <small>账号、工单与公告</small>
-          </span>
-          <span class="role-scope">平台治理</span>
-        </li>
-      </ul>
+      <div class="register">
+        <div class="register-head" aria-hidden="true"><span>岗位</span><span>可见范围</span></div>
+        <ul aria-label="岗位与可见范围">
+          <li>
+            <span class="num">01</span>
+            <span class="role">
+              <strong>档口负责人</strong>
+              <small>菜单、库存与取餐核销</small>
+            </span>
+            <span class="leader" aria-hidden="true"></span>
+            <span class="scope">本档口</span>
+          </li>
+          <li>
+            <span class="num">02</span>
+            <span class="role">
+              <strong>餐厅经理</strong>
+              <small>档口、退款与评价</small>
+            </span>
+            <span class="leader" aria-hidden="true"></span>
+            <span class="scope">本餐厅</span>
+          </li>
+          <li>
+            <span class="num">03</span>
+            <span class="role">
+              <strong>总经理</strong>
+              <small>经营报表与优惠券</small>
+            </span>
+            <span class="leader" aria-hidden="true"></span>
+            <span class="scope">全平台</span>
+          </li>
+          <li>
+            <span class="num">04</span>
+            <span class="role">
+              <strong>系统管理员</strong>
+              <small>账号、工单与公告</small>
+            </span>
+            <span class="leader" aria-hidden="true"></span>
+            <span class="scope">平台治理</span>
+          </li>
+        </ul>
+      </div>
 
-      <p class="brief-footer">内部运营入口 · 账号由系统管理员开通</p>
+      <footer class="ledger-footer">
+        <p>账号由系统管理员开通<br />登录记录会留存，用于安全审计</p>
+        <span class="seal" aria-hidden="true">营</span>
+      </footer>
     </section>
 
-    <section class="login-panel" aria-labelledby="login-title">
-      <div class="panel-inner">
+    <section class="access" aria-labelledby="login-title">
+      <div class="access-inner">
         <div class="mobile-brand">
           <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
           校园点餐 · 运营管理
         </div>
-        <div class="form-heading">
-          <h2 id="login-title">登录管理端</h2>
-          <p>使用十位用户号或邮箱进入你负责的工作区</p>
+
+        <div class="access-heading">
+          <p class="access-kicker">身份验证</p>
+          <h2 id="login-title">进入工作区</h2>
+          <p>使用十位用户号或邮箱验证身份</p>
         </div>
 
         <form
@@ -199,7 +217,7 @@
 
           <button class="submit-button" type="submit" :disabled="auth.busy || captchaLoading">
             <span v-if="auth.busy" class="button-spinner" aria-hidden="true"></span>
-            {{ auth.busy ? '正在验证…' : '登录管理端' }}
+            {{ auth.busy ? '正在验证…' : '登录' }}
             <svg v-if="!auth.busy" viewBox="0 0 20 20" aria-hidden="true">
               <path d="M4 10h11M10 5l5 5-5 5" />
             </svg>
@@ -378,178 +396,252 @@ function messageFor(error: unknown): string {
 </script>
 
 <style scoped>
-/* 页面私有样式：仅作用于本页面，公共布局与共享元素样式保留在 src/assets 中。 */
+/*
+ * 登录页视觉方向：食堂运营值班簿。
+ * 暖纸底、宋体大标题、虚线引导的岗位名册，右侧是下划线式登录登记栏。
+ * 深墨绿承担品牌与操作，朱红只用于印章，作为页面唯一的记忆点。
+ */
 .login-page {
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(430px, 0.88fr);
+  grid-template-columns: minmax(0, 1.22fr) minmax(420px, 0.78fr);
   min-height: 100vh;
-  background: var(--color-surface);
+  color: var(--color-ink);
+  background: #efe9db;
 }
 
-.login-brief {
+.ledger {
   display: flex;
   min-height: 100vh;
   flex-direction: column;
-  padding: clamp(28px, 3.5vw, 48px) clamp(32px, 5vw, 72px);
-  border-right: 1px solid #ded8c9;
-  background: #f2eee3;
+  padding: clamp(28px, 3.4vw, 52px) clamp(32px, 5vw, 76px) clamp(24px, 3vw, 40px);
+  border-right: 1px solid #d3cbb8;
 }
 
-.brief-brand {
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #c9c0ac;
+}
+
+.masthead-brand {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--color-panel);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
 .brand-mark {
-  position: relative;
   display: inline-flex;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   flex: 0 0 auto;
-  border-radius: var(--radius-control);
+  border-radius: 2px;
   background: var(--color-panel);
 }
 
 .brand-mark span {
   width: 3px;
-  height: 12px;
-  border-radius: 2px;
-  background: #f2eee3;
+  height: 13px;
+  border-radius: 1px;
+  background: #f0eadc;
 }
 
 .brand-mark span:nth-child(2) {
-  height: 17px;
+  height: 18px;
 }
 
 .brand-mark span:nth-child(3) {
-  height: 8px;
+  height: 9px;
 }
 
-.brief-copy {
-  max-width: 540px;
-  margin: clamp(48px, 9vh, 96px) 0 0;
+.masthead-meta {
+  color: #7c786c;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 
-.brief-copy h1 {
+.ledger-copy {
+  margin-top: clamp(32px, 5vh, 56px);
+}
+
+.ledger-kicker {
+  margin: 0 0 18px;
+  color: #7c786c;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.ledger h1 {
   margin: 0;
-  color: var(--color-panel);
-  font-size: clamp(36px, 4vw, 56px);
+  color: #1b2c27;
+  font-family: 'Noto Serif CJK SC', 'Songti SC', 'Source Han Serif SC', serif;
+  font-size: clamp(48px, 5.6vw, 76px);
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
 }
 
-.brief-copy p {
+.ledger-deck {
   max-width: 460px;
   margin: 20px 0 0;
-  color: #5c6b64;
-  font-size: 14px;
-  line-height: 1.9;
+  color: #5f6b64;
+  font-size: 13px;
+  line-height: 1.85;
 }
 
-.role-list {
-  max-width: 560px;
-  margin: 48px 0 0;
+.register {
+  max-width: 620px;
+  margin-top: clamp(24px, 4vh, 40px);
+}
+
+.register-head {
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #b9b09c;
+  color: #7c786c;
+  font-size: 11px;
+}
+
+.register ul {
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.role-row {
-  display: grid;
-  grid-template-columns: 32px minmax(0, 1fr) auto;
+.register li {
+  display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 0;
-  border-top: 1px solid #ded8c9;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid #ded6c4;
 }
 
-.role-row:last-child {
-  border-bottom: 1px solid #ded8c9;
-}
-
-.role-index {
-  color: #8b8f86;
+.register .num {
+  color: #8a8477;
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  line-height: 1.9;
 }
 
-.role-body strong {
+.register .role strong {
   display: block;
-  color: #1f2a26;
+  color: #22312c;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
-.role-body small {
+.register .role small {
   display: block;
   margin-top: 2px;
-  color: #6b756f;
+  color: #6f746c;
   font-size: 12px;
-  line-height: 1.6;
 }
 
-.role-scope {
+.leader {
+  min-width: 24px;
+  flex: 1;
+  border-bottom: 1px dotted #afa692;
+}
+
+.register .scope {
   color: #6b5a33;
   font-size: 11px;
   font-weight: 500;
   white-space: nowrap;
 }
 
-.brief-footer {
-  margin: auto 0 0;
-  padding-top: 32px;
-  color: #8b8f86;
-  font-size: 12px;
+.ledger-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  margin-top: auto;
+  padding-top: 24px;
 }
 
-.login-panel {
+.ledger-footer p {
+  margin: 0;
+  color: #7c786c;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.seal {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid #a6402f;
+  color: #a6402f;
+  font-family: 'Noto Serif CJK SC', 'Songti SC', serif;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1;
+  opacity: 0.92;
+  transform: rotate(-4deg);
+  box-shadow:
+    inset 0 0 0 2px #efe9db,
+    inset 0 0 0 3px #a6402f;
+}
+
+.access {
   display: flex;
   min-height: 100vh;
   align-items: center;
   justify-content: center;
-  padding: 48px clamp(24px, 5vw, 72px);
-  background: var(--color-surface);
+  padding: 48px clamp(24px, 4vw, 56px);
+  background: #fbf8f0;
 }
 
-.panel-inner {
-  width: min(100%, 380px);
+.access-inner {
+  width: min(100%, 360px);
 }
 
 .mobile-brand {
   display: none;
 }
 
-.form-heading {
-  margin-bottom: 32px;
+.access-kicker {
+  margin: 0 0 10px;
+  color: #8a8477;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
 }
 
-.form-heading h2 {
+.access-heading h2 {
   margin: 0;
-  color: var(--color-panel);
-  font-size: 32px;
-  font-weight: 500;
+  color: #1b2c27;
+  font-family: 'Noto Serif CJK SC', 'Songti SC', 'Source Han Serif SC', serif;
+  font-size: 30px;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
-.form-heading > p:last-child {
-  margin: 10px 0 0;
-  color: var(--color-muted);
-  font-size: 14px;
-  line-height: 1.6;
+.access-heading > p:last-child {
+  margin: 8px 0 0;
+  color: #6f7c77;
+  font-size: 13px;
 }
 
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 22px;
+  margin-top: 36px;
 }
 
 .field-group {
@@ -560,8 +652,8 @@ function messageFor(error: unknown): string {
 }
 
 .field-group label {
-  color: var(--color-ink);
-  font-size: 13px;
+  color: #4b5852;
+  font-size: 12px;
   font-weight: 500;
 }
 
@@ -570,18 +662,16 @@ function messageFor(error: unknown): string {
   height: 44px;
   align-items: center;
   gap: 10px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid #c9c0ac;
+  border-radius: 0;
+  background: transparent;
+  transition: box-shadow 140ms ease;
 }
 
 .input-wrap:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 16%, transparent);
+  box-shadow: inset 0 -1px 0 var(--color-panel);
 }
 
 .input-wrap input {
@@ -597,7 +687,7 @@ function messageFor(error: unknown): string {
 }
 
 .input-wrap input::placeholder {
-  color: var(--color-muted);
+  color: #9a9385;
 }
 
 .input-wrap input:focus-visible {
@@ -605,8 +695,7 @@ function messageFor(error: unknown): string {
 }
 
 .input-wrap:has(input:focus-visible) {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
+  outline: none;
 }
 
 .input-wrap input:disabled {
@@ -619,7 +708,7 @@ function messageFor(error: unknown): string {
   width: 17px;
   height: 17px;
   flex: 0 0 auto;
-  color: var(--color-muted);
+  color: #8a8477;
 }
 
 .user-icon::before {
@@ -681,7 +770,7 @@ function messageFor(error: unknown): string {
   top: 2px;
   left: 2px;
   box-shadow:
-    7px 7px 0 -1px white,
+    7px 7px 0 -1px #fbf8f0,
     7px 7px 0 0 currentcolor;
 }
 
@@ -692,8 +781,8 @@ function messageFor(error: unknown): string {
 
 .field-hint,
 .inline-hint {
-  color: var(--color-muted);
-  font-size: 12px;
+  color: #8a8477;
+  font-size: 11px;
 }
 
 .label-row {
@@ -705,20 +794,19 @@ function messageFor(error: unknown): string {
 
 .visibility-button {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   flex: 0 0 auto;
   place-items: center;
   border: 0;
-  border-radius: var(--radius-control);
-  color: var(--color-muted);
+  border-radius: 2px;
+  color: #8a8477;
   background: transparent;
   cursor: pointer;
 }
 
 .visibility-button:hover {
-  color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
+  color: var(--color-panel);
 }
 
 .visibility-button:disabled,
@@ -739,7 +827,7 @@ function messageFor(error: unknown): string {
 .captcha-row {
   display: flex;
   align-items: stretch;
-  gap: 10px;
+  gap: 12px;
 }
 
 .captcha-input-wrap {
@@ -748,20 +836,21 @@ function messageFor(error: unknown): string {
 
 .captcha-image-button {
   display: grid;
-  width: 128px;
+  width: 118px;
   height: 44px;
-  flex: 0 0 128px;
+  flex: 0 0 118px;
   place-items: center;
   overflow: hidden;
   padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-control);
-  background: var(--color-surface);
+  border: 1px solid #c9c0ac;
+  border-radius: 2px;
+  background: #f4eee2;
   cursor: pointer;
+  transition: border-color 140ms ease;
 }
 
 .captcha-image-button:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-panel);
 }
 
 .captcha-image-button img {
@@ -772,8 +861,8 @@ function messageFor(error: unknown): string {
 }
 
 .captcha-placeholder {
-  color: var(--color-muted);
-  font-size: 12px;
+  color: #8a8477;
+  font-size: 11px;
 }
 
 .error-text {
@@ -786,10 +875,10 @@ function messageFor(error: unknown): string {
   gap: 8px;
   margin: -4px 0 0;
   padding: 10px 12px;
-  border: 1px solid #e5cfcb;
-  border-radius: 8px;
+  border: 1px solid #d9b8b2;
+  border-radius: 2px;
   color: var(--color-danger);
-  background: #faf1ef;
+  background: #f7ece8;
   font-size: 12px;
   line-height: 1.6;
 }
@@ -805,6 +894,21 @@ function messageFor(error: unknown): string {
   background: var(--color-danger);
   font-size: 11px;
   font-weight: 500;
+}
+
+.submit-button {
+  min-height: 48px;
+  margin-top: 2px;
+  border-color: var(--color-panel);
+  border-radius: 2px;
+  background: var(--color-panel);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+.submit-button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
 }
 
 .button-spinner {
@@ -827,14 +931,14 @@ function messageFor(error: unknown): string {
   align-items: center;
   gap: 8px;
   margin-top: 28px;
-  color: var(--color-muted);
-  font-size: 12px;
+  color: #8a8477;
+  font-size: 11px;
   line-height: 1.6;
 }
 
 .security-note svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
   flex: 0 0 auto;
   fill: none;
   stroke: currentcolor;
@@ -845,77 +949,109 @@ function messageFor(error: unknown): string {
 
 .panel-footer {
   margin: 10px 0 0;
-  color: var(--color-muted);
-  font-size: 12px;
+  color: #8a8477;
+  font-size: 11px;
   line-height: 1.6;
 }
 
-@media (max-width: 980px) {
-  .login-page {
-    grid-template-columns: minmax(0, 1fr) minmax(400px, 0.92fr);
+/* 页面加载只做一次轻微上浮，按“标题—名册—表单”顺序错开。 */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
 
-  .login-brief {
-    padding: 32px;
-  }
-
-  .brief-copy h1 {
-    font-size: 36px;
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
-@media (max-width: 860px) {
+.ledger-copy,
+.register,
+.access-inner {
+  animation: rise 520ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.register {
+  animation-delay: 80ms;
+}
+
+.access-inner {
+  animation-delay: 120ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ledger-copy,
+  .register,
+  .access-inner {
+    animation: none;
+  }
+}
+
+@media (max-width: 1020px) {
+  .login-page {
+    grid-template-columns: minmax(0, 1fr) minmax(390px, 0.85fr);
+  }
+
+  .ledger {
+    padding: 32px;
+  }
+
+  .ledger h1 {
+    font-size: clamp(48px, 6vw, 64px);
+  }
+
+  .ledger-deck {
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 880px) {
   .login-page {
     display: block;
     min-height: 100svh;
   }
 
-  .login-brief {
+  .ledger {
     display: none;
   }
 
-  .login-panel {
+  .access {
     min-height: 100svh;
     padding: 32px 24px;
+    background: #f7f2e6;
   }
 
-  .panel-inner {
-    max-width: 430px;
+  .access-inner {
+    max-width: 400px;
     margin: auto;
   }
 
   .mobile-brand {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 40px;
+    gap: 12px;
+    margin-bottom: 44px;
     color: var(--color-panel);
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 500;
-  }
-
-  .mobile-brand .brand-mark {
-    width: 32px;
-    height: 32px;
+    letter-spacing: 0.02em;
   }
 }
 
 @media (max-width: 480px) {
-  .login-panel {
-    padding: 28px 22px;
+  .access {
+    padding: 26px 20px;
   }
 
-  .form-heading {
-    margin-bottom: 28px;
-  }
-
-  .form-heading h2 {
+  .access-heading h2 {
     font-size: 27px;
   }
 
   .captcha-image-button {
-    width: 116px;
-    flex-basis: 116px;
+    width: 112px;
+    flex-basis: 112px;
   }
 }
 </style>
