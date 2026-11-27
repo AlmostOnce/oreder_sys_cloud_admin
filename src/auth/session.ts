@@ -108,7 +108,12 @@ export class AuthSession {
   /** 使用经授权的 JWT 访问业务 API，401 时刷新一次并重放原请求一次。 */
   async request<T>(
     path: string,
-    options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
+    options: {
+      method?: string
+      body?: unknown
+      headers?: Record<string, string>
+      signal?: AbortSignal
+    } = {},
   ): Promise<T> {
     const revision = this.revision
     const accessToken = await this.getValidAccessToken()

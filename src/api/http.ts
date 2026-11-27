@@ -11,6 +11,13 @@ import { authSession } from '../auth/runtime.ts'
 export interface ApiRequestOptions {
   method?: string
   body?: unknown
+  /**
+   * 业务请求头。
+   *
+   * 目前仅用于评价评论等要求 `Idempotency-Key` 的写接口；Accept、Content-Type 与
+   * Authorization 仍由请求层统一生成，调用方不能通过这里覆盖认证信息。
+   */
+  headers?: Record<string, string>
   signal?: AbortSignal
 }
 

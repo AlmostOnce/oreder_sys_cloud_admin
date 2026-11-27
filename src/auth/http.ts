@@ -18,10 +18,17 @@ export class ApiClient {
       method?: string
       body?: unknown
       accessToken?: string
+      /** 业务附加请求头，例如幂等键；认证头仍由本层统一写入。 */
+      headers?: Record<string, string>
       signal?: AbortSignal
     } = {},
   ): Promise<T> {
     const headers = new Headers({ Accept: 'application/json' })
+    // 先写入业务头，再写认证头，保证调用方无法覆盖 Authorization。
+    for (const [name, value] of Object.entries(options.headers ?? {})) {
+      if (name.toLowerCase() === 'authorization') continue
+      headers.set(name, value)
+    }
 
     const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
     if (options.body !== undefined && !isFormData) {
