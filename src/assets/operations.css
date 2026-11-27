@@ -909,6 +909,11 @@
     margin-bottom: 22px;
   }
 
+  /* 窄屏下标题区改为纵向排列，页头主操作按钮靠左显示。 */
+  .ops-page-heading > .ops-button {
+    align-self: flex-start;
+  }
+
   .ops-list-toolbar {
     align-items: stretch;
     flex-direction: column;
@@ -960,5 +965,10 @@
 
   .ops-dialog__actions {
     flex-wrap: wrap-reverse;
+  }
+
+  /* 小屏对话框按钮换行后均分可用宽度，便于触控。 */
+  .ops-dialog__actions .ops-button {
+    flex: 1 1 auto;
   }
 }

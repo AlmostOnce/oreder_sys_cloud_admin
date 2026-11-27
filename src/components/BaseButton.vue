@@ -116,16 +116,4 @@ withDefaults(
   border-radius: 50%;
   animation: ops-spin 700ms linear infinite;
 }
-
-@media (max-width: 760px) {
-  .ops-page-heading > .ops-button {
-    align-self: flex-start;
-  }
-}
-
-@media (max-width: 520px) {
-  .ops-dialog__actions .ops-button {
-    flex: 1 1 auto;
-  }
-}
 </style>
