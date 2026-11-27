@@ -14,23 +14,22 @@
         </p>
       </div>
 
-      <div class="story-board" aria-label="运营平台工作流">
-        <div class="board-heading">
-          <span>运营工作流</span><span class="board-status"><i></i>安全入口</span>
+      <div class="story-ticket" aria-label="出餐窗口票据示意">
+        <div class="ticket-head">
+          <span>出餐窗口</span>
+          <span>一号食堂 · 3 号窗口</span>
         </div>
-        <div class="board-flow">
-          <div class="flow-node">
-            <span class="flow-icon flow-menu" aria-hidden="true"></span><span>菜单</span>
+        <div class="ticket-body">
+          <div class="ticket-code">
+            <span>取餐码</span>
+            <strong>102304</strong>
           </div>
-          <span class="flow-line" aria-hidden="true"></span>
-          <div class="flow-node">
-            <span class="flow-icon flow-order" aria-hidden="true"></span><span>订单</span>
-          </div>
-          <span class="flow-line" aria-hidden="true"></span>
-          <div class="flow-node">
-            <span class="flow-icon flow-service" aria-hidden="true"></span><span>履约</span>
+          <div class="ticket-meta">
+            <span class="ticket-status">待取餐</span>
+            <span>2 份</span>
           </div>
         </div>
+        <div class="ticket-foot">取餐时向窗口出示此码</div>
       </div>
 
       <p class="story-footer">校园点餐管理平台 <span>·</span> 内部运营入口</p>
@@ -155,9 +154,7 @@
                   placeholder="输入验证码"
                   :disabled="auth.busy"
                   :aria-invalid="!!captchaCodeError"
-                  :aria-describedby="
-                    captchaError || captchaCodeError ? 'captcha-hint' : undefined
-                  "
+                  :aria-describedby="captchaError || captchaCodeError ? 'captcha-hint' : undefined"
                   @input="captchaCodeError = ''"
                 />
               </div>
@@ -389,7 +386,7 @@ function messageFor(error: unknown): string {
 
 .story-topline,
 .story-copy,
-.story-board,
+.story-ticket,
 .story-footer {
   position: relative;
   z-index: 1;
@@ -467,128 +464,86 @@ function messageFor(error: unknown): string {
   line-height: 1.8;
 }
 
-.story-board {
-  max-width: 520px;
+.story-ticket {
+  max-width: 340px;
   margin-top: auto;
-  padding: 16px 20px;
-  border: 1px solid rgb(255 255 255 / 12%);
-  border-radius: var(--radius-panel);
-  background: rgb(255 255 255 / 4%);
+  padding: 20px;
+  border-radius: 16px;
+  color: var(--color-ink);
+  background: #f7f3e8;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 16%);
 }
 
-.board-heading,
-.board-status,
-.board-flow,
-.flow-node {
+.ticket-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px dashed rgb(37 43 41 / 22%);
+  color: var(--color-muted);
+  font-size: 12px;
 }
 
-.board-heading {
-  justify-content: space-between;
-  color: #f4f7f4;
-  font-size: 13px;
+.ticket-head span:first-child {
+  color: var(--color-ink);
   font-weight: 500;
 }
 
-.board-status {
-  gap: 6px;
-  color: #a9bab3;
-  font-size: 12px;
-  font-weight: 400;
+.ticket-body {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0 16px;
 }
 
-.board-status i {
+.ticket-code span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.ticket-code strong {
+  font-family: var(--font-mono);
+  font-size: 40px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+}
+
+.ticket-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.ticket-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-success);
+  font-weight: 500;
+}
+
+.ticket-status::before {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #66c394;
+  background: currentcolor;
+  content: '';
 }
 
-.board-flow {
-  margin-top: 20px;
-  justify-content: space-between;
-}
-
-.flow-node {
-  min-width: 64px;
-  flex-direction: column;
-  gap: 8px;
-  color: #dbe5df;
+.ticket-foot {
+  padding-top: 12px;
+  border-top: 1px dashed rgb(37 43 41 / 22%);
+  color: var(--color-muted);
   font-size: 12px;
-}
-
-.flow-icon {
-  position: relative;
-  display: block;
-  width: 36px;
-  height: 36px;
-  border: 1px solid rgb(255 255 255 / 16%);
-  border-radius: 10px;
-  background: rgb(255 255 255 / 6%);
-}
-
-.flow-menu::before,
-.flow-order::before,
-.flow-service::before {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  width: 16px;
-  height: 16px;
-  border: 1.5px solid #d4b06a;
-  border-radius: 3px;
-  content: '';
-}
-
-.flow-menu::after {
-  position: absolute;
-  top: 15px;
-  left: 14px;
-  width: 9px;
-  height: 1px;
-  background: #d4b06a;
-  box-shadow: 0 4px #d4b06a;
-  content: '';
-}
-
-.flow-order::before {
-  border-radius: 50%;
-}
-
-.flow-order::after {
-  position: absolute;
-  top: 14px;
-  left: 15px;
-  width: 7px;
-  height: 7px;
-  border: 1px solid #d4b06a;
-  border-radius: 50%;
-  content: '';
-}
-
-.flow-service::before {
-  width: 13px;
-  border-radius: 8px 8px 4px 4px;
-}
-
-.flow-service::after {
-  position: absolute;
-  top: 7px;
-  left: 14px;
-  width: 8px;
-  height: 8px;
-  border: 1px solid #d4b06a;
-  border-radius: 50%;
-  background: var(--color-panel);
-  content: '';
-}
-
-.flow-line {
-  width: min(10vw, 72px);
-  height: 1px;
-  margin: 0 4px 24px;
-  background: rgb(255 255 255 / 18%);
 }
 
 .story-footer {
@@ -632,7 +587,7 @@ function messageFor(error: unknown): string {
   margin: 0;
   color: var(--color-ink);
   font-size: 26px;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.01em;
 }
 
@@ -677,7 +632,7 @@ function messageFor(error: unknown): string {
 
 .input-wrap:focus-within {
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px rgb(11 107 99 / 15%);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-primary) 16%, transparent);
 }
 
 .input-wrap input {
@@ -814,7 +769,7 @@ function messageFor(error: unknown): string {
 
 .visibility-button:hover {
   color: var(--color-primary);
-  background: #edf2ee;
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
 }
 
 .visibility-button:disabled,
