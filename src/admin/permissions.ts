@@ -18,16 +18,16 @@ export const RESTAURANT_ALLOWED_ROLES: readonly AdminRole[] = [
 /** 后端档口、分类、菜品管理 Controller 当前允许的角色。 */
 export const WINDOW_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER', 'RESTAURANT_MANAGER']
 
+/** 取餐核销仅开放给档口负责人与餐厅经理，与订单服务核销接口一致。 */
+export const PICKUP_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER', 'RESTAURANT_MANAGER']
+
 /**
  * 首页公告管理允许的角色。
  *
  * 公告是全平台内容，不属于某个餐厅的数据范围，因此只放行总经理与系统管理员；
  * 餐厅经理维护的 restaurants.notice 是餐厅简介，不是首页公告。
  */
-export const ANNOUNCEMENT_ALLOWED_ROLES: readonly AdminRole[] = [
-  'GENERAL_MANAGER',
-  'SYSTEM_ADMIN',
-]
+export const ANNOUNCEMENT_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGER', 'SYSTEM_ADMIN']
 
 /** 页面角色矩阵；路由和侧栏都从该配置派生，避免权限文案分叉。 */
 export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
@@ -42,6 +42,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '档口管理',
     description: '维护档口资料、启停状态与营业状态，并从档口进入菜单维护。',
     allowedRoles: WINDOW_ALLOWED_ROLES,
+  },
+  {
+    name: 'pickup',
+    label: '取餐核销',
+    description: '输入学生出示的六位取餐码，完成取餐履约。',
+    allowedRoles: PICKUP_ALLOWED_ROLES,
   },
   {
     name: 'announcements',

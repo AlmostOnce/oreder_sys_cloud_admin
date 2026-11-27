@@ -4,6 +4,7 @@ import {
   CATALOG_ALLOWED_ROLES,
   HOME_ALLOWED_ROLES,
   pageTitle,
+  PICKUP_ALLOWED_ROLES,
   RESTAURANT_ALLOWED_ROLES,
 } from '../admin/permissions.ts'
 import { ADMIN_ROLE_CODES } from '../auth/policy.ts'
@@ -41,6 +42,12 @@ const router = createRouter({
           name: 'window-catalog',
           component: () => import('../pages/windows/WindowCatalogView.vue'),
           meta: { allowedRoles: CATALOG_ALLOWED_ROLES },
+        },
+        {
+          path: 'pickup',
+          name: 'pickup',
+          component: () => import('../pages/pickup/PickupView.vue'),
+          meta: { allowedRoles: PICKUP_ALLOWED_ROLES },
         },
         {
           path: 'announcements',
