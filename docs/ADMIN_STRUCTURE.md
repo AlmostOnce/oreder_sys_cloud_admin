@@ -99,6 +99,8 @@ src/
     └── element-plus.css   # Element Plus 组件变量桥接到 --ops-* 令牌
 ```
 
+所有 `.vue` 统一块顺序为 `<template>` → `<script setup>` → `<style>`；`script` 内部按“模块职责说明 → 响应式状态 → 计算属性 → 生命周期 → 函数”排列，新增页面和维护既有页面都遵循该顺序。
+
 ## 7. 图片更换链路
 
 ```text

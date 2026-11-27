@@ -1,3 +1,206 @@
+<template>
+  <main class="ops-page" aria-labelledby="page-title">
+    <section class="ops-page-heading">
+      <div>
+        <p class="ops-kicker">学生端首页内容</p>
+        <h1 id="page-title">公告管理</h1>
+        <p class="ops-page-lead">
+          公告展示在学生端首页搜索框下方；开始时间必填，结束时间留空表示长期有效，直到下线或被新公告取代。
+        </p>
+      </div>
+      <BaseButton @click="openForm()">新建公告</BaseButton>
+    </section>
+
+    <section class="ops-panel ops-list-panel" aria-label="公告列表">
+      <div class="ops-list-toolbar">
+        <span class="ops-list-count"
+          >{{ records.length }} 条公告 · {{ publishedCount }} 条展示中</span
+        >
+        <BaseButton variant="neutral" @click="loadRecords">刷新列表</BaseButton>
+      </div>
+
+      <TableState
+        :loading="loading"
+        :error="loadError"
+        :empty="records.length === 0"
+        @retry="loadRecords"
+      >
+        <template #empty>
+          <span class="ops-state-rule" aria-hidden="true"></span>
+          <h2>还没有公告</h2>
+          <p>创建草稿并发布后，学生端首页会显示最新生效的一条。</p>
+        </template>
+        <div class="ops-table-scroll" tabindex="0" aria-label="公告列表，可横向滚动">
+          <table class="ops-table">
+            <thead>
+              <tr>
+                <th scope="col">公告</th>
+                <th scope="col">状态</th>
+                <th scope="col">生效时间</th>
+                <th scope="col">发布时间</th>
+                <th scope="col">最后操作人</th>
+                <th scope="col" class="ops-table__actions-heading">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="record in records" :key="record.announcementId">
+                <th scope="row">
+                  <span class="ops-table__primary">{{ record.title }}</span>
+                  <span class="ops-table__secondary">{{ record.content }}</span>
+                </th>
+                <td>
+                  <span class="ops-status" :class="stateClass(record)">
+                    <i aria-hidden="true"></i>{{ displayState(record) }}
+                  </span>
+                </td>
+                <td>
+                  {{ formatTime(record.startAt) }} 至
+                  {{ record.endAt ? formatTime(record.endAt) : '长期' }}
+                </td>
+                <td>{{ formatTime(record.publishedAt) }}</td>
+                <td>#{{ record.updatedBy }}</td>
+                <td class="ops-table__actions">
+                  <BaseButton variant="quiet" @click="openForm(record)">编辑</BaseButton>
+                  <BaseButton
+                    v-if="record.status !== 1"
+                    :loading="actionBusyId === record.announcementId"
+                    @click="publish(record)"
+                  >
+                    发布
+                  </BaseButton>
+                  <BaseButton
+                    v-else
+                    variant="danger"
+                    :loading="actionBusyId === record.announcementId"
+                    @click="askOffline(record)"
+                  >
+                    下线
+                  </BaseButton>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </TableState>
+    </section>
+
+    <dialog ref="formDialog" class="ops-dialog" @cancel="onFormCancel">
+      <form class="ops-dialog__form" novalidate @submit.prevent="saveForm">
+        <div class="ops-dialog__header">
+          <span class="ops-dialog__eyebrow">首页公告</span>
+          <h2>{{ formTitle }}</h2>
+          <p>新建后为草稿；保存不会自动发布，需要在列表中点击“发布”。</p>
+        </div>
+        <p v-if="formError" class="ops-alert ops-alert--error" role="alert">{{ formError }}</p>
+
+        <div class="ops-form-grid">
+          <FormField
+            id="announcement-title"
+            label="公告标题"
+            description="最长 60 个字符，显示在首页公告条上。"
+            :error="formErrors.title"
+            required
+          >
+            <input
+              id="announcement-title"
+              ref="firstField"
+              v-model="form.title"
+              class="ops-input"
+              maxlength="60"
+              :aria-invalid="!!formErrors.title"
+              :aria-describedby="
+                formErrors.title
+                  ? 'announcement-title-hint announcement-title-error'
+                  : 'announcement-title-hint'
+              "
+            />
+          </FormField>
+          <FormField
+            id="announcement-content"
+            label="公告正文"
+            description="最长 500 个字符，纯文本；学生端点击公告条后查看完整内容。"
+            :error="formErrors.content"
+            required
+          >
+            <textarea
+              id="announcement-content"
+              v-model="form.content"
+              class="ops-input ops-textarea resize-none"
+              maxlength="500"
+              rows="4"
+              :aria-invalid="!!formErrors.content"
+              :aria-describedby="
+                formErrors.content
+                  ? 'announcement-content-hint announcement-content-error'
+                  : 'announcement-content-hint'
+              "
+            ></textarea>
+          </FormField>
+          <FormField
+            id="announcement-startAt"
+            label="生效开始时间"
+            description="允许选择将来时间，到点后自动生效。"
+            :error="formErrors.startAt"
+            required
+          >
+            <input
+              id="announcement-startAt"
+              v-model="form.startAt"
+              class="ops-input"
+              type="datetime-local"
+              :aria-invalid="!!formErrors.startAt"
+              :aria-describedby="
+                formErrors.startAt
+                  ? 'announcement-startAt-hint announcement-startAt-error'
+                  : 'announcement-startAt-hint'
+              "
+            />
+          </FormField>
+          <FormField
+            id="announcement-endAt"
+            label="生效结束时间"
+            description="留空表示长期有效，直到手动下线或被下一条公告取代。"
+            :error="formErrors.endAt"
+          >
+            <input
+              id="announcement-endAt"
+              v-model="form.endAt"
+              class="ops-input"
+              type="datetime-local"
+              :aria-invalid="!!formErrors.endAt"
+              :aria-describedby="
+                formErrors.endAt
+                  ? 'announcement-endAt-hint announcement-endAt-error'
+                  : 'announcement-endAt-hint'
+              "
+            />
+          </FormField>
+        </div>
+
+        <div class="ops-dialog__actions">
+          <BaseButton variant="neutral" :disabled="formBusy" @click="formDialog?.close()"
+            >取消</BaseButton
+          >
+          <BaseButton type="submit" :loading="formBusy">{{
+            editingRecord ? '保存更改' : '保存草稿'
+          }}</BaseButton>
+        </div>
+      </form>
+    </dialog>
+
+    <ConfirmDialog
+      v-model:open="confirmOpen"
+      title="下线这条公告？"
+      :description="offlineDescription"
+      confirm-label="确认下线公告"
+      danger
+      :loading="confirmBusy"
+      :error="confirmError"
+      @confirm="confirmOffline"
+    />
+  </main>
+</template>
+
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import BaseButton from '../../components/BaseButton.vue'
@@ -23,24 +226,45 @@ interface FormValues {
   endAt: string
 }
 
+/**
+ * 首页公告管理页：新建、编辑、发布与下线学生端首页公告。
+ *
+ * 职责：维护公告内容与生效时间窗口；是否真正展示由服务端按状态和时间判断。
+ * 关键约束：
+ * - 权限仅限总经理与系统管理员，服务端 403 会给出明确中文提示；
+ * - 下线是不可逆的可见性操作，必须二次确认；记录不会删除，可再次发布；
+ * - 并发加载用递增序号丢弃过期响应；写操作期间禁止关闭对话框，避免丢失请求状态。
+ */
+/** 服务端返回的全部公告（含草稿与已下线）。 */
 const records = ref<AnnouncementAdmin[]>([])
+/** 首次及重试加载进行中。 */
 const loading = ref(true)
+/** 列表级错误文案；非空时展示重试入口。 */
 const loadError = ref('')
 const formDialog = ref<HTMLDialogElement | null>(null)
 const firstField = ref<HTMLInputElement | null>(null)
+/** 表单提交进行中，用于禁用按钮并阻止关闭对话框。 */
 const formBusy = ref(false)
+/** 表单级错误（保存失败等）。 */
 const formError = ref('')
+/** 字段级错误，键为表单字段名。 */
 const formErrors = reactive<Record<string, string>>({})
+/** 正在编辑的公告；null 表示新建模式。 */
 const editingRecord = ref<AnnouncementAdmin | null>(null)
 const confirmOpen = ref(false)
 const confirmBusy = ref(false)
 const confirmError = ref('')
+/** 等待确认下线的公告；确认框关闭后清空。 */
 const pendingOffline = ref<AnnouncementAdmin | null>(null)
+/** 正在执行发布动作的公告 ID；非空时禁止并发点击其它发布按钮。 */
 const actionBusyId = ref<number | null>(null)
+/** 每次加载自增的序号；只接受最后一次请求的结果。 */
 let loadSequence = 0
 
 const form = reactive<FormValues>(emptyForm())
+/** 对话框标题：编辑已有公告还是新建草稿。 */
 const formTitle = computed(() => (editingRecord.value ? '编辑公告' : '新建公告'))
+/** 当前处于展示中的公告数量，仅供参考，不代表服务端统计口径。 */
 const publishedCount = computed(
   () => records.value.filter((record) => displayState(record) === '展示中').length,
 )
@@ -258,206 +482,3 @@ onBeforeUnmount(() => {
   formDialog.value?.close()
 })
 </script>
-
-<template>
-  <main class="ops-page" aria-labelledby="page-title">
-    <section class="ops-page-heading">
-      <div>
-        <p class="ops-kicker">学生端首页内容</p>
-        <h1 id="page-title">公告管理</h1>
-        <p class="ops-page-lead">
-          公告展示在学生端首页搜索框下方；开始时间必填，结束时间留空表示长期有效，直到下线或被新公告取代。
-        </p>
-      </div>
-      <BaseButton @click="openForm()">新建公告</BaseButton>
-    </section>
-
-    <section class="ops-panel ops-list-panel" aria-label="公告列表">
-      <div class="ops-list-toolbar">
-        <span class="ops-list-count"
-          >{{ records.length }} 条公告 · {{ publishedCount }} 条展示中</span
-        >
-        <BaseButton variant="neutral" @click="loadRecords">刷新列表</BaseButton>
-      </div>
-
-      <TableState
-        :loading="loading"
-        :error="loadError"
-        :empty="records.length === 0"
-        @retry="loadRecords"
-      >
-        <template #empty>
-          <span class="ops-state-rule" aria-hidden="true"></span>
-          <h2>还没有公告</h2>
-          <p>创建草稿并发布后，学生端首页会显示最新生效的一条。</p>
-        </template>
-        <div class="ops-table-scroll" tabindex="0" aria-label="公告列表，可横向滚动">
-          <table class="ops-table">
-            <thead>
-              <tr>
-                <th scope="col">公告</th>
-                <th scope="col">状态</th>
-                <th scope="col">生效时间</th>
-                <th scope="col">发布时间</th>
-                <th scope="col">最后操作人</th>
-                <th scope="col" class="ops-table__actions-heading">操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="record in records" :key="record.announcementId">
-                <th scope="row">
-                  <span class="ops-table__primary">{{ record.title }}</span>
-                  <span class="ops-table__secondary">{{ record.content }}</span>
-                </th>
-                <td>
-                  <span class="ops-status" :class="stateClass(record)">
-                    <i aria-hidden="true"></i>{{ displayState(record) }}
-                  </span>
-                </td>
-                <td>
-                  {{ formatTime(record.startAt) }} 至
-                  {{ record.endAt ? formatTime(record.endAt) : '长期' }}
-                </td>
-                <td>{{ formatTime(record.publishedAt) }}</td>
-                <td>#{{ record.updatedBy }}</td>
-                <td class="ops-table__actions">
-                  <BaseButton variant="quiet" @click="openForm(record)">编辑</BaseButton>
-                  <BaseButton
-                    v-if="record.status !== 1"
-                    :loading="actionBusyId === record.announcementId"
-                    @click="publish(record)"
-                  >
-                    发布
-                  </BaseButton>
-                  <BaseButton
-                    v-else
-                    variant="danger"
-                    :loading="actionBusyId === record.announcementId"
-                    @click="askOffline(record)"
-                  >
-                    下线
-                  </BaseButton>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </TableState>
-    </section>
-
-    <dialog ref="formDialog" class="ops-dialog" @cancel="onFormCancel">
-      <form class="ops-dialog__form" novalidate @submit.prevent="saveForm">
-        <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">首页公告</span>
-          <h2>{{ formTitle }}</h2>
-          <p>新建后为草稿；保存不会自动发布，需要在列表中点击“发布”。</p>
-        </div>
-        <p v-if="formError" class="ops-alert ops-alert--error" role="alert">{{ formError }}</p>
-
-        <div class="ops-form-grid">
-          <FormField
-            id="announcement-title"
-            label="公告标题"
-            description="最长 60 个字符，显示在首页公告条上。"
-            :error="formErrors.title"
-            required
-          >
-            <input
-              id="announcement-title"
-              ref="firstField"
-              v-model="form.title"
-              class="ops-input"
-              maxlength="60"
-              :aria-invalid="!!formErrors.title"
-              :aria-describedby="
-                formErrors.title
-                  ? 'announcement-title-hint announcement-title-error'
-                  : 'announcement-title-hint'
-              "
-            />
-          </FormField>
-          <FormField
-            id="announcement-content"
-            label="公告正文"
-            description="最长 500 个字符，纯文本；学生端点击公告条后查看完整内容。"
-            :error="formErrors.content"
-            required
-          >
-            <textarea
-              id="announcement-content"
-              v-model="form.content"
-              class="ops-input ops-textarea resize-none"
-              maxlength="500"
-              rows="4"
-              :aria-invalid="!!formErrors.content"
-              :aria-describedby="
-                formErrors.content
-                  ? 'announcement-content-hint announcement-content-error'
-                  : 'announcement-content-hint'
-              "
-            ></textarea>
-          </FormField>
-          <FormField
-            id="announcement-startAt"
-            label="生效开始时间"
-            description="允许选择将来时间，到点后自动生效。"
-            :error="formErrors.startAt"
-            required
-          >
-            <input
-              id="announcement-startAt"
-              v-model="form.startAt"
-              class="ops-input"
-              type="datetime-local"
-              :aria-invalid="!!formErrors.startAt"
-              :aria-describedby="
-                formErrors.startAt
-                  ? 'announcement-startAt-hint announcement-startAt-error'
-                  : 'announcement-startAt-hint'
-              "
-            />
-          </FormField>
-          <FormField
-            id="announcement-endAt"
-            label="生效结束时间"
-            description="留空表示长期有效，直到手动下线或被下一条公告取代。"
-            :error="formErrors.endAt"
-          >
-            <input
-              id="announcement-endAt"
-              v-model="form.endAt"
-              class="ops-input"
-              type="datetime-local"
-              :aria-invalid="!!formErrors.endAt"
-              :aria-describedby="
-                formErrors.endAt
-                  ? 'announcement-endAt-hint announcement-endAt-error'
-                  : 'announcement-endAt-hint'
-              "
-            />
-          </FormField>
-        </div>
-
-        <div class="ops-dialog__actions">
-          <BaseButton variant="neutral" :disabled="formBusy" @click="formDialog?.close()"
-            >取消</BaseButton
-          >
-          <BaseButton type="submit" :loading="formBusy">{{
-            editingRecord ? '保存更改' : '保存草稿'
-          }}</BaseButton>
-        </div>
-      </form>
-    </dialog>
-
-    <ConfirmDialog
-      v-model:open="confirmOpen"
-      title="下线这条公告？"
-      :description="offlineDescription"
-      confirm-label="确认下线公告"
-      danger
-      :loading="confirmBusy"
-      :error="confirmError"
-      @confirm="confirmOffline"
-    />
-  </main>
-</template>

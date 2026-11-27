@@ -1,10 +1,5 @@
-<script setup lang="ts">
-import { useRouter } from 'vue-router'
-
-const router = useRouter()
-</script>
-
 <template>
+  <!-- 403 页：路由守卫判定角色无权访问时进入；服务端仍会对每个接口再次校验。 -->
   <main class="state-page">
     <span class="state-code">403</span>
     <h1>当前账号没有管理端权限</h1>
@@ -18,3 +13,9 @@ const router = useRouter()
     </button>
   </main>
 </template>
+
+<script setup lang="ts">
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
+</script>

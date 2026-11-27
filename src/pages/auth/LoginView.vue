@@ -1,140 +1,3 @@
-<script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { ApiError } from '../../auth/errors.ts'
-import type { Captcha } from '../../auth/contracts.ts'
-import { authSession } from '../../auth/runtime.ts'
-import { useAuthStore } from '../../stores/auth.ts'
-
-const route = useRoute()
-const router = useRouter()
-const auth = useAuthStore()
-const account = ref('')
-const password = ref('')
-const captchaCode = ref('')
-const captcha = ref<Captcha | null>(null)
-const captchaLoading = ref(false)
-const showPassword = ref(false)
-const formError = ref('')
-const captchaError = ref('')
-const accountError = ref('')
-const passwordError = ref('')
-const captchaCodeError = ref('')
-const accountInput = ref<HTMLInputElement | null>(null)
-const passwordInput = ref<HTMLInputElement | null>(null)
-const captchaInput = ref<HTMLInputElement | null>(null)
-let captchaRequest: AbortController | null = null
-const captchaImage = computed(() => captcha.value?.imageBase64 ?? '')
-
-onMounted(() => {
-  void loadCaptcha()
-})
-
-onUnmounted(() => {
-  // 离开登录页后取消验证码请求，防止过期响应继续更新已经卸载的表单。
-  captchaRequest?.abort()
-})
-
-/** 获取一次性图片验证码；失败时保留可操作的重试入口。 */
-async function loadCaptcha(): Promise<void> {
-  captchaRequest?.abort()
-  const request = new AbortController()
-  captchaRequest = request
-  captchaLoading.value = true
-  captchaError.value = ''
-  // 旧验证码不可继续提交，加载失败时也不能留下旧图片和旧标识。
-  captcha.value = null
-  captchaCode.value = ''
-  captchaCodeError.value = ''
-  try {
-    const nextCaptcha = await authSession.fetchCaptcha(request.signal)
-    if (!request.signal.aborted) captcha.value = nextCaptcha
-  } catch (error) {
-    if (request.signal.aborted) return
-    captchaError.value = error instanceof Error ? error.message : '验证码暂时无法加载。'
-  } finally {
-    if (captchaRequest === request) captchaLoading.value = false
-  }
-}
-
-/** 先完成字段校验，再通过认证状态统一入口提交。 */
-async function submitLogin(): Promise<void> {
-  // 同一表单只允许一个登录请求，避免一次性验证码被连续消费。
-  if (auth.busy || captchaLoading.value) return
-  formError.value = ''
-  accountError.value = ''
-  passwordError.value = ''
-  captchaCodeError.value = ''
-
-  const normalizedAccount = account.value.trim().toLowerCase()
-  if (!normalizedAccount) {
-    accountError.value = '请输入用户号或邮箱。'
-    accountInput.value?.focus()
-    return
-  }
-  if (
-    !/^\d{10}$/.test(normalizedAccount) &&
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedAccount)
-  ) {
-    accountError.value = '请输入十位用户号或有效邮箱，昵称不能用于登录。'
-    accountInput.value?.focus()
-    return
-  }
-  if (!password.value) {
-    passwordError.value = '请输入密码。'
-    passwordInput.value?.focus()
-    return
-  }
-  if (!captcha.value) {
-    formError.value = '请先获取图片验证码。'
-    return
-  }
-  if (!captchaCode.value.trim()) {
-    captchaCodeError.value = '请输入图片中的验证码。'
-    captchaInput.value?.focus()
-    return
-  }
-
-  try {
-    await auth.signIn({
-      account: normalizedAccount,
-      password: password.value,
-      captchaId: captcha.value.captchaId,
-      captchaCode: captchaCode.value.trim(),
-    })
-    password.value = ''
-    await router.replace(safeRedirect(route.query.redirect))
-  } catch (error) {
-    formError.value = messageFor(error)
-    // 失败后保留账号便于纠正输入，但不保留密码；下一次必须重新填写验证码。
-    password.value = ''
-    showPassword.value = false
-    // 后端每次登录尝试都会消费验证码，失败后必须重新获取。
-    await loadCaptcha()
-  }
-}
-
-/** 仅允许站内相对路径作为登录后的跳转地址。 */
-function safeRedirect(value: unknown): string {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/'
-  try {
-    const destination = new URL(value, window.location.origin)
-    if (destination.origin !== window.location.origin || destination.pathname === '/login')
-      return '/'
-    return `${destination.pathname}${destination.search}${destination.hash}`
-  } catch {
-    return '/'
-  }
-}
-
-/** 将认证、限流和网络错误转换成表单内的中文恢复提示。 */
-function messageFor(error: unknown): string {
-  if (error instanceof ApiError && error.status === 401) return '账号或密码不正确，请重新输入。'
-  if (error instanceof ApiError && error.status === 429) return '尝试次数过多，请稍后再试。'
-  return error instanceof Error ? error.message : '登录失败，请稍后重试。'
-}
-</script>
-
 <template>
   <main class="login-page">
     <section class="login-story" aria-labelledby="brand-title">
@@ -340,3 +203,161 @@ function messageFor(error: unknown): string {
     </section>
   </main>
 </template>
+
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { ApiError } from '../../auth/errors.ts'
+import type { Captcha } from '../../auth/contracts.ts'
+import { authSession } from '../../auth/runtime.ts'
+import { useAuthStore } from '../../stores/auth.ts'
+
+/**
+ * 管理端登录页。
+ *
+ * 职责：完成字段校验、获取一次性验证码，并通过认证 Store 建立会话。
+ * 角色门禁不在页面内判断：登录成功后 AuthSession 会用服务端资料校验角色，
+ * 非管理角色会被清会话并抛出错误，因此这里只需展示服务端返回的失败原因。
+ * 边界：每次登录尝试都会消费验证码，失败后必须重新获取；密码与验证码不会留存。
+ */
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+/** 用户号或邮箱输入值，提交前会去空格并转小写。 */
+const account = ref('')
+/** 密码输入值，登录失败或成功后立即清空，不写入任何持久化存储。 */
+const password = ref('')
+/** 用户输入的验证码文本，切换验证码时必须清空。 */
+const captchaCode = ref('')
+/** 服务端下发的一次性验证码，包含 ID 与图片；加载失败时为 null。 */
+const captcha = ref<Captcha | null>(null)
+/** 验证码请求进行中标记，用于禁用提交和更换按钮。 */
+const captchaLoading = ref(false)
+/** 是否明文显示密码，仅影响输入框类型。 */
+const showPassword = ref(false)
+/** 表单级错误：登录失败、验证码缺失等无法归属到单个字段的提示。 */
+const formError = ref('')
+/** 验证码接口本身的错误，与用户输入错误分开提示。 */
+const captchaError = ref('')
+/** 账号字段的本地校验错误。 */
+const accountError = ref('')
+/** 密码字段的本地校验错误。 */
+const passwordError = ref('')
+/** 验证码字段的本地校验错误。 */
+const captchaCodeError = ref('')
+const accountInput = ref<HTMLInputElement | null>(null)
+const passwordInput = ref<HTMLInputElement | null>(null)
+const captchaInput = ref<HTMLInputElement | null>(null)
+/** 当前验证码请求的取消句柄；重新加载或离开页面时用它丢弃过期响应。 */
+let captchaRequest: AbortController | null = null
+/** 验证码图片的 data URL，未加载成功时为空串。 */
+const captchaImage = computed(() => captcha.value?.imageBase64 ?? '')
+
+onMounted(() => {
+  void loadCaptcha()
+})
+
+onUnmounted(() => {
+  // 离开登录页后取消验证码请求，防止过期响应继续更新已经卸载的表单。
+  captchaRequest?.abort()
+})
+
+/** 获取一次性图片验证码；失败时保留可操作的重试入口。 */
+async function loadCaptcha(): Promise<void> {
+  captchaRequest?.abort()
+  const request = new AbortController()
+  captchaRequest = request
+  captchaLoading.value = true
+  captchaError.value = ''
+  // 旧验证码不可继续提交，加载失败时也不能留下旧图片和旧标识。
+  captcha.value = null
+  captchaCode.value = ''
+  captchaCodeError.value = ''
+  try {
+    const nextCaptcha = await authSession.fetchCaptcha(request.signal)
+    if (!request.signal.aborted) captcha.value = nextCaptcha
+  } catch (error) {
+    if (request.signal.aborted) return
+    captchaError.value = error instanceof Error ? error.message : '验证码暂时无法加载。'
+  } finally {
+    if (captchaRequest === request) captchaLoading.value = false
+  }
+}
+
+/** 先完成字段校验，再通过认证状态统一入口提交。 */
+async function submitLogin(): Promise<void> {
+  // 同一表单只允许一个登录请求，避免一次性验证码被连续消费。
+  if (auth.busy || captchaLoading.value) return
+  formError.value = ''
+  accountError.value = ''
+  passwordError.value = ''
+  captchaCodeError.value = ''
+
+  const normalizedAccount = account.value.trim().toLowerCase()
+  if (!normalizedAccount) {
+    accountError.value = '请输入用户号或邮箱。'
+    accountInput.value?.focus()
+    return
+  }
+  if (
+    !/^\d{10}$/.test(normalizedAccount) &&
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedAccount)
+  ) {
+    accountError.value = '请输入十位用户号或有效邮箱，昵称不能用于登录。'
+    accountInput.value?.focus()
+    return
+  }
+  if (!password.value) {
+    passwordError.value = '请输入密码。'
+    passwordInput.value?.focus()
+    return
+  }
+  if (!captcha.value) {
+    formError.value = '请先获取图片验证码。'
+    return
+  }
+  if (!captchaCode.value.trim()) {
+    captchaCodeError.value = '请输入图片中的验证码。'
+    captchaInput.value?.focus()
+    return
+  }
+
+  try {
+    await auth.signIn({
+      account: normalizedAccount,
+      password: password.value,
+      captchaId: captcha.value.captchaId,
+      captchaCode: captchaCode.value.trim(),
+    })
+    password.value = ''
+    await router.replace(safeRedirect(route.query.redirect))
+  } catch (error) {
+    formError.value = messageFor(error)
+    // 失败后保留账号便于纠正输入，但不保留密码；下一次必须重新填写验证码。
+    password.value = ''
+    showPassword.value = false
+    // 后端每次登录尝试都会消费验证码，失败后必须重新获取。
+    await loadCaptcha()
+  }
+}
+
+/** 仅允许站内相对路径作为登录后的跳转地址。 */
+function safeRedirect(value: unknown): string {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/'
+  try {
+    const destination = new URL(value, window.location.origin)
+    if (destination.origin !== window.location.origin || destination.pathname === '/login')
+      return '/'
+    return `${destination.pathname}${destination.search}${destination.hash}`
+  } catch {
+    return '/'
+  }
+}
+
+/** 将认证、限流和网络错误转换成表单内的中文恢复提示。 */
+function messageFor(error: unknown): string {
+  if (error instanceof ApiError && error.status === 401) return '账号或密码不正确，请重新输入。'
+  if (error instanceof ApiError && error.status === 429) return '尝试次数过多，请稍后再试。'
+  return error instanceof Error ? error.message : '登录失败，请稍后重试。'
+}
+</script>

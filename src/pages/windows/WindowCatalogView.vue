@@ -1,3 +1,433 @@
+<template>
+  <main class="ops-page" aria-labelledby="page-title">
+    <nav class="ops-breadcrumb" aria-label="面包屑导航">
+      <RouterLink :to="{ name: 'windows' }">档口管理</RouterLink>
+      <span aria-hidden="true">/</span>
+      <span>{{ windowInfo?.windowName || '菜单管理' }}</span>
+    </nav>
+
+    <section class="ops-page-heading ops-catalog-heading">
+      <div>
+        <p class="ops-kicker">档口菜单与图片</p>
+        <h1 id="page-title">{{ windowInfo?.windowName || '菜单管理' }}</h1>
+        <p class="ops-page-lead">
+          <span v-if="windowInfo"
+            >档口编码 {{ windowInfo.windowCode }} · 所属餐厅 ID {{ windowInfo.restaurantId }}</span
+          >
+          <span v-else>先读取当前账号可管理的档口信息。</span>
+        </p>
+      </div>
+      <BaseButton variant="neutral" @click="$router.push({ name: 'windows' })">返回档口</BaseButton>
+    </section>
+
+    <TableState
+      v-if="loading || loadError"
+      :loading="loading"
+      :error="loadError"
+      :empty="false"
+      @retry="loadRecords"
+    />
+
+    <template v-else-if="windowInfo">
+      <section class="ops-panel ops-image-panel" aria-labelledby="window-image-title">
+        <div class="ops-subsection-heading">
+          <div>
+            <p class="ops-kicker">档口展示</p>
+            <h2 id="window-image-title">档口图片</h2>
+          </div>
+          <BaseButton v-if="windowImageFile" :loading="windowImageBusy" @click="saveWindowImage">
+            上传并应用
+          </BaseButton>
+        </div>
+        <ImageUpload
+          id="window-image-file"
+          v-model="windowImageFile"
+          label="选择档口图片"
+          :current-url="contentUrl(windowInfo.imageUrl)"
+          current-alt="当前档口图片"
+          :disabled="windowImageBusy"
+        />
+        <p v-if="windowImageError" class="ops-alert ops-alert--error" role="alert">
+          {{ windowImageError }}
+        </p>
+      </section>
+
+      <section class="ops-panel ops-list-panel ops-menu-section" aria-labelledby="categories-title">
+        <div class="ops-subsection-heading ops-subsection-heading--panel">
+          <div>
+            <p class="ops-kicker">菜单结构</p>
+            <h2 id="categories-title">
+              菜品分类 <span class="ops-count-mark">{{ categories.length }}</span>
+            </h2>
+          </div>
+          <BaseButton @click="openCategoryForm()">新建分类</BaseButton>
+        </div>
+        <TableState
+          :loading="false"
+          error=""
+          :empty="categories.length === 0"
+          empty-title="还没有菜品分类"
+          empty-description="创建分类后，可以在菜品表单中选择归属分类。"
+        >
+          <div class="ops-table-scroll" tabindex="0" aria-label="分类列表，可横向滚动">
+            <table class="ops-table">
+              <thead>
+                <tr>
+                  <th scope="col">分类</th>
+                  <th scope="col">排序</th>
+                  <th scope="col">状态</th>
+                  <th scope="col" class="ops-table__actions-heading">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="category in categories" :key="category.categoryId">
+                  <th scope="row">
+                    <span class="ops-table__primary">{{ category.categoryName }}</span>
+                  </th>
+                  <td>{{ category.sortOrder }}</td>
+                  <td>
+                    <span
+                      class="ops-status"
+                      :class="category.status === 1 ? 'ops-status--active' : 'ops-status--inactive'"
+                    >
+                      <i aria-hidden="true"></i>{{ category.status === 1 ? '启用' : '停用' }}
+                    </span>
+                  </td>
+                  <td class="ops-table__actions">
+                    <BaseButton variant="quiet" @click="openCategoryForm(category)"
+                      >编辑</BaseButton
+                    >
+                    <BaseButton
+                      v-if="category.status === 1"
+                      variant="danger"
+                      @click="
+                        askDeactivate({
+                          kind: 'category',
+                          id: category.categoryId,
+                          name: category.categoryName,
+                        })
+                      "
+                    >
+                      停用
+                    </BaseButton>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </TableState>
+      </section>
+
+      <section class="ops-panel ops-list-panel ops-menu-section" aria-labelledby="products-title">
+        <div class="ops-subsection-heading ops-subsection-heading--panel">
+          <div>
+            <p class="ops-kicker">菜单内容</p>
+            <h2 id="products-title">
+              菜品 <span class="ops-count-mark">{{ products.length }}</span>
+            </h2>
+          </div>
+          <BaseButton @click="openProductForm()">新建菜品</BaseButton>
+        </div>
+        <TableState
+          :loading="false"
+          error=""
+          :empty="products.length === 0"
+          empty-title="这个档口还没有菜品"
+          empty-description="创建菜品后，可继续设置价格、分类和售卖状态。"
+        >
+          <div class="ops-table-scroll" tabindex="0" aria-label="菜品列表，可横向滚动">
+            <table class="ops-table">
+              <thead>
+                <tr>
+                  <th scope="col">菜品</th>
+                  <th scope="col">分类</th>
+                  <th scope="col">售价</th>
+                  <th scope="col">售卖状态</th>
+                  <th scope="col" class="ops-table__actions-heading">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="product in products" :key="product.productId">
+                  <th scope="row">
+                    <span class="ops-product-cell">
+                      <img
+                        v-if="product.imageUrl"
+                        :src="contentUrl(product.imageUrl)"
+                        alt=""
+                        loading="lazy"
+                      />
+                      <span v-else class="ops-product-cell__placeholder" aria-hidden="true"
+                        >菜</span
+                      >
+                      <span>
+                        <span class="ops-table__primary">{{ product.productName }}</span>
+                        <span class="ops-table__secondary">{{ product.productCode }}</span>
+                      </span>
+                    </span>
+                  </th>
+                  <td>
+                    {{
+                      categories.find((item) => item.categoryId === product.categoryId)
+                        ?.categoryName || '未分类'
+                    }}
+                  </td>
+                  <td>¥ {{ Number(product.price).toFixed(2) }}</td>
+                  <td>
+                    <span
+                      class="ops-status"
+                      :class="
+                        product.saleStatus === 1 ? 'ops-status--active' : 'ops-status--inactive'
+                      "
+                    >
+                      <i aria-hidden="true"></i>{{ product.saleStatus === 1 ? '在售' : '已下架' }}
+                    </span>
+                  </td>
+                  <td class="ops-table__actions">
+                    <BaseButton variant="quiet" @click="openProductForm(product)">编辑</BaseButton>
+                    <BaseButton
+                      v-if="product.saleStatus === 1"
+                      variant="danger"
+                      @click="
+                        askDeactivate({
+                          kind: 'product',
+                          id: product.productId,
+                          name: product.productName,
+                        })
+                      "
+                    >
+                      下架
+                    </BaseButton>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </TableState>
+      </section>
+    </template>
+
+    <dialog
+      ref="categoryDialog"
+      class="ops-dialog"
+      @cancel="preventCloseWhileBusy($event, categoryBusy)"
+    >
+      <form class="ops-dialog__form" novalidate @submit.prevent="saveCategory">
+        <div class="ops-dialog__header">
+          <span class="ops-dialog__eyebrow">菜单结构</span>
+          <h2>{{ editingCategory ? '编辑分类' : '新建分类' }}</h2>
+          <p>分类停用不会删除记录，服务端会检查相关业务约束。</p>
+        </div>
+        <p v-if="categoryError" class="ops-alert ops-alert--error" role="alert">
+          {{ categoryError }}
+        </p>
+        <FormField
+          id="category-categoryName"
+          label="分类名称"
+          :error="categoryErrors.categoryName"
+          required
+        >
+          <input
+            id="category-categoryName"
+            ref="categoryFirstField"
+            v-model="categoryForm.categoryName"
+            class="ops-input"
+            maxlength="64"
+            :aria-invalid="!!categoryErrors.categoryName"
+            :aria-describedby="
+              categoryErrors.categoryName ? 'category-categoryName-error' : undefined
+            "
+          />
+        </FormField>
+        <div class="ops-form-grid">
+          <FormField id="category-sortOrder" label="展示排序" :error="categoryErrors.sortOrder">
+            <input
+              id="category-sortOrder"
+              v-model.number="categoryForm.sortOrder"
+              class="ops-input"
+              type="number"
+              min="0"
+              step="1"
+              :aria-invalid="!!categoryErrors.sortOrder"
+              :aria-describedby="categoryErrors.sortOrder ? 'category-sortOrder-error' : undefined"
+            />
+          </FormField>
+          <FormField id="category-status" label="分类状态">
+            <select id="category-status" v-model.number="categoryForm.status" class="ops-input">
+              <option :value="1">启用</option>
+              <option :value="0">停用</option>
+            </select>
+          </FormField>
+        </div>
+        <div class="ops-dialog__actions">
+          <BaseButton variant="neutral" :disabled="categoryBusy" @click="categoryDialog?.close()"
+            >取消</BaseButton
+          >
+          <BaseButton type="submit" :loading="categoryBusy">{{
+            editingCategory ? '保存更改' : '创建分类'
+          }}</BaseButton>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog
+      ref="productDialog"
+      class="ops-dialog"
+      @cancel="preventCloseWhileBusy($event, productBusy)"
+    >
+      <form class="ops-dialog__form" novalidate @submit.prevent="saveProduct">
+        <div class="ops-dialog__header">
+          <span class="ops-dialog__eyebrow">菜单内容</span>
+          <h2>{{ editingProduct ? '编辑菜品' : '新建菜品' }}</h2>
+          <p>菜品下架与物理删除不同；编辑时可以重新设置为在售。</p>
+        </div>
+        <p v-if="productError" class="ops-alert ops-alert--error" role="alert">
+          {{ productError }}
+        </p>
+        <div class="ops-form-grid">
+          <FormField
+            id="product-productCode"
+            label="菜品编码"
+            :error="productErrors.productCode"
+            required
+          >
+            <input
+              id="product-productCode"
+              ref="productFirstField"
+              v-model="productForm.productCode"
+              class="ops-input"
+              maxlength="64"
+              :aria-invalid="!!productErrors.productCode"
+              :aria-describedby="
+                productErrors.productCode ? 'product-productCode-error' : undefined
+              "
+            />
+          </FormField>
+          <FormField
+            id="product-productName"
+            label="菜品名称"
+            :error="productErrors.productName"
+            required
+          >
+            <input
+              id="product-productName"
+              v-model="productForm.productName"
+              class="ops-input"
+              maxlength="128"
+              :aria-invalid="!!productErrors.productName"
+              :aria-describedby="
+                productErrors.productName ? 'product-productName-error' : undefined
+              "
+            />
+          </FormField>
+          <FormField id="product-categoryId" label="所属分类">
+            <select
+              id="product-categoryId"
+              v-model.number="productForm.categoryId"
+              class="ops-input"
+            >
+              <option :value="null">未分类</option>
+              <option
+                v-for="category in categories"
+                :key="category.categoryId"
+                :value="category.categoryId"
+              >
+                {{ category.categoryName }}{{ category.status === 0 ? '（已停用）' : '' }}
+              </option>
+            </select>
+          </FormField>
+          <FormField
+            id="product-price"
+            label="售价（人民币）"
+            description="最多保留两位小数。"
+            :error="productErrors.price"
+            required
+          >
+            <input
+              id="product-price"
+              v-model.number="productForm.price"
+              class="ops-input"
+              type="number"
+              min="0"
+              max="99999999.99"
+              step="0.01"
+              :aria-invalid="!!productErrors.price"
+              :aria-describedby="productErrors.price ? 'product-price-error' : 'product-price-hint'"
+            />
+          </FormField>
+          <FormField id="product-saleStatus" label="售卖状态">
+            <select
+              id="product-saleStatus"
+              v-model.number="productForm.saleStatus"
+              class="ops-input"
+            >
+              <option :value="1">在售</option>
+              <option :value="0">下架</option>
+            </select>
+          </FormField>
+          <FormField id="product-sortOrder" label="展示排序" :error="productErrors.sortOrder">
+            <input
+              id="product-sortOrder"
+              v-model.number="productForm.sortOrder"
+              class="ops-input"
+              type="number"
+              min="0"
+              step="1"
+              :aria-invalid="!!productErrors.sortOrder"
+              :aria-describedby="productErrors.sortOrder ? 'product-sortOrder-error' : undefined"
+            />
+          </FormField>
+          <FormField id="product-description" label="菜品描述" :error="productErrors.description">
+            <textarea
+              id="product-description"
+              v-model="productForm.description"
+              class="ops-input ops-textarea resize-none"
+              maxlength="500"
+              rows="3"
+              :aria-invalid="!!productErrors.description"
+              :aria-describedby="
+                productErrors.description ? 'product-description-error' : undefined
+              "
+            ></textarea>
+          </FormField>
+        </div>
+        <div v-if="editingProduct" class="ops-dialog-image">
+          <ImageUpload
+            id="product-image-file"
+            v-model="productImageFile"
+            label="更换菜品图片"
+            :current-url="contentUrl(editingProduct.imageUrl)"
+            :current-alt="editingProduct.productName + '当前图片'"
+            :disabled="productBusy || imageBusy"
+          />
+          <p class="ops-form-note">
+            图片将在菜品资料保存后上传并绑定。若图片绑定失败，资料更改仍会保留，但当前图片不变。
+          </p>
+        </div>
+        <p v-else class="ops-form-note">新建菜品后，可重新编辑该菜品并上传图片。</p>
+        <div class="ops-dialog__actions">
+          <BaseButton variant="neutral" :disabled="productBusy" @click="productDialog?.close()"
+            >取消</BaseButton
+          >
+          <BaseButton type="submit" :loading="productBusy">{{
+            editingProduct ? '保存更改' : '创建菜品'
+          }}</BaseButton>
+        </div>
+      </form>
+    </dialog>
+
+    <ConfirmDialog
+      v-model:open="confirmOpen"
+      :title="confirmTitle"
+      :description="confirmDescription"
+      :confirm-label="pendingAction?.kind === 'product' ? '确认下架' : '确认停用'"
+      danger
+      :loading="confirmBusy"
+      :error="confirmError"
+      @confirm="confirmDeactivate"
+    />
+  </main>
+</template>
+
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
@@ -33,42 +463,74 @@ import {
 } from '../../api/files.ts'
 import { ApiError } from '../../auth/errors.ts'
 
+/**
+ * 档口菜单管理页：维护指定档口下的分类、菜品，并替换档口与菜品图片。
+ *
+ * 职责：路由参数决定操作对象；页面负责展示、表单校验与上传流程编排，
+ * 数据范围与写权限仍由服务端按角色逐个接口校验。
+ * 关键约束：
+ * - 分类与菜品接口都返回数组，没有分页字段，因此本页不做分页；
+ * - 图片替换是“先上传、再绑定”的两步写操作：绑定失败时必须区分“确定未绑定”和“结果未知”，
+ *   结果未知时先重新读取确认，绝不删除可能已被引用的文件；
+ * - 加载使用递增序号丢弃过期响应，避免切换档口后旧数据覆盖新档口内容。
+ */
 const route = useRoute()
+/** 从路由解析档口 ID；非正整数视为无效地址，页面给出可恢复提示。 */
 const routeWindowId = computed(() => {
   const value = Number(route.params.windowId)
   return Number.isSafeInteger(value) && value > 0 ? value : null
 })
 
+/** 当前档口资料；数据加载完成前为 null。 */
 const windowInfo = ref<WindowAdmin | null>(null)
+/** 当前档口下的分类列表。 */
 const categories = ref<ProductCategoryAdmin[]>([])
+/** 当前档口下的菜品列表。 */
 const products = ref<ProductAdmin[]>([])
+/** 首次及重试加载进行中，用于展示加载态。 */
 const loading = ref(true)
+/** 页面级错误文案；非空时展示重试入口。 */
 const loadError = ref('')
 const categoryDialog = ref<HTMLDialogElement | null>(null)
 const productDialog = ref<HTMLDialogElement | null>(null)
 const categoryFirstField = ref<HTMLInputElement | null>(null)
 const productFirstField = ref<HTMLInputElement | null>(null)
+/** 分类表单提交中，用于禁用按钮并阻止关闭。 */
 const categoryBusy = ref(false)
+/** 菜品表单提交中，用于禁用按钮并阻止关闭。 */
 const productBusy = ref(false)
+/** 分类表单级错误。 */
 const categoryError = ref('')
+/** 菜品表单级错误。 */
 const productError = ref('')
+/** 分类字段级错误，键为字段名。 */
 const categoryErrors = reactive<Record<string, string>>({})
+/** 菜品字段级错误，键为字段名。 */
 const productErrors = reactive<Record<string, string>>({})
+/** 正在编辑的分类；null 表示新建。 */
 const editingCategory = ref<ProductCategoryAdmin | null>(null)
+/** 正在编辑的菜品；null 表示新建。 */
 const editingProduct = ref<ProductAdmin | null>(null)
+/** 菜品表单中待上传的新图片，只有编辑已有菜品时提交才会触发替换。 */
 const productImageFile = ref<File | null>(null)
+/** 档口图片区选中的待上传文件。 */
 const windowImageFile = ref<File | null>(null)
+/** 档口图片上传/绑定进行中。 */
 const windowImageBusy = ref(false)
+/** 档口图片区错误文案。 */
 const windowImageError = ref('')
+/** 菜品图片上传/绑定进行中。 */
 const imageBusy = ref(false)
 const confirmOpen = ref(false)
 const confirmBusy = ref(false)
 const confirmError = ref('')
+/** 等待确认的停用/下架动作；用判别字段区分操作对象类型。 */
 const pendingAction = ref<
   | { kind: 'category'; id: number; name: string }
   | { kind: 'product'; id: number; name: string }
   | null
 >(null)
+/** 每次加载自增的序号，用于丢弃过期响应。 */
 let loadSequence = 0
 
 const categoryForm = reactive({ categoryName: '', sortOrder: 0, status: 1 })
@@ -505,433 +967,3 @@ onBeforeUnmount(() => {
   productDialog.value?.close()
 })
 </script>
-
-<template>
-  <main class="ops-page" aria-labelledby="page-title">
-    <nav class="ops-breadcrumb" aria-label="面包屑导航">
-      <RouterLink :to="{ name: 'windows' }">档口管理</RouterLink>
-      <span aria-hidden="true">/</span>
-      <span>{{ windowInfo?.windowName || '菜单管理' }}</span>
-    </nav>
-
-    <section class="ops-page-heading ops-catalog-heading">
-      <div>
-        <p class="ops-kicker">档口菜单与图片</p>
-        <h1 id="page-title">{{ windowInfo?.windowName || '菜单管理' }}</h1>
-        <p class="ops-page-lead">
-          <span v-if="windowInfo"
-            >档口编码 {{ windowInfo.windowCode }} · 所属餐厅 ID {{ windowInfo.restaurantId }}</span
-          >
-          <span v-else>先读取当前账号可管理的档口信息。</span>
-        </p>
-      </div>
-      <BaseButton variant="neutral" @click="$router.push({ name: 'windows' })">返回档口</BaseButton>
-    </section>
-
-    <TableState
-      v-if="loading || loadError"
-      :loading="loading"
-      :error="loadError"
-      :empty="false"
-      @retry="loadRecords"
-    />
-
-    <template v-else-if="windowInfo">
-      <section class="ops-panel ops-image-panel" aria-labelledby="window-image-title">
-        <div class="ops-subsection-heading">
-          <div>
-            <p class="ops-kicker">档口展示</p>
-            <h2 id="window-image-title">档口图片</h2>
-          </div>
-          <BaseButton v-if="windowImageFile" :loading="windowImageBusy" @click="saveWindowImage">
-            上传并应用
-          </BaseButton>
-        </div>
-        <ImageUpload
-          id="window-image-file"
-          v-model="windowImageFile"
-          label="选择档口图片"
-          :current-url="contentUrl(windowInfo.imageUrl)"
-          current-alt="当前档口图片"
-          :disabled="windowImageBusy"
-        />
-        <p v-if="windowImageError" class="ops-alert ops-alert--error" role="alert">
-          {{ windowImageError }}
-        </p>
-      </section>
-
-      <section class="ops-panel ops-list-panel ops-menu-section" aria-labelledby="categories-title">
-        <div class="ops-subsection-heading ops-subsection-heading--panel">
-          <div>
-            <p class="ops-kicker">菜单结构</p>
-            <h2 id="categories-title">
-              菜品分类 <span class="ops-count-mark">{{ categories.length }}</span>
-            </h2>
-          </div>
-          <BaseButton @click="openCategoryForm()">新建分类</BaseButton>
-        </div>
-        <TableState
-          :loading="false"
-          error=""
-          :empty="categories.length === 0"
-          empty-title="还没有菜品分类"
-          empty-description="创建分类后，可以在菜品表单中选择归属分类。"
-        >
-          <div class="ops-table-scroll" tabindex="0" aria-label="分类列表，可横向滚动">
-            <table class="ops-table">
-              <thead>
-                <tr>
-                  <th scope="col">分类</th>
-                  <th scope="col">排序</th>
-                  <th scope="col">状态</th>
-                  <th scope="col" class="ops-table__actions-heading">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="category in categories" :key="category.categoryId">
-                  <th scope="row">
-                    <span class="ops-table__primary">{{ category.categoryName }}</span>
-                  </th>
-                  <td>{{ category.sortOrder }}</td>
-                  <td>
-                    <span
-                      class="ops-status"
-                      :class="category.status === 1 ? 'ops-status--active' : 'ops-status--inactive'"
-                    >
-                      <i aria-hidden="true"></i>{{ category.status === 1 ? '启用' : '停用' }}
-                    </span>
-                  </td>
-                  <td class="ops-table__actions">
-                    <BaseButton variant="quiet" @click="openCategoryForm(category)"
-                      >编辑</BaseButton
-                    >
-                    <BaseButton
-                      v-if="category.status === 1"
-                      variant="danger"
-                      @click="
-                        askDeactivate({
-                          kind: 'category',
-                          id: category.categoryId,
-                          name: category.categoryName,
-                        })
-                      "
-                    >
-                      停用
-                    </BaseButton>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </TableState>
-      </section>
-
-      <section class="ops-panel ops-list-panel ops-menu-section" aria-labelledby="products-title">
-        <div class="ops-subsection-heading ops-subsection-heading--panel">
-          <div>
-            <p class="ops-kicker">菜单内容</p>
-            <h2 id="products-title">
-              菜品 <span class="ops-count-mark">{{ products.length }}</span>
-            </h2>
-          </div>
-          <BaseButton @click="openProductForm()">新建菜品</BaseButton>
-        </div>
-        <TableState
-          :loading="false"
-          error=""
-          :empty="products.length === 0"
-          empty-title="这个档口还没有菜品"
-          empty-description="创建菜品后，可继续设置价格、分类和售卖状态。"
-        >
-          <div class="ops-table-scroll" tabindex="0" aria-label="菜品列表，可横向滚动">
-            <table class="ops-table">
-              <thead>
-                <tr>
-                  <th scope="col">菜品</th>
-                  <th scope="col">分类</th>
-                  <th scope="col">售价</th>
-                  <th scope="col">售卖状态</th>
-                  <th scope="col" class="ops-table__actions-heading">操作</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="product in products" :key="product.productId">
-                  <th scope="row">
-                    <span class="ops-product-cell">
-                      <img
-                        v-if="product.imageUrl"
-                        :src="contentUrl(product.imageUrl)"
-                        alt=""
-                        loading="lazy"
-                      />
-                      <span v-else class="ops-product-cell__placeholder" aria-hidden="true"
-                        >菜</span
-                      >
-                      <span>
-                        <span class="ops-table__primary">{{ product.productName }}</span>
-                        <span class="ops-table__secondary">{{ product.productCode }}</span>
-                      </span>
-                    </span>
-                  </th>
-                  <td>
-                    {{
-                      categories.find((item) => item.categoryId === product.categoryId)
-                        ?.categoryName || '未分类'
-                    }}
-                  </td>
-                  <td>¥ {{ Number(product.price).toFixed(2) }}</td>
-                  <td>
-                    <span
-                      class="ops-status"
-                      :class="
-                        product.saleStatus === 1 ? 'ops-status--active' : 'ops-status--inactive'
-                      "
-                    >
-                      <i aria-hidden="true"></i>{{ product.saleStatus === 1 ? '在售' : '已下架' }}
-                    </span>
-                  </td>
-                  <td class="ops-table__actions">
-                    <BaseButton variant="quiet" @click="openProductForm(product)">编辑</BaseButton>
-                    <BaseButton
-                      v-if="product.saleStatus === 1"
-                      variant="danger"
-                      @click="
-                        askDeactivate({
-                          kind: 'product',
-                          id: product.productId,
-                          name: product.productName,
-                        })
-                      "
-                    >
-                      下架
-                    </BaseButton>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </TableState>
-      </section>
-    </template>
-
-    <dialog
-      ref="categoryDialog"
-      class="ops-dialog"
-      @cancel="preventCloseWhileBusy($event, categoryBusy)"
-    >
-      <form class="ops-dialog__form" novalidate @submit.prevent="saveCategory">
-        <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">菜单结构</span>
-          <h2>{{ editingCategory ? '编辑分类' : '新建分类' }}</h2>
-          <p>分类停用不会删除记录，服务端会检查相关业务约束。</p>
-        </div>
-        <p v-if="categoryError" class="ops-alert ops-alert--error" role="alert">
-          {{ categoryError }}
-        </p>
-        <FormField
-          id="category-categoryName"
-          label="分类名称"
-          :error="categoryErrors.categoryName"
-          required
-        >
-          <input
-            id="category-categoryName"
-            ref="categoryFirstField"
-            v-model="categoryForm.categoryName"
-            class="ops-input"
-            maxlength="64"
-            :aria-invalid="!!categoryErrors.categoryName"
-            :aria-describedby="
-              categoryErrors.categoryName ? 'category-categoryName-error' : undefined
-            "
-          />
-        </FormField>
-        <div class="ops-form-grid">
-          <FormField id="category-sortOrder" label="展示排序" :error="categoryErrors.sortOrder">
-            <input
-              id="category-sortOrder"
-              v-model.number="categoryForm.sortOrder"
-              class="ops-input"
-              type="number"
-              min="0"
-              step="1"
-              :aria-invalid="!!categoryErrors.sortOrder"
-              :aria-describedby="categoryErrors.sortOrder ? 'category-sortOrder-error' : undefined"
-            />
-          </FormField>
-          <FormField id="category-status" label="分类状态">
-            <select id="category-status" v-model.number="categoryForm.status" class="ops-input">
-              <option :value="1">启用</option>
-              <option :value="0">停用</option>
-            </select>
-          </FormField>
-        </div>
-        <div class="ops-dialog__actions">
-          <BaseButton variant="neutral" :disabled="categoryBusy" @click="categoryDialog?.close()"
-            >取消</BaseButton
-          >
-          <BaseButton type="submit" :loading="categoryBusy">{{
-            editingCategory ? '保存更改' : '创建分类'
-          }}</BaseButton>
-        </div>
-      </form>
-    </dialog>
-
-    <dialog
-      ref="productDialog"
-      class="ops-dialog"
-      @cancel="preventCloseWhileBusy($event, productBusy)"
-    >
-      <form class="ops-dialog__form" novalidate @submit.prevent="saveProduct">
-        <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">菜单内容</span>
-          <h2>{{ editingProduct ? '编辑菜品' : '新建菜品' }}</h2>
-          <p>菜品下架与物理删除不同；编辑时可以重新设置为在售。</p>
-        </div>
-        <p v-if="productError" class="ops-alert ops-alert--error" role="alert">
-          {{ productError }}
-        </p>
-        <div class="ops-form-grid">
-          <FormField
-            id="product-productCode"
-            label="菜品编码"
-            :error="productErrors.productCode"
-            required
-          >
-            <input
-              id="product-productCode"
-              ref="productFirstField"
-              v-model="productForm.productCode"
-              class="ops-input"
-              maxlength="64"
-              :aria-invalid="!!productErrors.productCode"
-              :aria-describedby="
-                productErrors.productCode ? 'product-productCode-error' : undefined
-              "
-            />
-          </FormField>
-          <FormField
-            id="product-productName"
-            label="菜品名称"
-            :error="productErrors.productName"
-            required
-          >
-            <input
-              id="product-productName"
-              v-model="productForm.productName"
-              class="ops-input"
-              maxlength="128"
-              :aria-invalid="!!productErrors.productName"
-              :aria-describedby="
-                productErrors.productName ? 'product-productName-error' : undefined
-              "
-            />
-          </FormField>
-          <FormField id="product-categoryId" label="所属分类">
-            <select
-              id="product-categoryId"
-              v-model.number="productForm.categoryId"
-              class="ops-input"
-            >
-              <option :value="null">未分类</option>
-              <option
-                v-for="category in categories"
-                :key="category.categoryId"
-                :value="category.categoryId"
-              >
-                {{ category.categoryName }}{{ category.status === 0 ? '（已停用）' : '' }}
-              </option>
-            </select>
-          </FormField>
-          <FormField
-            id="product-price"
-            label="售价（人民币）"
-            description="最多保留两位小数。"
-            :error="productErrors.price"
-            required
-          >
-            <input
-              id="product-price"
-              v-model.number="productForm.price"
-              class="ops-input"
-              type="number"
-              min="0"
-              max="99999999.99"
-              step="0.01"
-              :aria-invalid="!!productErrors.price"
-              :aria-describedby="productErrors.price ? 'product-price-error' : 'product-price-hint'"
-            />
-          </FormField>
-          <FormField id="product-saleStatus" label="售卖状态">
-            <select
-              id="product-saleStatus"
-              v-model.number="productForm.saleStatus"
-              class="ops-input"
-            >
-              <option :value="1">在售</option>
-              <option :value="0">下架</option>
-            </select>
-          </FormField>
-          <FormField id="product-sortOrder" label="展示排序" :error="productErrors.sortOrder">
-            <input
-              id="product-sortOrder"
-              v-model.number="productForm.sortOrder"
-              class="ops-input"
-              type="number"
-              min="0"
-              step="1"
-              :aria-invalid="!!productErrors.sortOrder"
-              :aria-describedby="productErrors.sortOrder ? 'product-sortOrder-error' : undefined"
-            />
-          </FormField>
-          <FormField id="product-description" label="菜品描述" :error="productErrors.description">
-            <textarea
-              id="product-description"
-              v-model="productForm.description"
-              class="ops-input ops-textarea resize-none"
-              maxlength="500"
-              rows="3"
-              :aria-invalid="!!productErrors.description"
-              :aria-describedby="
-                productErrors.description ? 'product-description-error' : undefined
-              "
-            ></textarea>
-          </FormField>
-        </div>
-        <div v-if="editingProduct" class="ops-dialog-image">
-          <ImageUpload
-            id="product-image-file"
-            v-model="productImageFile"
-            label="更换菜品图片"
-            :current-url="contentUrl(editingProduct.imageUrl)"
-            :current-alt="editingProduct.productName + '当前图片'"
-            :disabled="productBusy || imageBusy"
-          />
-          <p class="ops-form-note">
-            图片将在菜品资料保存后上传并绑定。若图片绑定失败，资料更改仍会保留，但当前图片不变。
-          </p>
-        </div>
-        <p v-else class="ops-form-note">新建菜品后，可重新编辑该菜品并上传图片。</p>
-        <div class="ops-dialog__actions">
-          <BaseButton variant="neutral" :disabled="productBusy" @click="productDialog?.close()"
-            >取消</BaseButton
-          >
-          <BaseButton type="submit" :loading="productBusy">{{
-            editingProduct ? '保存更改' : '创建菜品'
-          }}</BaseButton>
-        </div>
-      </form>
-    </dialog>
-
-    <ConfirmDialog
-      v-model:open="confirmOpen"
-      :title="confirmTitle"
-      :description="confirmDescription"
-      :confirm-label="pendingAction?.kind === 'product' ? '确认下架' : '确认停用'"
-      danger
-      :loading="confirmBusy"
-      :error="confirmError"
-      @confirm="confirmDeactivate"
-    />
-  </main>
-</template>

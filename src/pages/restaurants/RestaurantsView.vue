@@ -1,257 +1,3 @@
-<script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import BaseButton from '../../components/BaseButton.vue'
-import ConfirmDialog from '../../components/ConfirmDialog.vue'
-import FormField from '../../components/FormField.vue'
-import TableState from '../../components/TableState.vue'
-import { notify } from '../../admin/feedback.ts'
-import {
-  createRestaurant,
-  disableRestaurant,
-  listRestaurants,
-  updateRestaurant,
-  type RestaurantAdmin,
-  type RestaurantSaveRequest,
-} from '../../api/restaurants.ts'
-import { ApiError } from '../../auth/errors.ts'
-import { useAuthStore } from '../../stores/auth.ts'
-
-type FormValues = RestaurantSaveRequest
-
-const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
-const records = ref<RestaurantAdmin[]>([])
-const loading = ref(true)
-const loadError = ref('')
-const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const formDialog = ref<HTMLDialogElement | null>(null)
-const firstField = ref<HTMLInputElement | null>(null)
-const formBusy = ref(false)
-const formError = ref('')
-const formErrors = reactive<Record<string, string>>({})
-const editingRecord = ref<RestaurantAdmin | null>(null)
-const confirmOpen = ref(false)
-const confirmBusy = ref(false)
-const confirmError = ref('')
-const pendingDisable = ref<RestaurantAdmin | null>(null)
-let loadSequence = 0
-
-const form = reactive<FormValues>(emptyForm())
-const isGeneralManager = computed(() => auth.profile?.roleCode === 'GENERAL_MANAGER')
-const canCreate = computed(() => isGeneralManager.value)
-const filteredRecords = computed(() => {
-  const keyword = searchText.value.trim().toLocaleLowerCase()
-  if (!keyword) return records.value
-  return records.value.filter((restaurant) =>
-    [
-      restaurant.restaurantName,
-      restaurant.restaurantCode,
-      restaurant.location,
-      restaurant.phone ?? '',
-    ].some((value) => value.toLocaleLowerCase().includes(keyword)),
-  )
-})
-const formTitle = computed(() => (editingRecord.value ? '编辑餐厅资料' : '新建餐厅'))
-const disableDescription = computed(
-  () =>
-    '将停用“' +
-    (pendingDisable.value?.restaurantName ?? '') +
-    '”。仍有启用档口时，服务端会拒绝本次操作。当前管理接口没有重新启用餐厅的功能，请确认后再继续。',
-)
-
-/** 返回符合后端 DTO 的空表单；空值按接口要求以 null 表达。 */
-function emptyForm(): FormValues {
-  return {
-    restaurantCode: '',
-    restaurantName: '',
-    location: '',
-    phone: '',
-    imageUrl: '',
-    notice: '',
-    sortOrder: 0,
-  }
-}
-
-/** 读取服务端按当前角色和数据范围过滤后的餐厅列表。 */
-async function loadRecords(): Promise<void> {
-  const currentSequence = ++loadSequence
-  loading.value = true
-  loadError.value = ''
-  try {
-    records.value = await listRestaurants()
-  } catch (error) {
-    if (currentSequence !== loadSequence) return
-    loadError.value = errorMessage(error, '餐厅列表加载失败，请重试。')
-  } finally {
-    if (currentSequence === loadSequence) loading.value = false
-  }
-}
-
-/** 使用 URL 查询参数保存当前本地筛选，便于复制地址和浏览器前进后退。 */
-watch(searchText, (value) => {
-  const nextQuery = { ...route.query, q: value.trim() || undefined }
-  if (route.query.q !== nextQuery.q) void router.replace({ query: nextQuery })
-})
-
-/** 浏览器历史变化时同步筛选框，不额外发起后端查询。 */
-watch(
-  () => route.query.q,
-  (value) => {
-    const nextValue = typeof value === 'string' ? value : ''
-    if (searchText.value !== nextValue) searchText.value = nextValue
-  },
-)
-
-/** 打开新建或编辑表单，并在模态对话框出现后将焦点放入首字段。 */
-async function openForm(record?: RestaurantAdmin): Promise<void> {
-  editingRecord.value = record ?? null
-  Object.assign(
-    form,
-    record
-      ? {
-          restaurantCode: record.restaurantCode,
-          restaurantName: record.restaurantName,
-          location: record.location,
-          phone: record.phone ?? '',
-          imageUrl: record.imageUrl ?? '',
-          notice: record.notice ?? '',
-          sortOrder: record.sortOrder,
-        }
-      : emptyForm(),
-  )
-  clearFormErrors()
-  formError.value = ''
-  await nextTick()
-  if (!formDialog.value?.open) formDialog.value?.showModal()
-  firstField.value?.focus()
-}
-
-/** 清除旧字段错误，避免编辑另一条记录时保留前一条的提示。 */
-function clearFormErrors(): void {
-  Object.keys(formErrors).forEach((key) => delete formErrors[key])
-}
-
-/** 校验字段长度、必填项与排序范围，提供可定位到输入框的中文提示。 */
-function validateForm(): boolean {
-  clearFormErrors()
-  const values: Array<[keyof FormValues, string, number, boolean]> = [
-    ['restaurantCode', form.restaurantCode.trim(), 32, true],
-    ['restaurantName', form.restaurantName.trim(), 64, true],
-    ['location', form.location.trim(), 64, true],
-    ['phone', form.phone?.trim() ?? '', 20, false],
-    ['imageUrl', form.imageUrl?.trim() ?? '', 255, false],
-    ['notice', form.notice?.trim() ?? '', 255, false],
-  ]
-
-  values.forEach(([key, value, maxLength, required]) => {
-    if (required && !value) formErrors[key] = '此项为必填项。'
-    else if (value.length > maxLength) formErrors[key] = '最多输入 ' + maxLength + ' 个字符。'
-  })
-  if (
-    form.sortOrder !== null &&
-    (!Number.isInteger(form.sortOrder) || form.sortOrder < 0 || form.sortOrder > 9999)
-  ) {
-    formErrors.sortOrder = '排序值必须为 0 至 9999 的整数。'
-  }
-
-  const firstError = Object.keys(formErrors)[0]
-  if (firstError) {
-    formError.value = '请检查并修正表单中的字段。'
-    document.getElementById('restaurant-' + firstError)?.focus()
-    return false
-  }
-  return true
-}
-
-/** 提交餐厅新建或更新；失败时保留输入，不乐观修改列表。 */
-async function saveForm(): Promise<void> {
-  if (!validateForm()) return
-  formBusy.value = true
-  formError.value = ''
-
-  const payload: FormValues = {
-    restaurantCode: form.restaurantCode.trim(),
-    restaurantName: form.restaurantName.trim(),
-    location: form.location.trim(),
-    phone: form.phone?.trim() || null,
-    imageUrl: form.imageUrl?.trim() || null,
-    notice: form.notice?.trim() || null,
-    sortOrder: isGeneralManager.value ? form.sortOrder : (editingRecord.value?.sortOrder ?? null),
-  }
-
-  try {
-    if (editingRecord.value) {
-      await updateRestaurant(editingRecord.value.restaurantId, payload)
-      notify('餐厅资料已保存。')
-    } else {
-      await createRestaurant(payload)
-      notify('餐厅已创建。')
-    }
-    formDialog.value?.close()
-    await loadRecords()
-  } catch (error) {
-    formError.value = errorMessage(error, '保存失败，请检查输入后重试。')
-  } finally {
-    formBusy.value = false
-  }
-}
-
-/** 停止在提交过程中关闭原生对话框，避免丢失尚未确认的请求状态。 */
-function onFormCancel(event: Event): void {
-  if (formBusy.value) event.preventDefault()
-}
-
-/** 记录待停用餐厅，并要求用户确认不可由当前 API 撤销的影响。 */
-function askDisable(record: RestaurantAdmin): void {
-  pendingDisable.value = record
-  confirmError.value = ''
-  confirmOpen.value = true
-}
-
-/** 调用后端停用餐厅；409 冲突时保留确认窗口和原记录信息。 */
-async function confirmDisable(): Promise<void> {
-  if (!pendingDisable.value) return
-  confirmBusy.value = true
-  confirmError.value = ''
-  try {
-    await disableRestaurant(pendingDisable.value.restaurantId)
-    notify('餐厅已停用。')
-    confirmOpen.value = false
-    pendingDisable.value = null
-    await loadRecords()
-  } catch (error) {
-    confirmError.value = errorMessage(error, '停用失败，请稍后重试。')
-  } finally {
-    confirmBusy.value = false
-  }
-}
-
-/** 从有限错误对象提取可供用户恢复操作的说明，不展示原始堆栈。 */
-function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.status === 403) {
-    return '当前账号无权执行此操作，或目标记录超出你的管理范围。'
-  }
-  if (error instanceof ApiError && error.status === 409) {
-    return '餐厅仍有关联的启用档口，请先处理这些档口后再重试。'
-  }
-  if (error instanceof Error && error.message) return error.message
-  return fallback
-}
-
-/** 提供无搜索命中时的清空动作，不将本地筛选误报为空数据。 */
-function clearSearch(): void {
-  searchText.value = ''
-}
-
-onMounted(() => void loadRecords())
-onBeforeUnmount(() => {
-  loadSequence += 1
-  formDialog.value?.close()
-})
-</script>
-
 <template>
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
@@ -489,3 +235,279 @@ onBeforeUnmount(() => {
     />
   </main>
 </template>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import BaseButton from '../../components/BaseButton.vue'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
+import FormField from '../../components/FormField.vue'
+import TableState from '../../components/TableState.vue'
+import { notify } from '../../admin/feedback.ts'
+import {
+  createRestaurant,
+  disableRestaurant,
+  listRestaurants,
+  updateRestaurant,
+  type RestaurantAdmin,
+  type RestaurantSaveRequest,
+} from '../../api/restaurants.ts'
+import { ApiError } from '../../auth/errors.ts'
+import { useAuthStore } from '../../stores/auth.ts'
+
+type FormValues = RestaurantSaveRequest
+
+/**
+ * 餐厅管理页：按当前账号的数据范围列出餐厅，并支持新建、编辑与停用。
+ *
+ * 职责：只做前端展示与输入校验；是否允许写操作、能看到哪些餐厅由服务端判定。
+ * 关键约束：
+ * - 后端列表接口返回全量数组且没有分页字段，因此这里只做本地关键词筛选，不伪造总页数；
+ * - 停用不可由当前接口撤销，必须二次确认；仍有启用档口时服务端返回 409，页面保留确认框并提示原因；
+ * - 并发加载用递增序号丢弃过期响应，避免快速切换时旧响应覆盖新数据。
+ */
+const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+/** 服务端按角色与数据范围过滤后的餐厅列表。 */
+const records = ref<RestaurantAdmin[]>([])
+/** 首次及重试加载进行中，用于展示加载态而非空态。 */
+const loading = ref(true)
+/** 列表级错误文案；非空时展示重试入口。 */
+const loadError = ref('')
+/** 本地关键词，初始值取自 URL 的 q 参数，便于刷新后保留筛选条件。 */
+const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const formDialog = ref<HTMLDialogElement | null>(null)
+const firstField = ref<HTMLInputElement | null>(null)
+/** 表单提交进行中，用于禁用按钮并阻止关闭对话框。 */
+const formBusy = ref(false)
+/** 表单级错误（保存失败等），与字段错误分开显示。 */
+const formError = ref('')
+/** 字段级错误，键为表单字段名，用于聚焦第一个出错字段。 */
+const formErrors = reactive<Record<string, string>>({})
+/** 正在编辑的记录；null 表示当前是新建模式。 */
+const editingRecord = ref<RestaurantAdmin | null>(null)
+const confirmOpen = ref(false)
+const confirmBusy = ref(false)
+const confirmError = ref('')
+/** 等待确认停用的餐厅；确认框关闭后清空。 */
+const pendingDisable = ref<RestaurantAdmin | null>(null)
+/** 每次加载自增的序号；只接受最后一次请求的结果，避免竞态覆盖。 */
+let loadSequence = 0
+
+const form = reactive<FormValues>(emptyForm())
+/** 只有总经理可以新建餐厅，其余角色即使能进入页面也仅能编辑自己范围内的记录。 */
+const isGeneralManager = computed(() => auth.profile?.roleCode === 'GENERAL_MANAGER')
+/** 新建入口的可见条件；服务端仍会再次校验。 */
+const canCreate = computed(() => isGeneralManager.value)
+/** 本地关键词筛选结果；空关键词直接返回服务端原始列表。 */
+const filteredRecords = computed(() => {
+  const keyword = searchText.value.trim().toLocaleLowerCase()
+  if (!keyword) return records.value
+  return records.value.filter((restaurant) =>
+    [
+      restaurant.restaurantName,
+      restaurant.restaurantCode,
+      restaurant.location,
+      restaurant.phone ?? '',
+    ].some((value) => value.toLocaleLowerCase().includes(keyword)),
+  )
+})
+const formTitle = computed(() => (editingRecord.value ? '编辑餐厅资料' : '新建餐厅'))
+const disableDescription = computed(
+  () =>
+    '将停用“' +
+    (pendingDisable.value?.restaurantName ?? '') +
+    '”。仍有启用档口时，服务端会拒绝本次操作。当前管理接口没有重新启用餐厅的功能，请确认后再继续。',
+)
+
+/** 返回符合后端 DTO 的空表单；空值按接口要求以 null 表达。 */
+function emptyForm(): FormValues {
+  return {
+    restaurantCode: '',
+    restaurantName: '',
+    location: '',
+    phone: '',
+    imageUrl: '',
+    notice: '',
+    sortOrder: 0,
+  }
+}
+
+/** 读取服务端按当前角色和数据范围过滤后的餐厅列表。 */
+async function loadRecords(): Promise<void> {
+  const currentSequence = ++loadSequence
+  loading.value = true
+  loadError.value = ''
+  try {
+    records.value = await listRestaurants()
+  } catch (error) {
+    if (currentSequence !== loadSequence) return
+    loadError.value = errorMessage(error, '餐厅列表加载失败，请重试。')
+  } finally {
+    if (currentSequence === loadSequence) loading.value = false
+  }
+}
+
+/** 使用 URL 查询参数保存当前本地筛选，便于复制地址和浏览器前进后退。 */
+watch(searchText, (value) => {
+  const nextQuery = { ...route.query, q: value.trim() || undefined }
+  if (route.query.q !== nextQuery.q) void router.replace({ query: nextQuery })
+})
+
+/** 浏览器历史变化时同步筛选框，不额外发起后端查询。 */
+watch(
+  () => route.query.q,
+  (value) => {
+    const nextValue = typeof value === 'string' ? value : ''
+    if (searchText.value !== nextValue) searchText.value = nextValue
+  },
+)
+
+/** 打开新建或编辑表单，并在模态对话框出现后将焦点放入首字段。 */
+async function openForm(record?: RestaurantAdmin): Promise<void> {
+  editingRecord.value = record ?? null
+  Object.assign(
+    form,
+    record
+      ? {
+          restaurantCode: record.restaurantCode,
+          restaurantName: record.restaurantName,
+          location: record.location,
+          phone: record.phone ?? '',
+          imageUrl: record.imageUrl ?? '',
+          notice: record.notice ?? '',
+          sortOrder: record.sortOrder,
+        }
+      : emptyForm(),
+  )
+  clearFormErrors()
+  formError.value = ''
+  await nextTick()
+  if (!formDialog.value?.open) formDialog.value?.showModal()
+  firstField.value?.focus()
+}
+
+/** 清除旧字段错误，避免编辑另一条记录时保留前一条的提示。 */
+function clearFormErrors(): void {
+  Object.keys(formErrors).forEach((key) => delete formErrors[key])
+}
+
+/** 校验字段长度、必填项与排序范围，提供可定位到输入框的中文提示。 */
+function validateForm(): boolean {
+  clearFormErrors()
+  const values: Array<[keyof FormValues, string, number, boolean]> = [
+    ['restaurantCode', form.restaurantCode.trim(), 32, true],
+    ['restaurantName', form.restaurantName.trim(), 64, true],
+    ['location', form.location.trim(), 64, true],
+    ['phone', form.phone?.trim() ?? '', 20, false],
+    ['imageUrl', form.imageUrl?.trim() ?? '', 255, false],
+    ['notice', form.notice?.trim() ?? '', 255, false],
+  ]
+
+  values.forEach(([key, value, maxLength, required]) => {
+    if (required && !value) formErrors[key] = '此项为必填项。'
+    else if (value.length > maxLength) formErrors[key] = '最多输入 ' + maxLength + ' 个字符。'
+  })
+  if (
+    form.sortOrder !== null &&
+    (!Number.isInteger(form.sortOrder) || form.sortOrder < 0 || form.sortOrder > 9999)
+  ) {
+    formErrors.sortOrder = '排序值必须为 0 至 9999 的整数。'
+  }
+
+  const firstError = Object.keys(formErrors)[0]
+  if (firstError) {
+    formError.value = '请检查并修正表单中的字段。'
+    document.getElementById('restaurant-' + firstError)?.focus()
+    return false
+  }
+  return true
+}
+
+/** 提交餐厅新建或更新；失败时保留输入，不乐观修改列表。 */
+async function saveForm(): Promise<void> {
+  if (!validateForm()) return
+  formBusy.value = true
+  formError.value = ''
+
+  const payload: FormValues = {
+    restaurantCode: form.restaurantCode.trim(),
+    restaurantName: form.restaurantName.trim(),
+    location: form.location.trim(),
+    phone: form.phone?.trim() || null,
+    imageUrl: form.imageUrl?.trim() || null,
+    notice: form.notice?.trim() || null,
+    sortOrder: isGeneralManager.value ? form.sortOrder : (editingRecord.value?.sortOrder ?? null),
+  }
+
+  try {
+    if (editingRecord.value) {
+      await updateRestaurant(editingRecord.value.restaurantId, payload)
+      notify('餐厅资料已保存。')
+    } else {
+      await createRestaurant(payload)
+      notify('餐厅已创建。')
+    }
+    formDialog.value?.close()
+    await loadRecords()
+  } catch (error) {
+    formError.value = errorMessage(error, '保存失败，请检查输入后重试。')
+  } finally {
+    formBusy.value = false
+  }
+}
+
+/** 停止在提交过程中关闭原生对话框，避免丢失尚未确认的请求状态。 */
+function onFormCancel(event: Event): void {
+  if (formBusy.value) event.preventDefault()
+}
+
+/** 记录待停用餐厅，并要求用户确认不可由当前 API 撤销的影响。 */
+function askDisable(record: RestaurantAdmin): void {
+  pendingDisable.value = record
+  confirmError.value = ''
+  confirmOpen.value = true
+}
+
+/** 调用后端停用餐厅；409 冲突时保留确认窗口和原记录信息。 */
+async function confirmDisable(): Promise<void> {
+  if (!pendingDisable.value) return
+  confirmBusy.value = true
+  confirmError.value = ''
+  try {
+    await disableRestaurant(pendingDisable.value.restaurantId)
+    notify('餐厅已停用。')
+    confirmOpen.value = false
+    pendingDisable.value = null
+    await loadRecords()
+  } catch (error) {
+    confirmError.value = errorMessage(error, '停用失败，请稍后重试。')
+  } finally {
+    confirmBusy.value = false
+  }
+}
+
+/** 从有限错误对象提取可供用户恢复操作的说明，不展示原始堆栈。 */
+function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.status === 403) {
+    return '当前账号无权执行此操作，或目标记录超出你的管理范围。'
+  }
+  if (error instanceof ApiError && error.status === 409) {
+    return '餐厅仍有关联的启用档口，请先处理这些档口后再重试。'
+  }
+  if (error instanceof Error && error.message) return error.message
+  return fallback
+}
+
+/** 提供无搜索命中时的清空动作，不将本地筛选误报为空数据。 */
+function clearSearch(): void {
+  searchText.value = ''
+}
+
+onMounted(() => void loadRecords())
+onBeforeUnmount(() => {
+  loadSequence += 1
+  formDialog.value?.close()
+})
+</script>

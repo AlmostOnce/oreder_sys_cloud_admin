@@ -1,16 +1,3 @@
-<script setup lang="ts">
-import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
-import { CATALOG_ALLOWED_ROLES, navigationForRole, roleCanAccess } from '../../admin/permissions.ts'
-import { roleLabel } from '../../auth/policy.ts'
-import { useAuthStore } from '../../stores/auth.ts'
-
-const auth = useAuthStore()
-const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
-const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
-const canOpenCatalog = computed(() => roleCanAccess(auth.profile?.roleCode, CATALOG_ALLOWED_ROLES))
-</script>
-
 <template>
   <main class="ops-page ops-home" aria-labelledby="page-title">
     <section class="ops-page-heading ops-home__heading">
@@ -90,3 +77,25 @@ const canOpenCatalog = computed(() => roleCanAccess(auth.profile?.roleCode, CATA
     </section>
   </main>
 </template>
+
+<script setup lang="ts">
+import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
+import { CATALOG_ALLOWED_ROLES, navigationForRole, roleCanAccess } from '../../admin/permissions.ts'
+import { roleLabel } from '../../auth/policy.ts'
+import { useAuthStore } from '../../stores/auth.ts'
+
+/**
+ * 工作台页：把当前角色真正可用的导航入口以卡片形式列出。
+ *
+ * 入口完全由 permissions.ts 的角色矩阵派生，不展示后端尚未提供的功能占位卡，
+ * 避免用户点击后进入空页面；具体数据范围仍由服务端逐个接口校验。
+ */
+const auth = useAuthStore()
+/** 当前角色中文名，仅用于展示。 */
+const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
+/** 当前角色可见的业务模块入口；为空表示该角色没有可操作模块。 */
+const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
+/** 菜单维护与档口管理共用角色边界，因此单独派生一张“分类与菜品”入口卡。 */
+const canOpenCatalog = computed(() => roleCanAccess(auth.profile?.roleCode, CATALOG_ALLOWED_ROLES))
+</script>

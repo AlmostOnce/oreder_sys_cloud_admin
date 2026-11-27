@@ -1,234 +1,3 @@
-<script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import BaseButton from '../../components/BaseButton.vue'
-import ConfirmDialog from '../../components/ConfirmDialog.vue'
-import FormField from '../../components/FormField.vue'
-import TableState from '../../components/TableState.vue'
-import { notify } from '../../admin/feedback.ts'
-import {
-  createWindow,
-  disableWindow,
-  listWindows,
-  updateWindow,
-  type WindowAdmin,
-  type WindowSaveRequest,
-} from '../../api/catalog.ts'
-import { listRestaurants, type RestaurantAdmin } from '../../api/restaurants.ts'
-import { ApiError } from '../../auth/errors.ts'
-import { useAuthStore } from '../../stores/auth.ts'
-
-const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
-const windows = ref<WindowAdmin[]>([])
-const restaurants = ref<RestaurantAdmin[]>([])
-const loading = ref(true)
-const loadError = ref('')
-const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const formDialog = ref<HTMLDialogElement | null>(null)
-const firstField = ref<HTMLInputElement | null>(null)
-const formBusy = ref(false)
-const formError = ref('')
-const fieldErrors = reactive<Record<string, string>>({})
-const editingWindow = ref<WindowAdmin | null>(null)
-const confirmOpen = ref(false)
-const confirmBusy = ref(false)
-const confirmError = ref('')
-const pendingWindow = ref<WindowAdmin | null>(null)
-let loadSequence = 0
-
-const isRestaurantManager = computed(() => auth.profile?.roleCode === 'RESTAURANT_MANAGER')
-const canCreate = computed(() => isRestaurantManager.value && restaurants.value.length > 0)
-const form = reactive({
-  restaurantId: null as number | null,
-  windowCode: '',
-  windowName: '',
-  description: '',
-  sortOrder: 0,
-  location: '',
-  status: 1,
-  isOpen: 0,
-})
-const filteredWindows = computed(() => {
-  const keyword = searchText.value.trim().toLocaleLowerCase()
-  if (!keyword) return windows.value
-  return windows.value.filter((item) =>
-    [item.windowName, item.windowCode, item.location ?? ''].some((value) =>
-      value.toLocaleLowerCase().includes(keyword),
-    ),
-  )
-})
-const disableDescription = computed(
-  () =>
-    '将停用“' +
-    (pendingWindow.value?.windowName ?? '') +
-    '”。这不会删除档口或菜单记录；如无法停用，请查看服务端返回的关联业务约束。',
-)
-
-/** 只读取对当前角色有意义的范围数据，档口负责人不调用餐厅列表接口。 */
-async function loadRecords(): Promise<void> {
-  const currentSequence = ++loadSequence
-  loading.value = true
-  loadError.value = ''
-  const roleCode = auth.profile?.roleCode
-  try {
-    const [windowRows, restaurantRows] = await Promise.all([
-      listWindows(),
-      roleCode === 'RESTAURANT_MANAGER' ? listRestaurants() : Promise.resolve([]),
-    ])
-    if (currentSequence !== loadSequence) return
-    windows.value = windowRows
-    restaurants.value = restaurantRows
-  } catch (error) {
-    if (currentSequence !== loadSequence) return
-    loadError.value = errorMessage(error, '档口列表加载失败，请重试。')
-  } finally {
-    if (currentSequence === loadSequence) loading.value = false
-  }
-}
-
-/** 本地筛选仅作用于服务端已返回的可见档口，并同步到 URL。 */
-watch(searchText, (value) => {
-  const nextQuery = { ...route.query, q: value.trim() || undefined }
-  if (route.query.q !== nextQuery.q) void router.replace({ query: nextQuery })
-})
-
-/** 浏览器前进/后退时恢复筛选框文本。 */
-watch(
-  () => route.query.q,
-  (value) => {
-    const nextValue = typeof value === 'string' ? value : ''
-    if (searchText.value !== nextValue) searchText.value = nextValue
-  },
-)
-
-/** 清除编辑错误并将表单初始化为新建或所选档口当前值。 */
-async function openForm(record?: WindowAdmin): Promise<void> {
-  editingWindow.value = record ?? null
-  Object.assign(form, {
-    restaurantId: record?.restaurantId ?? restaurants.value[0]?.restaurantId ?? null,
-    windowCode: record?.windowCode ?? '',
-    windowName: record?.windowName ?? '',
-    description: record?.description ?? '',
-    sortOrder: record?.sortOrder ?? 0,
-    location: record?.location ?? '',
-    status: record?.status ?? 1,
-    isOpen: record?.isOpen ?? 0,
-  })
-  Object.keys(fieldErrors).forEach((key) => delete fieldErrors[key])
-  formError.value = ''
-  await nextTick()
-  if (!formDialog.value?.open) formDialog.value?.showModal()
-  firstField.value?.focus()
-}
-
-/** 校验档口编码、名称、餐厅归属及数字范围，并聚焦首个错误字段。 */
-function validateForm(): boolean {
-  Object.keys(fieldErrors).forEach((key) => delete fieldErrors[key])
-  if (!editingWindow.value && !form.restaurantId) fieldErrors.restaurantId = '请选择所属餐厅。'
-  if (!form.windowCode.trim()) fieldErrors.windowCode = '请输入档口编码。'
-  else if (form.windowCode.trim().length > 32) fieldErrors.windowCode = '档口编码最多 32 个字符。'
-  if (!form.windowName.trim()) fieldErrors.windowName = '请输入档口名称。'
-  else if (form.windowName.trim().length > 64) fieldErrors.windowName = '档口名称最多 64 个字符。'
-  if (form.description.length > 500) fieldErrors.description = '简介最多 500 个字符。'
-  if (form.location.length > 255) fieldErrors.location = '位置最多 255 个字符。'
-  if (!Number.isInteger(form.sortOrder) || form.sortOrder < 0) {
-    fieldErrors.sortOrder = '排序值必须为大于或等于 0 的整数。'
-  }
-  const firstError = Object.keys(fieldErrors)[0]
-  if (!firstError) return true
-  formError.value = '请检查并修正表单中的字段。'
-  document.getElementById('window-' + firstError)?.focus()
-  return false
-}
-
-/** 通过后端创建或更新档口；成功后重载列表确认服务端最终状态。 */
-async function saveWindow(): Promise<void> {
-  if (!validateForm() || !form.restaurantId) return
-  formBusy.value = true
-  formError.value = ''
-  const request: WindowSaveRequest = {
-    restaurantId: editingWindow.value?.restaurantId ?? form.restaurantId,
-    windowCode: form.windowCode.trim(),
-    windowName: form.windowName.trim(),
-    // 更新 DTO 将 null 解释为保留旧值；编辑时必须传空字符串才能清空简介。
-    description: form.description.trim() || (editingWindow.value ? '' : null),
-    sortOrder: form.sortOrder,
-    location: form.location.trim() || null,
-    imageUrl: editingWindow.value?.imageUrl ?? null,
-    status: form.status,
-    isOpen: form.isOpen,
-  }
-
-  try {
-    if (editingWindow.value) {
-      await updateWindow(editingWindow.value.windowId, request)
-      notify('档口资料已保存。')
-    } else {
-      await createWindow(request)
-      notify('档口已创建。')
-    }
-    formDialog.value?.close()
-    await loadRecords()
-  } catch (error) {
-    formError.value = errorMessage(error, '保存档口失败，请稍后重试。')
-  } finally {
-    formBusy.value = false
-  }
-}
-
-/** 提交期间阻止 Escape 关闭窗口，避免用户误以为请求已取消。 */
-function onFormCancel(event: Event): void {
-  if (formBusy.value) event.preventDefault()
-}
-
-/** 选择停用对象并显示其明确影响。 */
-function askDisable(record: WindowAdmin): void {
-  pendingWindow.value = record
-  confirmError.value = ''
-  confirmOpen.value = true
-}
-
-/** 服务端确认停用后刷新列表；失败时保留确认窗口和错误说明。 */
-async function confirmDisable(): Promise<void> {
-  if (!pendingWindow.value) return
-  confirmBusy.value = true
-  confirmError.value = ''
-  try {
-    await disableWindow(pendingWindow.value.windowId)
-    notify('档口已停用。')
-    confirmOpen.value = false
-    pendingWindow.value = null
-    await loadRecords()
-  } catch (error) {
-    confirmError.value = errorMessage(error, '停用档口失败，请稍后重试。')
-  } finally {
-    confirmBusy.value = false
-  }
-}
-
-/** 为权限、冲突和网络错误提供不泄露堆栈的中文恢复提示。 */
-function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.status === 403) {
-    return '当前账号无权执行此操作，或目标记录超出你的管理范围。'
-  }
-  if (error instanceof Error && error.message) return error.message
-  return fallback
-}
-
-/** 清除本地筛选并将焦点留在搜索控件。 */
-function clearSearch(): void {
-  searchText.value = ''
-}
-
-onMounted(() => void loadRecords())
-onBeforeUnmount(() => {
-  loadSequence += 1
-  formDialog.value?.close()
-})
-</script>
-
 <template>
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
@@ -514,3 +283,256 @@ onBeforeUnmount(() => {
     />
   </main>
 </template>
+
+<script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import BaseButton from '../../components/BaseButton.vue'
+import ConfirmDialog from '../../components/ConfirmDialog.vue'
+import FormField from '../../components/FormField.vue'
+import TableState from '../../components/TableState.vue'
+import { notify } from '../../admin/feedback.ts'
+import {
+  createWindow,
+  disableWindow,
+  listWindows,
+  updateWindow,
+  type WindowAdmin,
+  type WindowSaveRequest,
+} from '../../api/catalog.ts'
+import { listRestaurants, type RestaurantAdmin } from '../../api/restaurants.ts'
+import { ApiError } from '../../auth/errors.ts'
+import { useAuthStore } from '../../stores/auth.ts'
+
+/**
+ * 档口管理页：列出当前账号范围内的档口，并支持新建、编辑与停用。
+ *
+ * 职责：前端只负责展示、筛选与字段校验；可见范围与写权限由服务端根据角色和数据范围判定。
+ * 关键约束：
+ * - 列表接口返回数组且无分页字段，搜索仅在已返回数据内筛选，并同步到 URL 的 q 参数；
+ * - 档口负责人不请求餐厅列表，只有餐厅经理需要选择餐厅归属；
+ * - 并发加载用递增序号丢弃过期响应，避免旧请求覆盖新数据。
+ */
+const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+/** 当前账号可见的档口列表。 */
+const windows = ref<WindowAdmin[]>([])
+/** 餐厅候选，仅餐厅经理加载，用于新建档口时选择归属。 */
+const restaurants = ref<RestaurantAdmin[]>([])
+/** 列表加载中标记，用于展示加载态。 */
+const loading = ref(true)
+/** 列表级错误文案；非空时展示重试入口。 */
+const loadError = ref('')
+/** 本地关键词，初始值取自 URL，便于刷新后保留筛选。 */
+const searchText = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const formDialog = ref<HTMLDialogElement | null>(null)
+const firstField = ref<HTMLInputElement | null>(null)
+/** 表单提交进行中，用于禁用按钮并阻止关闭对话框。 */
+const formBusy = ref(false)
+/** 表单级错误文案。 */
+const formError = ref('')
+/** 字段级错误，键为表单字段名。 */
+const fieldErrors = reactive<Record<string, string>>({})
+/** 正在编辑的档口；null 表示新建模式。 */
+const editingWindow = ref<WindowAdmin | null>(null)
+const confirmOpen = ref(false)
+const confirmBusy = ref(false)
+const confirmError = ref('')
+/** 等待确认停用的档口。 */
+const pendingWindow = ref<WindowAdmin | null>(null)
+/** 每次加载自增的序号，用于丢弃过期响应。 */
+let loadSequence = 0
+
+/** 只有餐厅经理可以新建档口；服务端仍会再次校验。 */
+const isRestaurantManager = computed(() => auth.profile?.roleCode === 'RESTAURANT_MANAGER')
+/** 新建入口还需要至少一个可选餐厅，避免打开空表单。 */
+const canCreate = computed(() => isRestaurantManager.value && restaurants.value.length > 0)
+const form = reactive({
+  restaurantId: null as number | null,
+  windowCode: '',
+  windowName: '',
+  description: '',
+  sortOrder: 0,
+  location: '',
+  status: 1,
+  isOpen: 0,
+})
+const filteredWindows = computed(() => {
+  const keyword = searchText.value.trim().toLocaleLowerCase()
+  if (!keyword) return windows.value
+  return windows.value.filter((item) =>
+    [item.windowName, item.windowCode, item.location ?? ''].some((value) =>
+      value.toLocaleLowerCase().includes(keyword),
+    ),
+  )
+})
+const disableDescription = computed(
+  () =>
+    '将停用“' +
+    (pendingWindow.value?.windowName ?? '') +
+    '”。这不会删除档口或菜单记录；如无法停用，请查看服务端返回的关联业务约束。',
+)
+
+/** 只读取对当前角色有意义的范围数据，档口负责人不调用餐厅列表接口。 */
+async function loadRecords(): Promise<void> {
+  const currentSequence = ++loadSequence
+  loading.value = true
+  loadError.value = ''
+  const roleCode = auth.profile?.roleCode
+  try {
+    const [windowRows, restaurantRows] = await Promise.all([
+      listWindows(),
+      roleCode === 'RESTAURANT_MANAGER' ? listRestaurants() : Promise.resolve([]),
+    ])
+    if (currentSequence !== loadSequence) return
+    windows.value = windowRows
+    restaurants.value = restaurantRows
+  } catch (error) {
+    if (currentSequence !== loadSequence) return
+    loadError.value = errorMessage(error, '档口列表加载失败，请重试。')
+  } finally {
+    if (currentSequence === loadSequence) loading.value = false
+  }
+}
+
+/** 本地筛选仅作用于服务端已返回的可见档口，并同步到 URL。 */
+watch(searchText, (value) => {
+  const nextQuery = { ...route.query, q: value.trim() || undefined }
+  if (route.query.q !== nextQuery.q) void router.replace({ query: nextQuery })
+})
+
+/** 浏览器前进/后退时恢复筛选框文本。 */
+watch(
+  () => route.query.q,
+  (value) => {
+    const nextValue = typeof value === 'string' ? value : ''
+    if (searchText.value !== nextValue) searchText.value = nextValue
+  },
+)
+
+/** 清除编辑错误并将表单初始化为新建或所选档口当前值。 */
+async function openForm(record?: WindowAdmin): Promise<void> {
+  editingWindow.value = record ?? null
+  Object.assign(form, {
+    restaurantId: record?.restaurantId ?? restaurants.value[0]?.restaurantId ?? null,
+    windowCode: record?.windowCode ?? '',
+    windowName: record?.windowName ?? '',
+    description: record?.description ?? '',
+    sortOrder: record?.sortOrder ?? 0,
+    location: record?.location ?? '',
+    status: record?.status ?? 1,
+    isOpen: record?.isOpen ?? 0,
+  })
+  Object.keys(fieldErrors).forEach((key) => delete fieldErrors[key])
+  formError.value = ''
+  await nextTick()
+  if (!formDialog.value?.open) formDialog.value?.showModal()
+  firstField.value?.focus()
+}
+
+/** 校验档口编码、名称、餐厅归属及数字范围，并聚焦首个错误字段。 */
+function validateForm(): boolean {
+  Object.keys(fieldErrors).forEach((key) => delete fieldErrors[key])
+  if (!editingWindow.value && !form.restaurantId) fieldErrors.restaurantId = '请选择所属餐厅。'
+  if (!form.windowCode.trim()) fieldErrors.windowCode = '请输入档口编码。'
+  else if (form.windowCode.trim().length > 32) fieldErrors.windowCode = '档口编码最多 32 个字符。'
+  if (!form.windowName.trim()) fieldErrors.windowName = '请输入档口名称。'
+  else if (form.windowName.trim().length > 64) fieldErrors.windowName = '档口名称最多 64 个字符。'
+  if (form.description.length > 500) fieldErrors.description = '简介最多 500 个字符。'
+  if (form.location.length > 255) fieldErrors.location = '位置最多 255 个字符。'
+  if (!Number.isInteger(form.sortOrder) || form.sortOrder < 0) {
+    fieldErrors.sortOrder = '排序值必须为大于或等于 0 的整数。'
+  }
+  const firstError = Object.keys(fieldErrors)[0]
+  if (!firstError) return true
+  formError.value = '请检查并修正表单中的字段。'
+  document.getElementById('window-' + firstError)?.focus()
+  return false
+}
+
+/** 通过后端创建或更新档口；成功后重载列表确认服务端最终状态。 */
+async function saveWindow(): Promise<void> {
+  if (!validateForm() || !form.restaurantId) return
+  formBusy.value = true
+  formError.value = ''
+  const request: WindowSaveRequest = {
+    restaurantId: editingWindow.value?.restaurantId ?? form.restaurantId,
+    windowCode: form.windowCode.trim(),
+    windowName: form.windowName.trim(),
+    // 更新 DTO 将 null 解释为保留旧值；编辑时必须传空字符串才能清空简介。
+    description: form.description.trim() || (editingWindow.value ? '' : null),
+    sortOrder: form.sortOrder,
+    location: form.location.trim() || null,
+    imageUrl: editingWindow.value?.imageUrl ?? null,
+    status: form.status,
+    isOpen: form.isOpen,
+  }
+
+  try {
+    if (editingWindow.value) {
+      await updateWindow(editingWindow.value.windowId, request)
+      notify('档口资料已保存。')
+    } else {
+      await createWindow(request)
+      notify('档口已创建。')
+    }
+    formDialog.value?.close()
+    await loadRecords()
+  } catch (error) {
+    formError.value = errorMessage(error, '保存档口失败，请稍后重试。')
+  } finally {
+    formBusy.value = false
+  }
+}
+
+/** 提交期间阻止 Escape 关闭窗口，避免用户误以为请求已取消。 */
+function onFormCancel(event: Event): void {
+  if (formBusy.value) event.preventDefault()
+}
+
+/** 选择停用对象并显示其明确影响。 */
+function askDisable(record: WindowAdmin): void {
+  pendingWindow.value = record
+  confirmError.value = ''
+  confirmOpen.value = true
+}
+
+/** 服务端确认停用后刷新列表；失败时保留确认窗口和错误说明。 */
+async function confirmDisable(): Promise<void> {
+  if (!pendingWindow.value) return
+  confirmBusy.value = true
+  confirmError.value = ''
+  try {
+    await disableWindow(pendingWindow.value.windowId)
+    notify('档口已停用。')
+    confirmOpen.value = false
+    pendingWindow.value = null
+    await loadRecords()
+  } catch (error) {
+    confirmError.value = errorMessage(error, '停用档口失败，请稍后重试。')
+  } finally {
+    confirmBusy.value = false
+  }
+}
+
+/** 为权限、冲突和网络错误提供不泄露堆栈的中文恢复提示。 */
+function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.status === 403) {
+    return '当前账号无权执行此操作，或目标记录超出你的管理范围。'
+  }
+  if (error instanceof Error && error.message) return error.message
+  return fallback
+}
+
+/** 清除本地筛选并将焦点留在搜索控件。 */
+function clearSearch(): void {
+  searchText.value = ''
+}
+
+onMounted(() => void loadRecords())
+onBeforeUnmount(() => {
+  loadSequence += 1
+  formDialog.value?.close()
+})
+</script>

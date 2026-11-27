@@ -1,19 +1,3 @@
-<script setup lang="ts">
-import BaseButton from './BaseButton.vue'
-
-defineProps<{
-  loading: boolean
-  error: string
-  empty: boolean
-  emptyTitle?: string
-  emptyDescription?: string
-}>()
-
-defineEmits<{
-  retry: []
-}>()
-</script>
-
 <template>
   <div v-if="loading" class="ops-table-state" role="status" aria-live="polite">
     <span class="ops-loading-mark" aria-hidden="true"></span>
@@ -33,3 +17,26 @@ defineEmits<{
   </div>
   <slot v-else />
 </template>
+
+<script setup lang="ts">
+import BaseButton from './BaseButton.vue'
+
+/**
+ * 列表数据的状态分流组件。
+ *
+ * 展示优先级：加载中 > 请求失败 > 空列表 > 默认插槽（正常数据），保证同一时刻只出现一种状态。
+ * 输入：error 由调用方传入已本地化的错误文案；emptyTitle/emptyDescription 可覆盖默认空态文案。
+ * 边界：本组件不发请求，点击“重新加载”只触发 retry 事件，由父组件决定如何重新拉取数据。
+ */
+defineProps<{
+  loading: boolean
+  error: string
+  empty: boolean
+  emptyTitle?: string
+  emptyDescription?: string
+}>()
+
+defineEmits<{
+  retry: []
+}>()
+</script>

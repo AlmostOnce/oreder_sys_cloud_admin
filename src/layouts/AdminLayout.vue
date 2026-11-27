@@ -1,99 +1,3 @@
-<script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { navigationForRole, pageTitle } from '../admin/permissions.ts'
-import { roleLabel } from '../auth/policy.ts'
-import { useAuthStore } from '../stores/auth.ts'
-import BaseButton from '../components/BaseButton.vue'
-
-const auth = useAuthStore()
-const route = useRoute()
-const router = useRouter()
-const navigationOpen = ref(false)
-const accountMenuOpen = ref(false)
-const navigationButton = ref<HTMLButtonElement | null>(null)
-const sidebarElement = ref<HTMLElement | null>(null)
-const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
-const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
-const title = computed(() => pageTitle(route.name))
-const avatarInitial = computed(() => auth.profile?.username.trim().charAt(0).toUpperCase() || '管')
-
-/** 切换页面后收起移动端导航和账号菜单，避免遮挡新页面内容。 */
-watch(
-  () => route.fullPath,
-  () => {
-    const shouldReturnFocus = navigationOpen.value
-    navigationOpen.value = false
-    accountMenuOpen.value = false
-    if (shouldReturnFocus) {
-      void nextTick(() => navigationButton.value?.focus())
-    }
-  },
-)
-
-/** 会话因刷新失败或主动注销而清除时，及时回到登录页并保留当前站内地址。 */
-watch(
-  () => auth.isAuthenticated,
-  (authenticated) => {
-    if (!authenticated && auth.initialized && route.name !== 'login') {
-      void router.replace({ name: 'login', query: { redirect: route.fullPath } })
-    }
-  },
-)
-
-/** 注销只有在后端确认后才清理会话；失败信息继续留在顶部菜单中。 */
-async function logout(): Promise<void> {
-  try {
-    await auth.signOut()
-    await router.replace({ name: 'login' })
-  } catch {
-    // 认证 Store 保留服务端错误说明，当前用户仍可重试。
-  }
-}
-
-/** 按 Escape 关闭移动导航并将键盘焦点交还给打开按钮。 */
-function onNavigationKeydown(event: KeyboardEvent): void {
-  if (event.key === 'Escape' && navigationOpen.value) {
-    closeNavigation()
-    return
-  }
-  if (event.key === 'Tab' && navigationOpen.value) {
-    const focusableItems = sidebarElement.value?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled])',
-    )
-    if (!focusableItems?.length) return
-    const firstItem = focusableItems.item(0)
-    const lastItem = focusableItems.item(focusableItems.length - 1)
-    if (!firstItem || !lastItem) return
-    if (event.shiftKey && document.activeElement === firstItem) {
-      event.preventDefault()
-      lastItem.focus()
-    } else if (!event.shiftKey && document.activeElement === lastItem) {
-      event.preventDefault()
-      firstItem.focus()
-    }
-  }
-}
-
-/** 打开移动导航时将焦点移入菜单，关闭时交还给菜单按钮。 */
-async function toggleNavigation(): Promise<void> {
-  navigationOpen.value = !navigationOpen.value
-  if (navigationOpen.value) {
-    await nextTick()
-    sidebarElement.value?.querySelector<HTMLElement>('a[href]')?.focus()
-  } else {
-    await nextTick()
-    navigationButton.value?.focus()
-  }
-}
-
-/** 从遮罩或 Escape 关闭移动导航并恢复焦点。 */
-function closeNavigation(): void {
-  navigationOpen.value = false
-  void nextTick(() => navigationButton.value?.focus())
-}
-</script>
-
 <template>
   <div class="operations-theme" @keydown="onNavigationKeydown">
     <button
@@ -195,3 +99,114 @@ function closeNavigation(): void {
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { computed, nextTick, ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { navigationForRole, pageTitle } from '../admin/permissions.ts'
+import { roleLabel } from '../auth/policy.ts'
+import { useAuthStore } from '../stores/auth.ts'
+import BaseButton from '../components/BaseButton.vue'
+
+/**
+ * 管理端布局壳：侧栏导航 + 顶栏账号菜单 + 子路由出口。
+ *
+ * 职责：只负责导航展示与移动端开合交互，不做判权；
+ * 侧栏条目由 permissions.ts 的角色矩阵派生，数据范围仍由服务端逐个接口校验。
+ * 输入：登录资料来自 Pinia，路由名称决定高亮项与顶栏标题。
+ */
+const auth = useAuthStore()
+const route = useRoute()
+const router = useRouter()
+/** 移动端侧栏是否展开；桌面端常驻显示，不读取该状态。 */
+const navigationOpen = ref(false)
+/** 顶栏账号下拉是否展开，切换路由时自动收起。 */
+const accountMenuOpen = ref(false)
+/** 打开导航的按钮引用，关闭侧栏后把焦点交还给它，避免键盘用户丢失位置。 */
+const navigationButton = ref<HTMLButtonElement | null>(null)
+/** 侧栏容器引用，展开后用于定位第一个可聚焦链接。 */
+const sidebarElement = ref<HTMLElement | null>(null)
+/** 当前角色中文名，仅用于展示，不参与判权。 */
+const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
+/** 当前角色可见的导航项；空数组表示该角色没有任何业务入口。 */
+const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
+/** 顶栏标题；未匹配到业务页面时回退为“运营概览”。 */
+const title = computed(() => pageTitle(route.name))
+/** 账号头像占位字符：取用户名首字母，取不到时用“管”兜底。 */
+const avatarInitial = computed(() => auth.profile?.username.trim().charAt(0).toUpperCase() || '管')
+
+/** 切换页面后收起移动端导航和账号菜单，避免遮挡新页面内容。 */
+watch(
+  () => route.fullPath,
+  () => {
+    const shouldReturnFocus = navigationOpen.value
+    navigationOpen.value = false
+    accountMenuOpen.value = false
+    if (shouldReturnFocus) {
+      void nextTick(() => navigationButton.value?.focus())
+    }
+  },
+)
+
+/** 会话因刷新失败或主动注销而清除时，及时回到登录页并保留当前站内地址。 */
+watch(
+  () => auth.isAuthenticated,
+  (authenticated) => {
+    if (!authenticated && auth.initialized && route.name !== 'login') {
+      void router.replace({ name: 'login', query: { redirect: route.fullPath } })
+    }
+  },
+)
+
+/** 注销只有在后端确认后才清理会话；失败信息继续留在顶部菜单中。 */
+async function logout(): Promise<void> {
+  try {
+    await auth.signOut()
+    await router.replace({ name: 'login' })
+  } catch {
+    // 认证 Store 保留服务端错误说明，当前用户仍可重试。
+  }
+}
+
+/** 按 Escape 关闭移动导航并将键盘焦点交还给打开按钮。 */
+function onNavigationKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && navigationOpen.value) {
+    closeNavigation()
+    return
+  }
+  if (event.key === 'Tab' && navigationOpen.value) {
+    const focusableItems = sidebarElement.value?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled])',
+    )
+    if (!focusableItems?.length) return
+    const firstItem = focusableItems.item(0)
+    const lastItem = focusableItems.item(focusableItems.length - 1)
+    if (!firstItem || !lastItem) return
+    if (event.shiftKey && document.activeElement === firstItem) {
+      event.preventDefault()
+      lastItem.focus()
+    } else if (!event.shiftKey && document.activeElement === lastItem) {
+      event.preventDefault()
+      firstItem.focus()
+    }
+  }
+}
+
+/** 打开移动导航时将焦点移入菜单，关闭时交还给菜单按钮。 */
+async function toggleNavigation(): Promise<void> {
+  navigationOpen.value = !navigationOpen.value
+  if (navigationOpen.value) {
+    await nextTick()
+    sidebarElement.value?.querySelector<HTMLElement>('a[href]')?.focus()
+  } else {
+    await nextTick()
+    navigationButton.value?.focus()
+  }
+}
+
+/** 从遮罩或 Escape 关闭移动导航并恢复焦点。 */
+function closeNavigation(): void {
+  navigationOpen.value = false
+  void nextTick(() => navigationButton.value?.focus())
+}
+</script>
