@@ -36,6 +36,18 @@ export const REFUND_ALLOWED_ROLES: readonly AdminRole[] = [
  */
 export const ANNOUNCEMENT_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGER', 'SYSTEM_ADMIN']
 
+/**
+ * 评价管理允许的角色。
+ *
+ * 档口负责人、餐厅经理与总经理都可以查看并回复评价；具体能管理哪些档口
+ * 由评论服务按数据范围校验，系统管理员不参与业务评价管理。
+ */
+export const REVIEW_ALLOWED_ROLES: readonly AdminRole[] = [
+  'STALL_MANAGER',
+  'RESTAURANT_MANAGER',
+  'GENERAL_MANAGER',
+]
+
 /** 页面角色矩阵；路由和侧栏都从该配置派生，避免权限文案分叉。 */
 export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   {
@@ -61,6 +73,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '退款审批',
     description: '处理待审批退款与学生升级的争议退款。',
     allowedRoles: REFUND_ALLOWED_ROLES,
+  },
+  {
+    name: 'reviews',
+    label: '评价管理',
+    description: '按档口查看学生评价与讨论，回复官方说明并隐藏违规内容。',
+    allowedRoles: REVIEW_ALLOWED_ROLES,
   },
   {
     name: 'announcements',
