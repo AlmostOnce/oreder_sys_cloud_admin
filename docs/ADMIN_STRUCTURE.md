@@ -76,7 +76,7 @@ Vue 管理端
 src/
 ├── admin/permissions.ts   # 角色、路由和导航策略
 ├── admin/feedback.ts      # 页面级成功/信息提示
-├── api/                   # 餐厅、商品目录与文件请求契约
+├── api/                   # 统一请求封装（http.ts）与各业务接口契约
 ├── auth/                  # 认证、请求、错误、令牌存储
 ├── components/            # 按钮、字段、确认框、图片选择、表格状态、Toast
 ├── layouts/AdminLayout.vue

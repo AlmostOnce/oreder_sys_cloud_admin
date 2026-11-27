@@ -1,4 +1,4 @@
-import { authSession } from '../auth/runtime.ts'
+import { apiRequest } from './http.ts'
 
 /** 文件服务上传成功后返回的公开视图，与 FileUploadVO 对齐。 */
 export interface FileUploadResult {
@@ -23,7 +23,7 @@ export async function uploadManagedImage(
   body.append('file', file)
   body.append('bizType', bizType)
   body.append('bizRef', String(bizRef))
-  return authSession.request<FileUploadResult>('/files/upload', {
+  return apiRequest<FileUploadResult>('/files/upload', {
     method: 'POST',
     body,
   })
@@ -31,7 +31,7 @@ export async function uploadManagedImage(
 
 /** 绑定失败后尝试逻辑删除本次新上传的文件。 */
 export function deleteManagedFile(fileKey: string): Promise<null> {
-  return authSession.request<null>('/files/' + encodeURIComponent(fileKey), {
+  return apiRequest<null>('/files/' + encodeURIComponent(fileKey), {
     method: 'DELETE',
   })
 }

@@ -1,4 +1,4 @@
-import { authSession } from '../auth/runtime.ts'
+import { apiRequest } from './http.ts'
 
 /** 档口管理接口的返回视图，与后端 WindowAdminVO 保持一致。 */
 export interface WindowAdmin {
@@ -77,12 +77,12 @@ export interface ProductSaveRequest {
 
 /** 读取当前操作者数据范围内的档口列表。 */
 export function listWindows(signal?: AbortSignal): Promise<WindowAdmin[]> {
-  return authSession.request<WindowAdmin[]>('/products/admin/windows', { signal })
+  return apiRequest<WindowAdmin[]>('/products/admin/windows', { signal })
 }
 
 /** 新建档口；服务端校验目标餐厅是否属于操作者的数据范围。 */
 export function createWindow(request: WindowSaveRequest): Promise<WindowAdmin> {
-  return authSession.request<WindowAdmin>('/products/admin/windows', {
+  return apiRequest<WindowAdmin>('/products/admin/windows', {
     method: 'POST',
     body: request,
   })
@@ -90,7 +90,7 @@ export function createWindow(request: WindowSaveRequest): Promise<WindowAdmin> {
 
 /** 更新档口资料；服务端再次校验档口与目标餐厅的归属关系。 */
 export function updateWindow(windowId: number, request: WindowSaveRequest): Promise<WindowAdmin> {
-  return authSession.request<WindowAdmin>('/products/admin/windows/' + windowId, {
+  return apiRequest<WindowAdmin>('/products/admin/windows/' + windowId, {
     method: 'PUT',
     body: request,
   })
@@ -98,7 +98,7 @@ export function updateWindow(windowId: number, request: WindowSaveRequest): Prom
 
 /** 停用档口而非物理删除。 */
 export function disableWindow(windowId: number): Promise<null> {
-  return authSession.request<null>('/products/admin/windows/' + windowId, { method: 'DELETE' })
+  return apiRequest<null>('/products/admin/windows/' + windowId, { method: 'DELETE' })
 }
 
 /** 读取指定档口下的全部管理分类。 */
@@ -106,7 +106,7 @@ export function listCategories(
   windowId: number,
   signal?: AbortSignal,
 ): Promise<ProductCategoryAdmin[]> {
-  return authSession.request<ProductCategoryAdmin[]>(
+  return apiRequest<ProductCategoryAdmin[]>(
     '/products/admin/windows/' + windowId + '/categories',
     { signal },
   )
@@ -117,7 +117,7 @@ export function createCategory(
   windowId: number,
   request: CategorySaveRequest,
 ): Promise<ProductCategoryAdmin> {
-  return authSession.request<ProductCategoryAdmin>(
+  return apiRequest<ProductCategoryAdmin>(
     '/products/admin/windows/' + windowId + '/categories',
     { method: 'POST', body: request },
   )
@@ -128,7 +128,7 @@ export function updateCategory(
   categoryId: number,
   request: CategorySaveRequest,
 ): Promise<ProductCategoryAdmin> {
-  return authSession.request<ProductCategoryAdmin>('/products/admin/categories/' + categoryId, {
+  return apiRequest<ProductCategoryAdmin>('/products/admin/categories/' + categoryId, {
     method: 'PUT',
     body: request,
   })
@@ -136,14 +136,14 @@ export function updateCategory(
 
 /** 停用分类；接口不会物理删除数据库记录。 */
 export function disableCategory(categoryId: number): Promise<null> {
-  return authSession.request<null>('/products/admin/categories/' + categoryId, {
+  return apiRequest<null>('/products/admin/categories/' + categoryId, {
     method: 'DELETE',
   })
 }
 
 /** 读取指定档口的菜品列表。 */
 export function listProducts(windowId: number, signal?: AbortSignal): Promise<ProductAdmin[]> {
-  return authSession.request<ProductAdmin[]>('/products/admin/windows/' + windowId + '/products', {
+  return apiRequest<ProductAdmin[]>('/products/admin/windows/' + windowId + '/products', {
     signal,
   })
 }
@@ -153,7 +153,7 @@ export function createProduct(
   windowId: number,
   request: ProductSaveRequest,
 ): Promise<ProductAdmin> {
-  return authSession.request<ProductAdmin>('/products/admin/windows/' + windowId + '/products', {
+  return apiRequest<ProductAdmin>('/products/admin/windows/' + windowId + '/products', {
     method: 'POST',
     body: request,
   })
@@ -164,7 +164,7 @@ export function updateProduct(
   productId: number,
   request: ProductSaveRequest,
 ): Promise<ProductAdmin> {
-  return authSession.request<ProductAdmin>('/products/admin/products/' + productId, {
+  return apiRequest<ProductAdmin>('/products/admin/products/' + productId, {
     method: 'PUT',
     body: request,
   })
@@ -172,14 +172,14 @@ export function updateProduct(
 
 /** 下架菜品而非物理删除。 */
 export function takeProductOffSale(productId: number): Promise<null> {
-  return authSession.request<null>('/products/admin/products/' + productId, {
+  return apiRequest<null>('/products/admin/products/' + productId, {
     method: 'DELETE',
   })
 }
 
 /** 将已有受控上传文件绑定为档口图片。 */
 export function bindWindowImage(windowId: number, fileKey: string): Promise<WindowAdmin> {
-  return authSession.request<WindowAdmin>('/products/admin/windows/' + windowId + '/image', {
+  return apiRequest<WindowAdmin>('/products/admin/windows/' + windowId + '/image', {
     method: 'PUT',
     body: { fileKey },
   })
@@ -187,7 +187,7 @@ export function bindWindowImage(windowId: number, fileKey: string): Promise<Wind
 
 /** 将已有受控上传文件绑定为菜品图片。 */
 export function bindProductImage(productId: number, fileKey: string): Promise<ProductAdmin> {
-  return authSession.request<ProductAdmin>('/products/admin/products/' + productId + '/image', {
+  return apiRequest<ProductAdmin>('/products/admin/products/' + productId + '/image', {
     method: 'PUT',
     body: { fileKey },
   })

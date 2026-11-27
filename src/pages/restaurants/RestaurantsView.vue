@@ -252,7 +252,7 @@ import {
   type RestaurantAdmin,
   type RestaurantSaveRequest,
 } from '../../api/restaurants.ts'
-import { ApiError } from '../../auth/errors.ts'
+import { describeApiError } from '../../api/http.ts'
 import { useAuthStore } from '../../stores/auth.ts'
 
 type FormValues = RestaurantSaveRequest
@@ -488,16 +488,12 @@ async function confirmDisable(): Promise<void> {
   }
 }
 
-/** 从有限错误对象提取可供用户恢复操作的说明，不展示原始堆栈。 */
+/** 统一错误文案；403 与 409 使用餐厅场景的专属说明，其余复用请求层提示。 */
 function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.status === 403) {
-    return '当前账号无权执行此操作，或目标记录超出你的管理范围。'
-  }
-  if (error instanceof ApiError && error.status === 409) {
-    return '餐厅仍有关联的启用档口，请先处理这些档口后再重试。'
-  }
-  if (error instanceof Error && error.message) return error.message
-  return fallback
+  return describeApiError(error, fallback, {
+    forbidden: '当前账号无权执行此操作，或目标记录超出你的管理范围。',
+    conflict: '餐厅仍有关联的启用档口，请先处理这些档口后再重试。',
+  })
 }
 
 /** 提供无搜索命中时的清空动作，不将本地筛选误报为空数据。 */

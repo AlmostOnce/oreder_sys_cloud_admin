@@ -216,7 +216,7 @@ import {
   updateAnnouncement,
   type AnnouncementAdmin,
 } from '../../api/announcements.ts'
-import { ApiError } from '../../auth/errors.ts'
+import { describeApiError } from '../../api/http.ts'
 
 /** 表单内部值：datetime-local 输入以空串表示"未填写"，提交时再转成 null。 */
 interface FormValues {
@@ -464,16 +464,12 @@ function parseTime(value: string): number {
   return Number.isNaN(parsed) ? 0 : parsed
 }
 
-/** 把有限错误对象转成可操作的中文说明，不展示原始堆栈。 */
+/** 统一错误文案；403 与 404 使用公告场景的专属说明，其余复用请求层提示。 */
 function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.status === 403) {
-    return '当前账号无权管理公告，请确认使用的是总经理或系统管理员账号。'
-  }
-  if (error instanceof ApiError && error.status === 404) {
-    return '该公告已不存在，请刷新列表后重试。'
-  }
-  if (error instanceof Error && error.message) return error.message
-  return fallback
+  return describeApiError(error, fallback, {
+    forbidden: '当前账号无权管理公告，请确认使用的是总经理或系统管理员账号。',
+    notFound: '该公告已不存在，请刷新列表后重试。',
+  })
 }
 
 onMounted(() => void loadRecords())

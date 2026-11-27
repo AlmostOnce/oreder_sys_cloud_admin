@@ -461,6 +461,7 @@ import {
   imageUrlUsesFileKey,
   uploadManagedImage,
 } from '../../api/files.ts'
+import { describeApiError } from '../../api/http.ts'
 import { ApiError } from '../../auth/errors.ts'
 
 /**
@@ -941,13 +942,11 @@ async function confirmDeactivate(): Promise<void> {
   }
 }
 
-/** 显示权限拒绝、服务端验证及网络错误，不暴露原始异常堆栈。 */
+/** 统一错误文案；403 使用菜单维护场景说明，其余复用请求层提示。 */
 function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.status === 403) {
-    return '当前账号无权执行此操作，或档口已超出你的管理范围。'
-  }
-  if (error instanceof Error && error.message) return error.message
-  return fallback
+  return describeApiError(error, fallback, {
+    forbidden: '当前账号无权执行此操作，或档口已超出你的管理范围。',
+  })
 }
 
 /** 提交期间拦截 Escape，避免请求仍在处理时对话框被意外关闭。 */

@@ -1,4 +1,4 @@
-import { authSession } from '../auth/runtime.ts'
+import { apiRequest } from './http.ts'
 
 /** 餐厅管理列表返回的业务视图，与后端 RestaurantAdminVO 对齐。 */
 export interface RestaurantAdmin {
@@ -28,12 +28,12 @@ export interface RestaurantSaveRequest {
 
 /** 读取当前 JWT 身份数据范围内可见的餐厅列表。 */
 export function listRestaurants(signal?: AbortSignal): Promise<RestaurantAdmin[]> {
-  return authSession.request<RestaurantAdmin[]>('/products/admin/restaurants', { signal })
+  return apiRequest<RestaurantAdmin[]>('/products/admin/restaurants', { signal })
 }
 
 /** 创建餐厅；平台范围仍由后端检查。 */
 export function createRestaurant(request: RestaurantSaveRequest): Promise<RestaurantAdmin> {
-  return authSession.request<RestaurantAdmin>('/products/admin/restaurants', {
+  return apiRequest<RestaurantAdmin>('/products/admin/restaurants', {
     method: 'POST',
     body: request,
   })
@@ -44,7 +44,7 @@ export function updateRestaurant(
   restaurantId: number,
   request: RestaurantSaveRequest,
 ): Promise<RestaurantAdmin> {
-  return authSession.request<RestaurantAdmin>('/products/admin/restaurants/' + restaurantId, {
+  return apiRequest<RestaurantAdmin>('/products/admin/restaurants/' + restaurantId, {
     method: 'PUT',
     body: request,
   })
@@ -52,7 +52,7 @@ export function updateRestaurant(
 
 /** 停用餐厅；当前 API 没有对应的恢复接口。 */
 export function disableRestaurant(restaurantId: number): Promise<null> {
-  return authSession.request<null>('/products/admin/restaurants/' + restaurantId, {
+  return apiRequest<null>('/products/admin/restaurants/' + restaurantId, {
     method: 'DELETE',
   })
 }

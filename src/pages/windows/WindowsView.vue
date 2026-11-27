@@ -301,7 +301,7 @@ import {
   type WindowSaveRequest,
 } from '../../api/catalog.ts'
 import { listRestaurants, type RestaurantAdmin } from '../../api/restaurants.ts'
-import { ApiError } from '../../auth/errors.ts'
+import { describeApiError } from '../../api/http.ts'
 import { useAuthStore } from '../../stores/auth.ts'
 
 /**
@@ -516,13 +516,11 @@ async function confirmDisable(): Promise<void> {
   }
 }
 
-/** 为权限、冲突和网络错误提供不泄露堆栈的中文恢复提示。 */
+/** 统一错误文案；403 使用档口场景说明，其余复用请求层提示。 */
 function errorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.status === 403) {
-    return '当前账号无权执行此操作，或目标记录超出你的管理范围。'
-  }
-  if (error instanceof Error && error.message) return error.message
-  return fallback
+  return describeApiError(error, fallback, {
+    forbidden: '当前账号无权执行此操作，或目标记录超出你的管理范围。',
+  })
 }
 
 /** 清除本地筛选并将焦点留在搜索控件。 */
