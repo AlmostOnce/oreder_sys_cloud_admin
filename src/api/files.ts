@@ -11,7 +11,7 @@ export interface FileUploadResult {
 }
 
 /** 上传文件时后端要求的业务归属类型。 */
-export type ImageBusinessType = 'WINDOW_IMAGE' | 'PRODUCT_IMAGE'
+export type ImageBusinessType = 'WINDOW_IMAGE' | 'PRODUCT_IMAGE' | 'RESTAURANT_IMAGE'
 
 /** 先登记上传文件及业务归属，再由商品服务执行实体绑定。 */
 export async function uploadManagedImage(

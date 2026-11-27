@@ -56,3 +56,19 @@ export function disableRestaurant(restaurantId: number): Promise<null> {
     method: 'DELETE',
   })
 }
+
+/**
+ * 仅绑定餐厅门面图片，不覆盖名称、位置等其他字段。
+ *
+ * 文件键必须由当前操作者先通过文件服务以 RESTAURANT_IMAGE 类型上传；
+ * 服务端会再次校验餐厅范围与文件归属。
+ */
+export function bindRestaurantImage(
+  restaurantId: number,
+  fileKey: string,
+): Promise<RestaurantAdmin> {
+  return apiRequest<RestaurantAdmin>('/products/admin/restaurants/' + restaurantId + '/image', {
+    method: 'PUT',
+    body: { fileKey },
+  })
+}

@@ -169,13 +169,30 @@
           </FormField>
           <FormField
             id="restaurant-imageUrl"
-            label="门面图片地址"
-            description="当前后端没有餐厅图片绑定接口，本次不提供上传或修改入口。"
+            label="门面图片"
+            description="选择图片后会先上传再绑定，不覆盖名称等资料；仅编辑已有餐厅时可上传，最大 5MB。"
+            :error="imageError"
           >
-            <!-- 只读展示不需要被引用；FormField 的 description 已用 restaurant-imageUrl-hint 作为说明元素，此处不再重复 id。 -->
-            <p class="ops-readonly-value">
-              {{ form.imageUrl ? '已有门面图片地址将原样保留。' : '当前未配置门面图片。' }}
-            </p>
+            <div class="restaurant-image-field">
+              <div v-if="form.imageUrl" class="restaurant-image-preview">
+                <img :src="imageContentUrl(form.imageUrl)" alt="餐厅门面图片预览" />
+              </div>
+              <div class="restaurant-image-actions">
+                <label v-if="editingRecord" class="restaurant-image-picker">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    :disabled="imageBusy"
+                    @change="onRestaurantImagePicked"
+                  />
+                  选择图片
+                </label>
+                <span v-else class="ops-readonly-value">创建餐厅后可上传门面图片。</span>
+                <span v-if="imageBusy" class="restaurant-image-status" role="status">
+                  正在上传并绑定…
+                </span>
+              </div>
+            </div>
           </FormField>
           <FormField
             v-if="isGeneralManager"
@@ -245,6 +262,7 @@ import FormField from '../../components/FormField.vue'
 import TableState from '../../components/TableState.vue'
 import { notify } from '../../admin/feedback.ts'
 import {
+  bindRestaurantImage,
   createRestaurant,
   disableRestaurant,
   listRestaurants,
@@ -252,6 +270,7 @@ import {
   type RestaurantAdmin,
   type RestaurantSaveRequest,
 } from '../../api/restaurants.ts'
+import { deleteManagedFile, imageContentUrl, uploadManagedImage } from '../../api/files.ts'
 import { describeApiError } from '../../api/http.ts'
 import { useSearchQuery } from '../../admin/useSearchQuery.ts'
 import { useAuthStore } from '../../stores/auth.ts'
@@ -282,6 +301,10 @@ const firstField = ref<HTMLInputElement | null>(null)
 const formBusy = ref(false)
 /** 表单级错误（保存失败等），与字段错误分开显示。 */
 const formError = ref('')
+/** 门面图片上传或绑定进行中，独立于表单提交，避免互相阻塞。 */
+const imageBusy = ref(false)
+/** 门面图片上传或绑定失败提示。 */
+const imageError = ref('')
 /** 字段级错误，键为表单字段名，用于聚焦第一个出错字段。 */
 const formErrors = reactive<Record<string, string>>({})
 /** 正在编辑的记录；null 表示当前是新建模式。 */
@@ -367,6 +390,7 @@ async function openForm(record?: RestaurantAdmin): Promise<void> {
   )
   clearFormErrors()
   formError.value = ''
+  imageError.value = ''
   await nextTick()
   if (!formDialog.value?.open) formDialog.value?.showModal()
   firstField.value?.focus()
@@ -449,6 +473,52 @@ function onFormCancel(event: Event): void {
   if (formBusy.value) event.preventDefault()
 }
 
+/**
+ * 选择门面图片后先上传再绑定。
+ *
+ * 上传使用 RESTAURANT_IMAGE 业务归属，绑定只更新图片列，不覆盖表单中尚未保存的
+ * 名称、电话等字段。绑定失败时删除本次新上传文件，避免产生孤立文件；删除失败不
+ * 覆盖原始错误，由文件服务后续清理。上传或绑定期间禁止重复选择。
+ */
+async function onRestaurantImagePicked(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  // 允许用户重新选择同一文件时仍触发 change。
+  input.value = ''
+  const record = editingRecord.value
+  if (!file || !record || imageBusy.value) return
+
+  imageError.value = ''
+  if (!file.type.startsWith('image/')) {
+    imageError.value = '请选择 JPG、PNG 或 WebP 图片。'
+    return
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    imageError.value = '图片不能超过 5MB。'
+    return
+  }
+
+  imageBusy.value = true
+  try {
+    const uploaded = await uploadManagedImage(file, 'RESTAURANT_IMAGE', record.restaurantId)
+    try {
+      const updated = await bindRestaurantImage(record.restaurantId, uploaded.fileKey)
+      form.imageUrl = updated.imageUrl ?? ''
+      const index = records.value.findIndex((item) => item.restaurantId === updated.restaurantId)
+      if (index >= 0) records.value.splice(index, 1, updated)
+      notify('门面图片已更新。')
+    } catch (bindError) {
+      // 只有绑定失败才删除新文件；网络结果不确定时不删除，避免误删已生效文件。
+      await deleteManagedFile(uploaded.fileKey).catch(() => undefined)
+      throw bindError
+    }
+  } catch (error) {
+    imageError.value = errorMessage(error, '门面图片上传失败，请稍后重试。')
+  } finally {
+    imageBusy.value = false
+  }
+}
+
 /** 记录待停用餐厅，并要求用户确认不可由当前 API 撤销的影响。 */
 function askDisable(record: RestaurantAdmin): void {
   pendingDisable.value = record
@@ -508,5 +578,61 @@ onBeforeUnmount(() => {
   background: var(--ops-surface-sunken);
   font-size: 12px;
   line-height: 1.6;
+}
+
+.restaurant-image-field {
+  display: grid;
+  gap: 10px;
+}
+
+.restaurant-image-preview {
+  overflow: hidden;
+  width: 100%;
+  max-width: 320px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-control);
+  background: var(--ops-surface-sunken);
+}
+
+.restaurant-image-preview img {
+  display: block;
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+}
+
+.restaurant-image-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.restaurant-image-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-control);
+  color: var(--ops-ink);
+  background: var(--ops-surface);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.restaurant-image-picker input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.restaurant-image-status {
+  color: var(--ops-muted);
+  font-size: 12px;
 }
 </style>
