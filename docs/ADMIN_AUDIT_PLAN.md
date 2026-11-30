@@ -1,0 +1,371 @@
+# 管理操作审计（系统日志）实施方案
+
+> 状态：待评审，尚未动代码。
+> 涉及仓库：`order_system_cloud`（后端）、`oreder_sys_cloud_admin`（管理端）。
+
+---
+
+## 0. 结论
+
+**不需要新建服务。** 缺的四样东西——审计表、事件消费者、只读查询接口、查看页面——全部可以挂在已有服务里：
+
+| 能力 | 落点 | 理由 |
+|---|---|---|
+| 审计表 `management_audit_log` | **独立 `audit_db`** | 统计服务已是「跨域读模型 + MQ 消费 + admin 查询接口」的角色，落点复用它；但表必须独立成库，理由见 5.1.1 |
+| 事件消费者 | `statistics-service` | 已有 `SalesStatisticsMessaging` 消费范式可直接照抄 |
+| 查询接口 | `statistics-service` 新增 `AdminAuditLogController` | 与 `AdminSalesReportController` 同构 |
+| 查看页面 | 管理端 `/audit` | 挂进现有 `permissions.ts` 导航矩阵 |
+
+分三期走，**每一期都能独立上线**：
+
+1. **一期**：统一埋点 + 独立审计日志文件。不建表、不新建服务，先把「动作有没有被记下来」解决。
+2. **二期**：落表 + 只读查询接口。管理端还没有页面，但已经能用接口查。
+3. **三期**：管理端「系统日志」页。
+
+如果将来审计上升为合规硬要求，再把表和消费者整体迁到独立 `audit-service`——**生产者不用改**，因为跨服务契约是 MQ 消息而不是表。
+
+---
+
+## 1. 先纠正一个前提：这不是「只针对管理端」
+
+你问「这个应该是只针对管理端吧」，严格讲**不是**。需要拆成两件事：
+
+- **记录动作**必须在服务端。管理端只是**查看者**。
+- **前端埋点不可信**：审计的第一诉求是防内部人，而内部人完全可以绕过页面直接 `curl` 接口。前端日志只能作为体验分析，不能作为审计证据。
+
+所以判据不是「请求从哪个端来」，而是**「这个动作是不是管理类写操作」**。同一个接口顾客也调得到时，也要记——只是 `actorRole` 会是 `CUSTOMER`。
+
+范围上建议分两层：
+
+- **管理操作**（第一优先）：账号、范围、商品、订单、退款、券、评价、工单、公告、文件的写操作。
+- **安全敏感的自助操作**（第二优先）：改密码、换绑邮箱、注销账号、支付密码重置。这类动作出问题时要能回答「是谁、什么时候、从哪个 IP 做的」。
+
+---
+
+## 2. 现状盘点（实测，不是推测）
+
+### 2.1 已经有的
+
+`common-web` 里有一个 `ManagementAuditLogger`，写 `AUDIT` 日志通道，字段固定为 `actorUserId / roleCode / action / targetType / targetId / before / after / result`。
+
+**但全平台只有 6 处调用，覆盖 4 类动作：**
+
+| 位置 | 动作 | 覆盖 |
+|---|---|---|
+| `UserServiceImpl:499` | 角色调整 | ✅ |
+| `UserServiceImpl:585` | 账号启用/禁用 | ✅ |
+| `UserScopeAdministrationServiceImpl:203/260` | 范围授予 / 撤销 | ✅ |
+| `OrderServiceImpl:755/772` | 订单状态推进 | ✅ |
+| `OrderPickupServiceImpl:108/113` | 取餐核销（成功/失败） | ✅ |
+
+另有 `coupon_db.coupon_admin_action_record` 一张**独立审计表**（模板创建/发布/停领/停用），但它没走统一 logger，字段也不一样。
+
+### 2.2 缺的东西（按严重度）
+
+| 缺口 | 实测证据 | 后果 |
+|---|---|---|
+| **审计日志没有独立落点** | 全仓库没有任何 `logback*.xml`；`AUDIT` logger 没有专属 appender，混在 root 控制台输出里 | 重启即丢，无法检索，与业务日志互相淹没 |
+| **没有审计表** | `docs/database/migrations/` 下 11 个库均无 `*audit*` 表（`coupon_db` 那张是券专用） | 无法长期留存，无法按操作人/目标反查 |
+| **没有请求串联标识** | 网关只有 `LoginRateLimitGlobalFilter`，没有 requestId/traceId 过滤器 | 「这一次点击到底改了哪几行」串不起来 |
+| **登录无留痕** | `auth-service` 只记刷新锁异常，登录成功/失败/锁定均无审计 | 撞库、异地登录查不出来 |
+| **管理写接口大面积无埋点** | 全平台 143 个写接口，管理类约 40 个，仅 5 个有审计 | 改菜单、改档口、批退款、隐藏评价、关工单、发公告、删文件全部无痕 |
+
+### 2.3 缺埋点的模块清单
+
+| 模块 | 未审计的写操作 |
+|---|---|
+| 商品 | 餐厅增改、档口增改/启停/营业状态、菜单增改删/上下架、规格、图片 |
+| 订单 | 退款决定（`OrderRefundController:84` `/refunds/{id}/decision`）、争议申诉处理、退款撤回 |
+| 评价 | 隐藏/恢复违规评价、官方回复、讨论管理 |
+| 工单 | 关闭工单、公开回复、内部备注 |
+| 公告 | 发布、编辑、下线 |
+| 文件 | 删除文件（`FileController`，对系统管理员不校验归属） |
+| 账号 | 登录成功/失败（`auth-service` 整体） |
+| 券 | 有独立表，但未接入统一查询 |
+
+### 2.4 已有的设计意图（之前写过但没实现）
+
+- `docs/superpowers/specs/2026-10-13-role-authority-design.md` §8：Phase 1 结构化日志，**Phase 2 落 `authorization_audit_log` 表**，并写明「审计只提供写入与查询入口，不提供修改与删除入口」。
+- `docs/COMMENT_REPLY_DESIGN.md:363`：「本期只写应用日志……不新建审计表」。
+
+也就是说这不是新想法，是**欠账**。本方案就是把当初的 Phase 2 补上，并统一命名。
+
+---
+
+## 3. 设计原则
+
+1. **只追加**：不提供 update / delete 接口；登录账号 `audit_writer` 只授 `INSERT` / `SELECT`，`UPDATE`、`DELETE`、DDL 一律不给（见 5.1.2）。
+2. **审计失败不影响业务**：写入异步化，失败落本地兜底文件 + 告警，业务照常成功。
+3. **操作者以服务端解析的 JWT 为准**，绝不采用请求体里的 `operatorId`。
+4. **不落敏感明文**：密码、令牌、验证码、支付凭证一律不进 `before/after`；手机号、邮箱按掩码存。
+5. **`before/after` 只存白名单字段**，不整包序列化 DTO——否则字段一改就是全表脏数据，还会夹带隐私。
+6. **审计本身可查不可改**；「谁看了审计」属于二期之后的话题（见 §9）。
+
+---
+
+## 4. 一期：统一埋点 + 独立日志（不建表）
+
+目标：**任何管理写操作都能在日志里查到一行结构化记录**，且这一行能定位到具体请求。
+
+### 4.1 新增 `@Audit` 注解 + 切面
+
+`common-web` 新增：
+
+```
+common-web/src/main/java/com/hbue/ordering/common/web/audit/
+  Audit.java              // @Audit(action="WINDOW_UPDATE", targetType="WINDOW", targetId="#windowId")
+  AuditAspect.java        // 环绕通知，采集 actor/role/args/result/耗时/异常
+  AuditEvent.java         // 统一事件对象
+  AuditFieldSanitizer.java// 脱敏与白名单
+```
+
+切面取操作者：优先 `@AuthenticationPrincipal Jwt`，退回 `SecurityContextHolder`。取不到操作者时 `actorRole=ANONYMOUS`，并标记 `actorResolved=false`（登录失败这类场景就是它）。
+
+**兼容**：现有 6 处 `auditLogger.record(...)` 签名保留，内部转发到新事件对象，不改业务代码即可继续工作。新代码一律用注解。
+
+### 4.2 日志落点
+
+每个服务加一份 `logback-spring.xml`（模板一致），把 `AUDIT` 通道单独输出：
+
+- 文件：`logs/audit/{serviceName}.audit.log`
+- 格式：**JSON 一行一条**，便于后续直接喂给二期消费者或日志系统
+- 滚动：按天 + 单文件上限 + 保留 180 天
+- 同时保留一份到 stdout，避免容器部署时文件拿不到
+
+> 之所以不用 `application.yml` 的 `logging.file.name`：它只能配一个文件，做不到「业务日志和审计日志分流」。
+
+### 4.3 请求串联
+
+`gateway-service` 新增 `RequestIdGlobalFilter`：
+
+- 无 `X-Request-Id` 时生成 ULID，有则透传
+- 写入 MDC，并在响应头回传
+- 下游服务通过 `common-web` 的 MDC 过滤器继承，审计行里带 `requestId`
+
+### 4.4 一期埋点范围（P0，12 个动作）
+
+只做「出问题最难解释」的：
+
+| 动作码 | 目标 | 位置 |
+|---|---|---|
+| `ACCOUNT_ROLE_ASSIGN` | USER | 已有 |
+| `ACCOUNT_STATUS_TOGGLE` | USER | 已有 |
+| `SCOPE_GRANT` / `SCOPE_REVOKE` | USER | 已有 |
+| `ORDER_STATUS_ADVANCE` | ORDER | 已有 |
+| `ORDER_PICKUP_VERIFY` | ORDER | 已有 |
+| `REFUND_DECIDE` | REFUND | **新增**（金额相关，最敏感） |
+| `REVIEW_HIDE` / `REVIEW_DELETE` | REVIEW | **新增**（内容合规） |
+| `TICKET_CLOSE` | TICKET | **新增** |
+| `ANNOUNCEMENT_PUBLISH` / `ANNOUNCEMENT_OFFLINE` | ANNOUNCEMENT | **新增** |
+| `FILE_DELETE` | FILE | **新增**（无归属校验，风险最高） |
+| `AUTH_LOGIN` / `AUTH_LOGIN_FAILED` | SESSION | **新增**（撞库排查） |
+
+一期到此为止就能回答「谁在什么时候干了什么」，只是要靠 `grep`。
+
+---
+
+## 5. 二期：落表 + 只读查询接口
+
+### 5.1 表结构草案
+
+`docs/database/migrations/audit_db/V1__create_management_audit_log.sql`
+
+```sql
+CREATE TABLE IF NOT EXISTS management_audit_log
+(
+    audit_id        BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '审计流水主键',
+    event_id        CHAR(26)        NOT NULL COMMENT '事件唯一标识（ULID），幂等键',
+    request_id      CHAR(26)        NULL     COMMENT '同一次请求的串联标识',
+    occurred_at     DATETIME(3)     NOT NULL COMMENT '动作发生时间（服务端时钟）',
+    service_name    VARCHAR(32)     NOT NULL COMMENT '产生事件的服务',
+    actor_user_id   BIGINT UNSIGNED NULL     COMMENT '操作者用户 ID；匿名场景为空',
+    actor_role      VARCHAR(32)     NOT NULL COMMENT '操作者角色编码，未解析为 ANONYMOUS',
+    action          VARCHAR(48)     NOT NULL COMMENT '动作码，如 REFUND_DECIDE',
+    target_type     VARCHAR(32)     NOT NULL COMMENT '目标类型，如 REFUND',
+    target_id       VARCHAR(64)     NULL     COMMENT '目标标识',
+    outcome         VARCHAR(16)     NOT NULL COMMENT 'SUCCESS / FAILURE',
+    error_code      VARCHAR(64)     NULL     COMMENT '失败时的业务错误码',
+    before_state    JSON            NULL     COMMENT '变更前关键字段（白名单）',
+    after_state     JSON            NULL     COMMENT '变更后关键字段（白名单）',
+    client_ip       VARCHAR(45)     NULL     COMMENT '来源 IP，兼容 IPv6',
+    user_agent      VARCHAR(256)    NULL     COMMENT '客户端标识，截断存储',
+    PRIMARY KEY (audit_id),
+    UNIQUE KEY uk_audit_event (event_id),
+    KEY idx_audit_occurred (occurred_at),
+    KEY idx_audit_actor (actor_user_id, occurred_at),
+    KEY idx_audit_target (target_type, target_id, occurred_at),
+    KEY idx_audit_action (action, occurred_at)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci
+  COMMENT = '管理操作审计流水，只追加不修改';
+```
+
+设计取舍：
+
+- **不用外键**：审计行必须在被审计对象删除后仍然存在（账号注销、档口删除）。
+- **`target_id` 用 VARCHAR 而非 BIGINT**：有些目标是复合键（如 `windowId:productId`）。索引仍然可用。
+- **`actor_role` 存快照**：角色事后会变，审计要保留「当时是什么角色」。
+- **`event_id` 幂等**：MQ 至少一次投递，靠唯一键去重。
+
+### 5.1.1 为什么单独建 `audit_db`
+
+**先澄清一个常被误解的点**：一个 MySQL 实例完全可以有多个库，现有环境就是 `127.0.0.1:9095` 上并列跑了 13 个 schema。库的数量不是限制。
+
+限制在 Spring 侧：一个 `DataSource` = 一个 JDBC url = 一个默认库（url 路径段）。但这也不妨碍跨库访问——能不能读写别的库，取决于账号有没有被 `GRANT`，而不是 url 写成什么。MySQL 甚至支持表级授权，`GRANT INSERT, SELECT ON statistics_db.management_audit_log TO 'audit_writer'@'%'` 是合法的。
+
+所以「放同一个库」在技术上完全可行。真正让结论倒向独立库的是这一条：
+
+> 审计的底线是**写审计的账号不能删审计**。若复用 `statistics_service` 账号（对 `statistics_db` 全权），它就能 `DELETE FROM management_audit_log`，业务服务可以擦掉自己的痕迹，审计形同虚设。
+
+于是 `statistics-service` 无论如何都要持有**第二个受限账号**。既然第二个连接躲不掉，"省一个 DataSource" 这个理由就不成立了，剩下的比较项全是独立库占优：
+
+| 维度 | 同库分表（低权账号） | 独立 `audit_db` |
+|---|---|---|
+| 追加不可删 | ✅ 靠表级授权 | ✅ 靠库级授权，更容易解释给合规方 |
+| 备份与归档 | ❌ 与统计明细混在一个 dump，越来越大 | ✅ 可单独设留存期（审计 6 个月~3 年，统计明细只需短期） |
+| 权限边界 | 需逐表 GRANT，新增审计表要重复授权 | 一库一账号，边界一眼可见 |
+| 将来拆成 `audit-service` | 要迁表 | 只改配置 |
+
+### 5.1.2 数据源与账号
+
+```sql
+CREATE DATABASE IF NOT EXISTS audit_db DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+CREATE USER IF NOT EXISTS 'audit_writer'@'%' IDENTIFIED BY '${AUDIT_DB_PASSWORD}';
+-- 只给读和追加：没有 UPDATE / DELETE，也没有 DDL
+GRANT INSERT, SELECT ON audit_db.* TO 'audit_writer'@'%';
+```
+
+要点：
+
+- **账号叫 `audit_writer` 而不是 `audit_service`**，名字直接表明它只能写。密码走 `.env` 的 `AUDIT_DB_PASSWORD`，与现有 13 个库账号同一套注入方式，不进 Git。
+- **`statistics_db` 的账号不要授 `audit_db` 任何权限**，反之亦然。两个库的授权互不相交，这是隔离真正生效的前提。
+- `statistics-service` 增加第二数据源 `auditDataSource`（非 `@Primary`，原 `DataSource` 保持 `@Primary`）。审计表只有一张、无关联查询，**直接上 `JdbcTemplate`，不要再配一套 MyBatis `SqlSessionFactory` + 独立的 `@MapperScan` 包**——后者的配置量和踩坑面是前者的十倍以上。
+- 数据保留：先不写自动清理。等积累到需要时，用只读运维账号按 `occurred_at` 分批归档到冷存储，**不给应用账号删除权**。
+
+> 顺带回答「要不要新建服务」：不需要。库独立、账号独立、服务复用，这三件事不冲突。将来若审计上升为合规硬要求，把表和消费者整体搬进 `audit-service`——**生产者不用改**，因为跨服务契约是 MQ 消息而不是表。
+
+### 5.2 事件投递
+
+有 MQ 依赖的 10 个服务（user / order / product / coupon / comment / notification / recommendation / search / statistics / stock）直接走 RocketMQ。
+
+**没有 MQ 的四个服务**：`support-service`（工单）、`file-service`（文件删除）、`auth-service`（登录）、`payment-service`。
+
+两条路，建议**先补依赖**：它们和已接入服务用的是同一套 `spring-cloud-stream` 约定，加 binder 配置即可，比再写一套 HTTP 兜底简单。若想压一期的改动面，也可以让 `common-web` 的 `AuditPublisher` 提供 HTTP 兜底实现（调 `statistics-service` 的 `/internal/audit/events`），后续再切 MQ——生产者接口不变。
+
+### 5.3 写入可靠性
+
+```
+业务方法 → 注解切面 → AuditPublisher
+                        ├─ 本地有界队列（ArrayBlockingQueue，容量 1024）
+                        ├─ 发送成功 → 结束
+                        └─ 队列满 / 发送失败 → 落 logs/audit/pending.log（JSON 行）
+                                                └─ 定时任务每分钟回放，成功即删除
+```
+
+明确取舍：**这是 at-least-once，不是 exactly-once**。极端情况下（进程被 kill 且 pending 文件也没写进去）会丢一条。对内部运营审计可以接受；要更强保证得走 outbox 表，成本明显更高，本期不做。
+
+### 5.4 查询接口
+
+`statistics-service` 新增 `AdminAuditLogController`：
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/statistics/admin/audit-logs` | 分页列表，筛选：`from`/`to`、`actorUserId`、`action`、`targetType`、`targetId`、`outcome`、`keyword` |
+| GET | `/statistics/admin/audit-logs/{auditId}` | 单条详情，含完整 before/after |
+
+门禁：`@PreAuthorize("hasRole('SYSTEM_ADMIN')")`。**暂不对总经理开放**——审计里含全平台账号变更与资金操作，给了等于给了越权探测地图。若以后要开，只开「与本账号范围相关」的子集，且单独评审。
+
+分页默认 20、上限 100；时间跨度上限 92 天（与报表一致，避免全表扫）。
+
+---
+
+## 6. 三期：管理端「系统日志」页
+
+### 6.1 权限与导航
+
+`src/admin/permissions.ts` 新增：
+
+```ts
+export const AUDIT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
+
+{ name: 'audit', label: '系统日志', description: '查看管理操作审计流水，只读、不可修改。', allowedRoles: AUDIT_ALLOWED_ROLES }
+```
+
+导航分组归到「账号治理」——它回答的是「账号被谁动过」，和账号管理是同一件事的两面。
+
+### 6.2 页面结构（`src/pages/audit/AuditLogView.vue`）
+
+- **筛选条**：时间范围（默认近 7 天）、操作人、动作类型、目标类型、结果；动作类型用可搜索下拉，不给自由输入，避免拼错查不到。
+- **列表**：时间 / 操作人（含角色）/ 动作 / 目标 / 结果 / IP。失败行用现有 `--ops-danger` 强调。
+- **详情抽屉**：`before → after` 逐字段 diff，只显示变化项；原始 JSON 折叠在下方，供排障复制。
+- **空态与错误态**：复用 `TableState.vue`。
+- **导出**：CSV，上限 5000 行，导出动作本身**也要写一条审计**（`AUDIT_EXPORT`）。
+- 明确标注「审计记录只追加，系统不提供修改或删除入口」——避免有人来问「为什么没有删除按钮」。
+
+---
+
+## 7. 留存、脱敏与防篡改
+
+| 项 | 做法 |
+|---|---|
+| 留存 | 在线保留 180 天；之后按月归档到 `management_audit_log_archive`（同库，只读） |
+| 体量 | 按日均 300 条、单行 1KB 估算，180 天约 54MB，不需要分区；超过 500 万行再按月分区 |
+| 脱敏 | 手机号 `138****5678`、邮箱 `a***@b.com`；密码/令牌/验证码字段直接剔除，不进 JSON |
+| 防篡改 | 应用层无 update/delete 接口；建议审计表单独 DB 账号，只授 `INSERT`/`SELECT` |
+| 故障 | 写入失败告警到 `AUDIT` 通道的 ERROR 级别；pending 文件回放失败超过 3 次进死信目录 |
+
+---
+
+## 8. 验收清单
+
+- [ ] 非 `SYSTEM_ADMIN` 调 `/statistics/admin/audit-logs` 返回 403。
+- [ ] 账号被停用后，其历史审计仍能查到（审计不依赖账号状态）。
+- [ ] 一个管理动作只产生一条审计；MQ 重投不产生重复行（靠 `event_id` 唯一键）。
+- [ ] 审计写入故障时，业务接口仍返回成功，且 `logs/audit/pending.log` 有记录。
+- [ ] `before/after` 中不出现密码、令牌、验证码；手机号邮箱为掩码。
+- [ ] 修改/删除审计行：无接口，直接调也 404/405。
+- [ ] 越权尝试被拒也会留痕（`outcome=FAILURE`，`error_code=FORBIDDEN`）。
+- [ ] 同一 `requestId` 可在业务日志与审计日志之间对上。
+- [ ] 导出 CSV 自身产生一条 `AUDIT_EXPORT`。
+
+---
+
+## 9. 明确不做的事（本期）
+
+- **不做实时告警**（如「5 分钟内改角色 3 次」）。需要时再基于审计表加规则任务。
+- **不做「审计的审计」**（谁查看了审计）。先靠日志文件权限与 DB 访问审计兜底。
+- **不改 `coupon_admin_action_record`**。它继续工作；二期的列表接口可做一个 UNION 视图把券动作并进来，但不是一期必须。
+- **不追求 exactly-once**。见 §5.3 的取舍说明。
+- **不对总经理开放审计查询**。理由见 §5.4。
+
+---
+
+## 10. 提交拆分建议
+
+按仓库约定（一个提交一件事），出成果时建议这样拆：
+
+**后端 `order_system_cloud`**
+
+1. `功能：新增审计注解与切面，统一管理操作埋点`（common-web + 一期 12 个动作）
+2. `功能：网关透传请求标识，审计与业务日志可串联`（gateway-service）
+3. `功能：各服务审计日志分流到独立文件`（logback-spring.xml）
+4. `功能：管理操作审计落表并新增只读查询接口`（statistics-service + 迁移脚本）
+
+**管理端 `oreder_sys_cloud_admin`**
+
+5. `功能：新增系统日志页（只读审计流水）`（permissions + 路由 + 页面）
+6. `文档：补充审计方案与页面说明`
+
+---
+
+## 11. 决策结果与剩余待拍板事项
+
+**已定：审计表放独立 `audit_db`，不新建服务。**
+前面一度想放 `statistics_db` 以省一个数据源，但最小权限要求已经逼出第二个账号（`statistics_service` 不能有 `DELETE` 权），第二数据源躲不掉，独立库反而只赢不亏。推导过程见 5.1.1，建库与授权见 5.1.2。改动量比原估多 1 个 `CREATE DATABASE`、1 个账号、2 处配置（`application.yml` 的 `AUDIT_DB_*` 与数据源 Bean）；比"同库不同账号"方案只多一行建库语句。
+
+剩下两件事需要你拍板：
+
+1. **总经理要不要能看审计？**
+   建议不给。如果运营上确实需要「餐厅经理能看自己档口被谁改过」，那是另一类「业务变更记录」，应该做成窄口径（只看 `targetType=WINDOW` 且限本范围），不要放开全表。
+2. **登录留痕存不存 IP 和 UA？**
+   存了能查撞库和异地登录，但属于个人信息。建议存，且在隐私政策里补一句。学生端 `legal.uts` 这次你要求不动，所以这条要等协议一起改。
