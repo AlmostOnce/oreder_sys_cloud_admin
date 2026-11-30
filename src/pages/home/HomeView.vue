@@ -2,7 +2,7 @@
   <main class="ops-page ops-home" aria-labelledby="page-title">
     <section class="ops-page-heading ops-home__heading">
       <div>
-        <p class="ops-kicker">校园食堂 · 运营后台</p>
+        <p class="ops-kicker">点滴食光 · 运营后台</p>
         <h1 id="page-title">运营工作台</h1>
         <p class="ops-page-lead">
           你好，{{ auth.profile?.username }}。以下入口由当前岗位的管理范围决定。

@@ -1,6 +1,6 @@
 # order_sys_admin
 
-校园点餐系统运营管理端，基于 Vue 3、TypeScript、Pinia、Vue Router 和 Vite。前端只通过 Gateway 的同源 /api/** 调用现有服务，不直连 Nacos、业务微服务或数据库。
+点滴食光运营管理端，基于 Vue 3、TypeScript、Pinia、Vue Router 和 Vite。前端只通过 Gateway 的同源 /api/** 调用现有服务，不直连 Nacos、业务微服务或数据库。
 
 ## 当前能力
 

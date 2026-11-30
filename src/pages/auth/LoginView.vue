@@ -19,7 +19,7 @@
           <i></i>
           <i></i>
         </span>
-        <span class="brand-title">校园点餐</span>
+        <span class="brand-title">点滴食光</span>
         <span class="brand-sep" aria-hidden="true">/</span>
         <span class="brand-sub">运营管理端</span>
       </div>

@@ -2,7 +2,7 @@
 
 ## 1. 项目职责
 
-order_sys_admin 是校园点餐微服务的运营管理端。浏览器只访问 Gateway 的 /api/**，由 Gateway 路由到认证、用户、商品和文件服务。前端不直接访问 Nacos、MySQL 或各业务服务。
+order_sys_admin 是点滴食光微服务的运营管理端。浏览器只访问 Gateway 的 /api/**，由 Gateway 路由到认证、用户、商品和文件服务。前端不直接访问 Nacos、MySQL 或各业务服务。
 
 ```text
 Vue 管理端

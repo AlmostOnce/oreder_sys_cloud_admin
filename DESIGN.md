@@ -1,6 +1,6 @@
 ---
 version: alpha
-name: 校园点餐管理端
+name: 点滴食光管理端
 description: 以食堂运营工作台为参照的中文桌面管理系统
 colors:
   primary: '#C2410C'
@@ -30,7 +30,7 @@ components:
   notice: {}
 ---
 
-# 校园点餐管理端设计约定
+# 点滴食光管理端设计约定
 
 ## Overview
 

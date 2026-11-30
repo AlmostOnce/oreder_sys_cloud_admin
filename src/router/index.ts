@@ -164,10 +164,10 @@ router.beforeEach(async (to) => {
 router.afterEach((to) => {
   if (typeof document === 'undefined') return
   if (to.name === 'login') {
-    document.title = '登录管理端 · 食堂运营平台'
+    document.title = '登录管理端 · 点滴食光'
     return
   }
-  document.title = pageTitle(to.name) + ' — 校园点餐管理端'
+  document.title = pageTitle(to.name) + ' — 点滴食光管理端'
 })
 
 export default router

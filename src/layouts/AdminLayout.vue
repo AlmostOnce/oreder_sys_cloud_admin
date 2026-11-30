@@ -17,7 +17,7 @@
     >
       <RouterLink class="ops-brand" :to="{ name: 'home' }">
         <span class="ops-brand__mark" aria-hidden="true"><i></i><i></i><i></i></span>
-        <span class="ops-brand__copy">校园点餐<small>运营管理端</small></span>
+        <span class="ops-brand__copy">点滴食光<small>运营管理端</small></span>
       </RouterLink>
 
       <nav class="ops-navigation" aria-label="运营管理">
