@@ -5,7 +5,7 @@ import { apiRequest, fetchCursorPage, toQueryString, type CursorPage } from './h
  *
  * 职责：声明商家订单队列、状态推进与经营报表的请求/响应类型。
  * 边界：档口数据范围由服务端按操作者快照校验；页面不自行扩大范围，
- * 也不在本地重算金额或客单价。
+ * 也不在本地重算金额或客单价。经营报表读取统计服务，订单服务只负责订单事实。
  */
 
 /** 队列状态筛选编码，与后端白名单一一对应。 */
@@ -64,10 +64,33 @@ export function advanceOrderStatus(
 /** 单个档口的经营聚合行。 */
 export interface SalesWindowRow {
   windowId: number
+  /** 所属食堂；商品服务暂不可用时为 null。 */
+  restaurantId: number | null
   windowName: string | null
   orderCount: number
   grossAmount: number
   paidQuantity: number
+}
+
+/** 经营趋势中的一个时间点；period 格式由 bucket 决定。 */
+export interface SalesTrendPoint {
+  period: string
+  grossAmount: number
+  orderCount: number
+}
+
+/** 经营报表中的一个对比基期（环比或同比）。 */
+export interface SalesComparison {
+  /** 对比口径：PREVIOUS 上一个等长周期，YEAR 去年同期。 */
+  label: 'PREVIOUS' | 'YEAR'
+  from: string
+  to: string
+  orderCount: number
+  grossAmount: number
+  averageOrderAmount: number
+  paidQuantity: number
+  windows: SalesWindowRow[]
+  trend: SalesTrendPoint[]
 }
 
 /** 经营报表响应；所有指标由后端计算。 */
@@ -80,20 +103,36 @@ export interface SalesReport {
   averageOrderAmount: number
   paidQuantity: number
   windows: SalesWindowRow[]
+  trend: SalesTrendPoint[]
+  /** 请求 compare 时返回的对比基期；未请求时为空数组。 */
+  comparisons: SalesComparison[]
 }
+
+/** 趋势粒度：小时、日、ISO 周、自然月、自然年。 */
+export type SalesTrendBucket = 'HOUR' | 'DAY' | 'WEEK' | 'MONTH' | 'YEAR'
+
+/** 对比口径：上一个等长周期、去年同期，或两者都要。 */
+export type SalesCompare = 'PREVIOUS' | 'YEAR' | 'BOTH'
 
 /** 报表时间区间；from 含、to 不含，均为 ISO 日期时间。 */
 export interface SalesReportQuery {
   from: string
   to: string
   windowId?: number
+  /** 按食堂筛选；服务端通过档口归属收窄，不会突破当前账号范围。 */
+  restaurantId?: number
+  bucket?: SalesTrendBucket
+  /** 让服务端在同一响应里附带环比 / 同比基期，避免前端多次请求再拼接。 */
+  compare?: SalesCompare
 }
 
 /**
- * 读取经营报表。
+ * 读取经营报表或经营统计。
  *
- * 不传 windowId 时按操作者范围汇总：全平台统计全部档口，餐厅展开为下属档口，
- * 档口只统计直接授权范围。一切金额与订单数均由服务端聚合。
+ * 不传 windowId/restaurantId 时按操作者范围汇总：全平台统计全部档口，餐厅展开为下属档口，
+ * 档口只统计直接授权范围。区间上限由服务端按趋势粒度分级（小时 7 天、日 92 天、周 366 天、
+ * 月 1096 天、年 3650 天），所以日、周、月、季度、年五种视图都能一次取完。
+ * 一切金额、订单数、趋势与对比差额都由统计服务聚合，页面不重算。
  */
 export function fetchSalesReport(
   query: SalesReportQuery,
@@ -103,6 +142,9 @@ export function fetchSalesReport(
     from: query.from,
     to: query.to,
     windowId: query.windowId,
+    restaurantId: query.restaurantId,
+    bucket: query.bucket,
+    compare: query.compare,
   })
-  return apiRequest<SalesReport>('/orders/admin/sales-report' + queryString, { signal })
+  return apiRequest<SalesReport>('/statistics/admin/sales-report' + queryString, { signal })
 }

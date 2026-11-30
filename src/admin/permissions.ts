@@ -36,10 +36,21 @@ export const ORDER_QUEUE_ALLOWED_ROLES: readonly AdminRole[] = [
  * 经营报表允许三种业务角色访问。
  *
  * 档口负责人看直接授权档口，餐厅经理看本餐厅下属档口，总经理看全平台；
- * 报表数值全部由订单服务聚合，前端不做范围放大或重算。
+ * 报表数值全部由统计服务聚合，前端不做范围放大或重算。
  */
 export const REPORT_ALLOWED_ROLES: readonly AdminRole[] = [
   'STALL_MANAGER',
+  'RESTAURANT_MANAGER',
+  'GENERAL_MANAGER',
+]
+
+/**
+ * 经营统计允许餐厅经理与总经理访问。
+ *
+ * 该页面以食堂为维度汇总流水，需要读取食堂与档口目录；档口负责人没有食堂管理范围，
+ * 继续使用按档口的经营报表。具体可见食堂仍由统计服务按数据范围收敛。
+ */
+export const STATS_ALLOWED_ROLES: readonly AdminRole[] = [
   'RESTAURANT_MANAGER',
   'GENERAL_MANAGER',
 ]
@@ -175,6 +186,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '经营报表',
     description: '按数据范围查看销售额、订单数、客单价与菜品份数，支持时间筛选。',
     allowedRoles: REPORT_ALLOWED_ROLES,
+  },
+  {
+    name: 'stats',
+    label: '经营统计',
+    description: '按食堂查看今日、本周、本月流水与趋势，支持自定义区间和单食堂下钻。',
+    allowedRoles: STATS_ALLOWED_ROLES,
   },
   {
     name: 'announcements',

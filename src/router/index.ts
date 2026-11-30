@@ -13,6 +13,7 @@ import {
   RESTAURANT_ALLOWED_ROLES,
   REVIEW_ALLOWED_ROLES,
   SCOPE_ALLOWED_ROLES,
+  STATS_ALLOWED_ROLES,
   TICKET_ALLOWED_ROLES,
 } from '../admin/permissions.ts'
 import { ADMIN_ROLE_CODES } from '../auth/policy.ts'
@@ -104,6 +105,12 @@ const router = createRouter({
           name: 'reports',
           component: () => import('../pages/reports/ReportsView.vue'),
           meta: { allowedRoles: REPORT_ALLOWED_ROLES },
+        },
+        {
+          path: 'stats',
+          name: 'stats',
+          component: () => import('../pages/stats/StatsView.vue'),
+          meta: { allowedRoles: STATS_ALLOWED_ROLES },
         },
         {
           path: 'announcements',

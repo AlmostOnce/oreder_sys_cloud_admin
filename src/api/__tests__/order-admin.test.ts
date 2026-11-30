@@ -45,7 +45,7 @@ describe('order admin api', () => {
     })
 
     expect(request).toHaveBeenCalledWith(
-      '/orders/admin/sales-report?from=2026-11-01T00%3A00%3A00&to=2026-11-08T00%3A00%3A00&windowId=9',
+      '/statistics/admin/sales-report?from=2026-11-01T00%3A00%3A00&to=2026-11-08T00%3A00%3A00&windowId=9',
       { signal: undefined },
     )
   })

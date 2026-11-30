@@ -203,7 +203,7 @@ B2 的数据范围：总经理可检索全平台；餐厅经理仅能检索"已�
 - B7 库存概览：暂不实施。stock-service 目前只有内部接口，没有管理端安全配置与管理范围查询链路，需作为独立加固任务补齐。
 - B8 评价聚合队列：不新增。现有按档口分页评价接口已支持前端筛选未回复与低分评价，新增聚合接口会与评论服务重复。
 
-两个新增内部接口说明：`GET /internal/windows/ids` 用于把餐厅范围展开为档口集合，已同时服务账号范围候选与经营报表；`GET /orders/admin/sales-report` 因统计库没有金额列而落在订单服务，避免重复建设统计事实。
+两个新增内部接口说明：`GET /internal/windows/ids` 用于把餐厅范围展开为档口集合，已同时服务账号范围候选与经营报表；`GET /statistics/admin/sales-report` 由统计服务聚合已支付事实（`statistics_sales_events.payable_amount`），订单服务不再承担经营分析。
 
 ---
 

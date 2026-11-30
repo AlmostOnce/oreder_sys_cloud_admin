@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1440">
+<title>经营统计 · 食堂流水（设计稿）</title>
+<style>
+  /* =====================================================================
+     经营统计 · 食堂流水（PC 设计稿）
+     设计取舍：先给“日 / 周 / 月”三段流水概览，再给食堂卡片下钻，
+     最后才是自定义区间。表格只用于排行，主视图全部是数字与图形，避免做成报表。
+     ===================================================================== */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-width: 1200px;
+    color: #1e2b28;
+    background: #f4f4ef;
+    font-family: system-ui, -apple-system, 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  :root {
+    --nav: #162b2a;
+    --nav-raised: #223b38;
+    --nav-text: #c8d3cf;
+    --nav-muted: #9db0aa;
+    --primary: #0b6b63;
+    --primary-soft: #e8f0ec;
+    --accent: #b57f24;
+    --bg: #f4f4ef;
+    --surface: #fffdfa;
+    --sunken: #f8f8f3;
+    --border: #dedfd5;
+    --border-soft: #ebebe3;
+    --ink: #1e2b28;
+    --ink2: #46534f;
+    --muted: #6f7c77;
+    --danger: #a83a32;
+    --success: #2c6b4f;
+  }
+  svg { display: block; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  .app { display: flex; min-height: 100vh; }
+
+  /* ===================== 侧栏 ===================== */
+  .sidebar {
+    position: sticky; top: 0; height: 100vh; width: 248px; flex: 0 0 248px;
+    display: flex; flex-direction: column; padding: 20px 12px 16px;
+    color: var(--nav-text); background: var(--nav);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
+  .brand-mark {
+    display: flex; width: 32px; height: 32px; align-items: center; justify-content: center; gap: 2px;
+    border: 1px solid rgb(255 255 255 / 10%); border-radius: 8px; background: var(--primary);
+  }
+  .brand-mark i { width: 3px; height: 12px; border-radius: 3px; background: #fff; }
+  .brand-mark i:nth-child(2) { height: 17px; }
+  .brand-mark i:nth-child(3) { height: 8px; }
+  .brand-copy { display: grid; font-size: 14px; font-weight: 600; }
+  .brand-copy small { color: var(--nav-muted); font-size: 11px; font-weight: 400; }
+
+  .nav { display: grid; gap: 2px; align-content: start; overflow: auto; }
+  .nav-caption { margin: 20px 8px 6px; color: var(--nav-muted); font-size: 11px; }
+  .nav-link {
+    position: relative; display: flex; min-height: 36px; align-items: center;
+    padding: 0 10px; border-radius: 8px; color: var(--nav-text);
+    font-size: 13px; font-weight: 500; text-decoration: none;
+  }
+  .nav-link:hover { color: #fff; background: rgb(255 255 255 / 6%); }
+  .nav-link.is-active { color: #fff; background: var(--nav-raised); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%); }
+  .nav-link.is-active::before {
+    content: ''; position: absolute; top: 8px; bottom: 8px; left: -12px; width: 3px;
+    border-radius: 0 3px 3px 0; background: var(--accent);
+  }
+  .sidebar-foot { margin-top: auto; padding: 0 8px; }
+  .sidebar-foot i { display: block; height: 1px; margin-bottom: 12px; background: rgb(255 255 255 / 10%); }
+  .sidebar-foot p { margin: 0 0 14px; max-width: 190px; color: var(--nav-muted); font-size: 12px; line-height: 1.7; }
+  .sidebar-foot span { color: var(--nav-muted); font-size: 11px; }
+
+  /* ===================== 主体 ===================== */
+  .shell { flex: 1; min-width: 0; }
+  .topbar {
+    position: sticky; top: 0; z-index: 10; display: flex; min-height: 64px; align-items: center;
+    justify-content: space-between; gap: 20px; padding: 0 40px;
+    border-bottom: 1px solid var(--border); background: var(--surface);
+  }
+  .crumb { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+  .crumb b { color: var(--ink); font-weight: 500; font-size: 13px; }
+  .crumb i { color: var(--border); font-style: normal; }
+  .account { display: flex; align-items: center; gap: 9px; }
+  .avatar {
+    display: grid; width: 32px; height: 32px; place-items: center;
+    border: 1px solid var(--border); border-radius: 8px;
+    color: var(--primary); background: var(--sunken); font-size: 13px; font-weight: 500;
+  }
+  .account-meta { display: grid; line-height: 1.3; }
+  .account-meta b { font-size: 12px; font-weight: 500; }
+  .account-meta span { color: var(--muted); font-size: 11px; }
+
+  .page { max-width: 1440px; margin: 0 auto; padding: 30px 40px 56px; }
+
+  /* 页头 */
+  .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+  .kicker { margin: 0 0 7px; color: var(--muted); font-size: 11px; font-weight: 500; }
+  .page-head h1 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -.01em; }
+  .lead { max-width: 640px; margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+  .head-actions { display: flex; gap: 8px; flex: 0 0 auto; padding-bottom: 2px; }
+  .btn {
+    display: inline-flex; min-height: 38px; align-items: center; gap: 7px; padding: 0 14px;
+    border: 1px solid var(--border); border-radius: 8px; color: var(--ink); background: var(--surface);
+    font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+  }
+  .btn:hover { border-color: #c9d2ca; background: var(--sunken); }
+  .btn svg { width: 15px; height: 15px; color: var(--muted); }
+  .btn--primary { border-color: var(--primary); color: #fff; background: var(--primary); }
+  .btn--primary:hover { border-color: #095a53; background: #095a53; }
+
+  /* 自定义区间条（默认隐藏） */
+  .custom-bar {
+    display: none; align-items: flex-end; gap: 14px; margin-top: 18px; padding: 14px 18px;
+    border: 1px solid #cfdcd4; border-radius: 12px; background: #f2f7f3;
+  }
+  .custom-bar.is-open { display: flex; }
+  .date-field { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+  .date-field input {
+    min-width: 168px; min-height: 38px; padding: 8px 10px;
+    border: 1px solid var(--border); border-radius: 8px; color: var(--ink);
+    background: var(--surface); font: inherit; font-size: 13px;
+  }
+  .custom-bar .hint { margin-left: auto; max-width: 330px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+
+  /* 概览带 */
+  .summary {
+    margin-top: 22px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface); box-shadow: 0 1px 2px rgb(28 40 36 / 4%), 0 10px 24px rgb(28 40 36 / 4%);
+  }
+  .summary-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 14px 20px; border-bottom: 1px solid var(--border-soft);
+  }
+  .summary-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .summary-head .stamp { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+  .summary-head .stamp i { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+  .summary-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .summary-body.is-custom { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .sum-cell { padding: 20px 22px 22px; border-right: 1px solid var(--border-soft); }
+  .sum-cell:last-child { border-right: 0; }
+  .sum-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; color: var(--ink2); font-size: 12.5px; font-weight: 500; }
+  .sum-label span { color: var(--muted); font-size: 11px; font-weight: 400; }
+  .sum-value { display: flex; align-items: baseline; gap: 4px; margin-top: 12px; }
+  .sum-value em { color: var(--muted); font-size: 15px; font-style: normal; }
+  .sum-value b { font-size: 32px; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+  .sum-meta { margin-top: 9px; color: var(--muted); font-size: 11.5px; }
+
+  /* 食堂区 */
+  .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 30px 0 14px; }
+  .section-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .section-head .sub { margin-left: 10px; color: var(--muted); font-size: 12px; font-weight: 400; }
+  .scope-select {
+    min-height: 34px; padding: 0 30px 0 10px; border: 1px solid var(--border); border-radius: 8px;
+    color: var(--ink2); background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236f7c77' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 10px center;
+    font: inherit; font-size: 12.5px; appearance: none; cursor: pointer;
+  }
+
+  .canteen-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .canteen {
+    position: relative; display: flex; flex-direction: column; padding: 16px 18px 14px;
+    border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+    cursor: pointer; transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+  }
+  .canteen:hover { border-color: #c6d2ca; box-shadow: 0 10px 22px rgb(28 40 36 / 7%); transform: translateY(-1px); }
+  .canteen-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .canteen-name { margin: 0; font-size: 14px; font-weight: 600; }
+  .canteen-code { margin-top: 4px; color: var(--muted); font-size: 10.5px; letter-spacing: .02em; }
+  .canteen-open { color: #b9c6bd; transition: color 140ms ease, transform 140ms ease; }
+  .canteen:hover .canteen-open { color: var(--primary); transform: translateX(2px); }
+  .canteen-open svg { width: 16px; height: 16px; }
+
+  .triple { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+  .triple div { display: grid; gap: 5px; }
+  .triple span { color: var(--muted); font-size: 10.5px; }
+  .triple b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+  .triple b i { margin-right: 1px; color: var(--muted); font-size: 11px; font-style: normal; font-weight: 400; }
+
+  .range-only { display: none; margin-top: 16px; }
+  .range-only span { color: var(--muted); font-size: 10.5px; }
+  .range-only b { display: block; margin-top: 5px; font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+
+  .canteen-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 14px; }
+  .spark { width: 96px; height: 26px; flex: 0 0 auto; overflow: visible; }
+  .share-text { color: var(--muted); font-size: 11px; }
+  .share-text b { color: var(--ink2); font-weight: 600; }
+  .share-track { display: block; height: 3px; margin-top: 10px; overflow: hidden; border-radius: 999px; background: var(--border-soft); }
+  .share-fill { display: block; height: 100%; border-radius: inherit; background: var(--primary); opacity: .55; }
+
+  /* 下钻提示 */
+  .drill-hint { margin: 10px 0 0; color: #9aa69f; font-size: 11px; }
+
+  /* 下方两栏 */
+  .lower { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 12px; margin-top: 22px; }
+  .panel { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+  .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 15px 18px 0; }
+  .panel-head h2 { margin: 0; font-size: 13.5px; font-weight: 600; }
+  .panel-head .cap { color: var(--muted); font-size: 11px; }
+  .chart { padding: 12px 8px 6px 0; }
+  .chart svg { width: 100%; height: 210px; }
+  .chart-axis { display: flex; justify-content: space-between; padding: 0 18px 12px; color: var(--muted); font-size: 10px; }
+
+  .rank { padding: 6px 18px 14px; }
+  .rank-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 9px 0; border-bottom: 1px dashed var(--border-soft); }
+  .rank-row:last-child { border-bottom: 0; }
+  .rank-name { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+  .rank-name i { color: #b3bdb6; font-family: ui-monospace, Consolas, monospace; font-size: 10px; font-style: normal; }
+  .rank-amount { font-size: 12.5px; font-weight: 600; }
+  .rank-bar { grid-column: 1 / -1; display: block; height: 4px; overflow: hidden; border-radius: 999px; background: var(--border-soft); }
+  .rank-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--primary), #3f8f83); }
+
+  .footnote { max-width: 900px; margin: 18px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.8; }
+
+  /* 自定义区间状态：卡片只展示区间流水，概览带换成区间指标 */
+  .is-custom .triple { display: none; }
+  .is-custom .range-only { display: block; }
+  .is-custom #sumPeriods { display: none; }
+  .is-custom #sumRange { display: grid; }
+  #sumRange { display: none; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="brand-copy">校园点餐<small>运营管理端</small></span>
+    </div>
+    <nav class="nav" aria-label="主导航">
+      <a class="nav-link" href="#">运营概览</a>
+      <div class="nav-caption">平台治理</div>
+      <a class="nav-link" href="#">餐厅管理</a>
+      <a class="nav-link" href="#">退款审批</a>
+      <a class="nav-link" href="#">评价管理</a>
+      <a class="nav-link" href="#">售后工单</a>
+      <div class="nav-caption">营销与内容</div>
+      <a class="nav-link" href="#">优惠券模板</a>
+      <a class="nav-link" href="#">公告管理</a>
+      <div class="nav-caption">授权</div>
+      <a class="nav-link" href="#">管理范围</a>
+      <div class="nav-caption">数据</div>
+      <a class="nav-link is-active" href="#">经营统计</a>
+      <a class="nav-link" href="#">经营报表</a>
+    </nav>
+    <div class="sidebar-foot">
+      <i></i>
+      <p>角色和管理范围由业务服务校验。</p>
+      <span>运营管理端 · 内部系统</span>
+    </div>
+  </aside>
+
+  <div class="shell">
+    <header class="topbar">
+      <div class="crumb">运营管理 <i>/</i> <b>经营统计</b></div>
+      <div class="account">
+        <span class="avatar">王</span>
+        <span class="account-meta"><b>王海涛</b><span>总经理</span></span>
+      </div>
+    </header>
+
+    <main class="page">
+      <header class="page-head">
+        <div>
+          <p class="kicker">经营统计</p>
+          <h1>食堂流水统计</h1>
+          <p class="lead">先看今日、本周、本月流水，再按食堂下钻到档口；需要特定时间范围时用右上角的「自定义区间」。</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn" type="button" id="customToggle">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+              <rect x="3" y="4.5" width="14" height="12" rx="2" /><path d="M3 8h14M7 3v3M13 3v3" />
+            </svg>
+            自定义区间
+          </button>
+          <button class="btn btn--primary" type="button">刷新数据</button>
+        </div>
+      </header>
+
+      <section class="custom-bar" id="customBar" aria-label="自定义统计区间">
+        <label class="date-field"><span>开始日期</span><input type="date" value="2026-11-01" /></label>
+        <label class="date-field"><span>结束日期（含当天）</span><input type="date" value="2026-11-15" /></label>
+        <button class="btn btn--primary" type="button" id="applyRange">查询</button>
+        <button class="btn" type="button" id="cancelRange">取消</button>
+        <span class="hint">单次最多 92 天；区间超过 31 天时趋势按周汇总。</span>
+      </section>
+
+      <section class="summary" aria-label="流水概览">
+        <div class="summary-head">
+          <h2 id="summaryTitle">全平台流水概览</h2>
+          <span class="stamp"><i></i>数据截至 11-30 10:16</span>
+        </div>
+
+        <div class="summary-body" id="sumPeriods">
+          <div class="sum-cell">
+            <div class="sum-label">今日流水 <span>11-30 周一</span></div>
+            <div class="sum-value num"><em>¥</em><b>42,860</b></div>
+            <p class="sum-meta num">2,364 单 · 客单价 ¥18.13</p>
+          </div>
+          <div class="sum-cell">
+            <div class="sum-label">本周流水 <span>第 49 周 · 周一至今</span></div>
+            <div class="sum-value num"><em>¥</em><b>286,400</b></div>
+            <p class="sum-meta num">15,842 单 · 客单价 ¥18.08</p>
+          </div>
+          <div class="sum-cell">
+            <div class="sum-label">本月流水 <span>2026 年 11 月</span></div>
+            <div class="sum-value num"><em>¥</em><b>1,186,700</b></div>
+            <p class="sum-meta num">65,127 单 · 客单价 ¥18.22</p>
+          </div>
+        </div>
+
+        <div class="summary-body is-custom" id="sumRange">
+          <div class="sum-cell">
+            <div class="sum-label">区间流水 <span>11-01 至 11-15</span></div>
+            <div class="sum-value num"><em>¥</em><b>612,400</b></div>
+            <p class="sum-meta num">33,742 单 · 客单价 ¥18.15</p>
+          </div>
+          <div class="sum-cell">
+            <div class="sum-label">区间订单 <span>15 天</span></div>
+            <div class="sum-value num"><b>33,742</b></div>
+            <p class="sum-meta">含已支付、制作中、待取货与已完成</p>
+          </div>
+          <div class="sum-cell">
+            <div class="sum-label">客单价 <span>流水 ÷ 订单数</span></div>
+            <div class="sum-value num"><em>¥</em><b>18.15</b></div>
+            <p class="sum-meta">由服务端聚合，前端不做重算</p>
+          </div>
+          <div class="sum-cell">
+            <div class="sum-label">日均流水 <span>区间 ÷ 15 天</span></div>
+            <div class="sum-value num"><em>¥</em><b>40,827</b></div>
+            <p class="sum-meta">按自然日平均，含无成交日</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="section-head">
+        <div><h2>食堂流水<span class="sub" id="canteenSub">按本月流水排序 · 6 个食堂</span></h2></div>
+        <select class="scope-select" aria-label="切换统计范围">
+          <option>全部食堂</option>
+          <option>第一食堂</option>
+          <option>第二食堂</option>
+          <option>第三食堂</option>
+        </select>
+      </div>
+
+      <section class="canteen-grid" aria-label="食堂流水卡片">
+        <article class="canteen" tabindex="0">
+          <div class="canteen-head">
+            <div>
+              <h3 class="canteen-name">第一食堂</h3>
+              <div class="canteen-code num">R-01 · 12 个档口</div>
+            </div>
+            <span class="canteen-open" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M10 5l5 5-5 5" /></svg>
+            </span>
+          </div>
+          <div class="triple num">
+            <div><span>今日</span><b><i>¥</i>13,720</b></div>
+            <div><span>本周</span><b><i>¥</i>91,650</b></div>
+            <div><span>本月</span><b><i>¥</i>379,700</b></div>
+          </div>
+          <div class="range-only num">
+            <span>区间流水 11-01 至 11-15</span>
+            <b>¥196,300</b>
+          </div>
+          <div class="canteen-foot">
+            <svg class="spark" data-spark="38,42,40,46,44,48,52,49,55,58,54,60,57,62" viewBox="0 0 96 26" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <span class="share-text" data-range="32.1">占本月 <b>32.0%</b></span>
+          </div>
+          <span class="share-track"><span class="share-fill" style="width:32%"></span></span>
+        </article>
+
+        <article class="canteen" tabindex="0">
+          <div class="canteen-head">
+            <div>
+              <h3 class="canteen-name">第二食堂</h3>
+              <div class="canteen-code num">R-02 · 9 个档口</div>
+            </div>
+            <span class="canteen-open" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M10 5l5 5-5 5" /></svg>
+            </span>
+          </div>
+          <div class="triple num">
+            <div><span>今日</span><b><i>¥</i>10,480</b></div>
+            <div><span>本周</span><b><i>¥</i>68,900</b></div>
+            <div><span>本月</span><b><i>¥</i>284,800</b></div>
+          </div>
+          <div class="range-only num">
+            <span>区间流水 11-01 至 11-15</span>
+            <b>¥146,900</b>
+          </div>
+          <div class="canteen-foot">
+            <svg class="spark" data-spark="30,33,31,36,34,38,41,39,42,45,43,47,44,46" viewBox="0 0 96 26" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <span class="share-text" data-range="24.0">占本月 <b>24.0%</b></span>
+          </div>
+          <span class="share-track"><span class="share-fill" style="width:24%"></span></span>
+        </article>
+
+        <article class="canteen" tabindex="0">
+          <div class="canteen-head">
+            <div>
+              <h3 class="canteen-name">第三食堂</h3>
+              <div class="canteen-code num">R-03 · 8 个档口</div>
+            </div>
+            <span class="canteen-open" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M10 5l5 5-5 5" /></svg>
+            </span>
+          </div>
+          <div class="triple num">
+            <div><span>今日</span><b><i>¥</i>7,860</b></div>
+            <div><span>本周</span><b><i>¥</i>51,300</b></div>
+            <div><span>本月</span><b><i>¥</i>213,600</b></div>
+          </div>
+          <div class="range-only num">
+            <span>区间流水 11-01 至 11-15</span>
+            <b>¥110,400</b>
+          </div>
+          <div class="canteen-foot">
+            <svg class="spark" data-spark="24,26,25,29,27,31,33,30,34,36,33,37,35,38" viewBox="0 0 96 26" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <span class="share-text" data-range="18.0">占本月 <b>18.0%</b></span>
+          </div>
+          <span class="share-track"><span class="share-fill" style="width:18%"></span></span>
+        </article>
+
+        <article class="canteen" tabindex="0">
+          <div class="canteen-head">
+            <div>
+              <h3 class="canteen-name">清真食堂</h3>
+              <div class="canteen-code num">R-04 · 5 个档口</div>
+            </div>
+            <span class="canteen-open" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M10 5l5 5-5 5" /></svg>
+            </span>
+          </div>
+          <div class="triple num">
+            <div><span>今日</span><b><i>¥</i>5,240</b></div>
+            <div><span>本周</span><b><i>¥</i>34,200</b></div>
+            <div><span>本月</span><b><i>¥</i>142,400</b></div>
+          </div>
+          <div class="range-only num">
+            <span>区间流水 11-01 至 11-15</span>
+            <b>¥73,500</b>
+          </div>
+          <div class="canteen-foot">
+            <svg class="spark" data-spark="18,20,19,22,21,23,25,23,26,28,26,29,27,30" viewBox="0 0 96 26" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <span class="share-text" data-range="12.0">占本月 <b>12.0%</b></span>
+          </div>
+          <span class="share-track"><span class="share-fill" style="width:12%"></span></span>
+        </article>
+
+        <article class="canteen" tabindex="0">
+          <div class="canteen-head">
+            <div>
+              <h3 class="canteen-name">教工餐厅</h3>
+              <div class="canteen-code num">R-05 · 4 个档口</div>
+            </div>
+            <span class="canteen-open" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M10 5l5 5-5 5" /></svg>
+            </span>
+          </div>
+          <div class="triple num">
+            <div><span>今日</span><b><i>¥</i>3,910</b></div>
+            <div><span>本周</span><b><i>¥</i>25,700</b></div>
+            <div><span>本月</span><b><i>¥</i>106,800</b></div>
+          </div>
+          <div class="range-only num">
+            <span>区间流水 11-01 至 11-15</span>
+            <b>¥55,100</b>
+          </div>
+          <div class="canteen-foot">
+            <svg class="spark" data-spark="14,15,14,17,16,18,19,18,20,21,20,22,21,22" viewBox="0 0 96 26" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <span class="share-text" data-range="9.0">占本月 <b>9.0%</b></span>
+          </div>
+          <span class="share-track"><span class="share-fill" style="width:9%"></span></span>
+        </article>
+
+        <article class="canteen" tabindex="0">
+          <div class="canteen-head">
+            <div>
+              <h3 class="canteen-name">西区食堂</h3>
+              <div class="canteen-code num">R-06 · 3 个档口</div>
+            </div>
+            <span class="canteen-open" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h11M10 5l5 5-5 5" /></svg>
+            </span>
+          </div>
+          <div class="triple num">
+            <div><span>今日</span><b><i>¥</i>1,650</b></div>
+            <div><span>本周</span><b><i>¥</i>14,650</b></div>
+            <div><span>本月</span><b><i>¥</i>59,400</b></div>
+          </div>
+          <div class="range-only num">
+            <span>区间流水 11-01 至 11-15</span>
+            <b>¥30,200</b>
+          </div>
+          <div class="canteen-foot">
+            <svg class="spark" data-spark="9,10,9,11,10,12,13,12,13,14,13,15,14,15" viewBox="0 0 96 26" preserveAspectRatio="none" aria-hidden="true"></svg>
+            <span class="share-text" data-range="4.9">占本月 <b>5.0%</b></span>
+          </div>
+          <span class="share-track"><span class="share-fill" style="width:5%"></span></span>
+        </article>
+      </section>
+      <p class="drill-hint">点击食堂卡片查看该食堂下各档口的流水与趋势；范围切换后可回到全部食堂。</p>
+
+      <section class="lower">
+        <article class="panel" aria-label="流水趋势">
+          <header class="panel-head">
+            <h2>流水趋势</h2>
+            <span class="cap" id="trendCap">本月 · 按日汇总</span>
+          </header>
+          <div class="chart">
+            <svg id="areaChart" viewBox="0 0 760 210" preserveAspectRatio="none" aria-hidden="true"></svg>
+          </div>
+          <div class="chart-axis"><span>11-01</span><span>11-07</span><span>11-14</span><span>11-21</span><span>11-30</span></div>
+        </article>
+
+        <article class="panel" aria-label="档口排行">
+          <header class="panel-head">
+            <h2>档口流水 TOP 6</h2>
+            <span class="cap" id="rankCap">本月 · 占全平台</span>
+          </header>
+          <div class="rank">
+            <div class="rank-row">
+              <span class="rank-name"><i>01</i>麻辣香锅</span><span class="rank-amount num">¥86,240</span>
+              <span class="rank-bar"><span style="width:100%"></span></span>
+            </div>
+            <div class="rank-row">
+              <span class="rank-name"><i>02</i>一荤两素</span><span class="rank-amount num">¥74,910</span>
+              <span class="rank-bar"><span style="width:87%"></span></span>
+            </div>
+            <div class="rank-row">
+              <span class="rank-name"><i>03</i>面食档</span><span class="rank-amount num">¥61,380</span>
+              <span class="rank-bar"><span style="width:71%"></span></span>
+            </div>
+            <div class="rank-row">
+              <span class="rank-name"><i>04</i>砂锅档</span><span class="rank-amount num">¥52,760</span>
+              <span class="rank-bar"><span style="width:61%"></span></span>
+            </div>
+            <div class="rank-row">
+              <span class="rank-name"><i>05</i>早餐档</span><span class="rank-amount num">¥43,120</span>
+              <span class="rank-bar"><span style="width:50%"></span></span>
+            </div>
+            <div class="rank-row">
+              <span class="rank-name"><i>06</i>饮品档</span><span class="rank-amount num">¥31,540</span>
+              <span class="rank-bar"><span style="width:37%"></span></span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <p class="footnote">
+        统计口径：以订单首次支付时间落入所选周期为准，按应付金额与原始购买份数计算，退款不冲减；
+        已支付、制作中、待取货与已完成的订单均计入。食堂流水由当前账号数据范围内各档口汇总得到，范围与金额均由服务端判定。
+      </p>
+    </main>
+  </div>
+</div>
+
+<script>
+  /* 迷你趋势线与主趋势图都用 inline SVG 生成，避免引入图表库，落地 Vue 时按同样结构渲染即可。 */
+  const NS = 'http://www.w3.org/2000/svg'
+
+  /** 折线：把数值数组映射为坐标点。 */
+  function linePath(values, width, height, pad = 2) {
+    const max = Math.max(...values)
+    const min = Math.min(...values)
+    const span = max - min || 1
+    const step = (width - pad * 2) / (values.length - 1)
+    return values.map((value, index) => {
+      const x = pad + index * step
+      const y = height - pad - ((value - min) / span) * (height - pad * 2)
+      return `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`
+    })
+  }
+
+  // 卡片迷你趋势：只描线，不填充，保持轻量。
+  document.querySelectorAll('.spark').forEach((svg) => {
+    const values = svg.dataset.spark.split(',').map(Number)
+    const path = document.createElementNS(NS, 'path')
+    path.setAttribute('d', linePath(values, 96, 26, 3).join(' '))
+    path.setAttribute('fill', 'none')
+    path.setAttribute('stroke', '#0b6b63')
+    path.setAttribute('stroke-width', '1.6')
+    path.setAttribute('stroke-linecap', 'round')
+    path.setAttribute('stroke-linejoin', 'round')
+    path.setAttribute('opacity', '.75')
+    svg.appendChild(path)
+  })
+
+  // 主趋势图：日流水（元），周末回落、月中偏高。
+  const daily = [32100, 35600, 37900, 35200, 40800, 44100, 39400, 33100, 36800, 40200,
+    42100, 46400, 44200, 38600, 41100, 45300, 47600, 43200, 36400, 39100,
+    42600, 46800, 48300, 44100, 37300, 40100, 43700, 47200, 45200, 39800]
+  const chart = document.getElementById('areaChart')
+  const AXIS = document.querySelectorAll('.chart-axis span')
+  const W = 760, H = 210, PAD_T = 18, PAD_B = 22, PAD_X = 16
+
+  /**
+   * 重绘趋势图。
+   * 输入：values 为按时间升序的流水数组，labels 为坐标轴上的 5 个时间标签。
+   * 说明：周期切换、自定义区间都复用这一处渲染，保证曲线与横轴一致。
+   */
+  function renderChart(values, labels) {
+    chart.innerHTML = ''
+    const max = Math.ceil(Math.max(...values) / 10000) * 10000 + 8000
+    const xOf = (index) => PAD_X + (index * (W - PAD_X * 2)) / (values.length - 1)
+    const yOf = (value) => H - PAD_B - (value / max) * (H - PAD_T - PAD_B)
+
+    const defs = document.createElementNS(NS, 'defs')
+    defs.innerHTML = `
+      <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#0b6b63" stop-opacity=".22" />
+        <stop offset="100%" stop-color="#0b6b63" stop-opacity="0" />
+      </linearGradient>`
+    chart.appendChild(defs)
+
+    ;[20000, 40000].forEach((value) => {
+      const line = document.createElementNS(NS, 'line')
+      line.setAttribute('x1', PAD_X)
+      line.setAttribute('x2', W - PAD_X)
+      line.setAttribute('y1', yOf(value).toFixed(1))
+      line.setAttribute('y2', yOf(value).toFixed(1))
+      line.setAttribute('stroke', '#ebebe3')
+      line.setAttribute('stroke-width', '1')
+      line.setAttribute('stroke-dasharray', '3 5')
+      chart.appendChild(line)
+
+      const label = document.createElementNS(NS, 'text')
+      label.setAttribute('x', W - PAD_X)
+      label.setAttribute('y', (yOf(value) - 6).toFixed(1))
+      label.setAttribute('text-anchor', 'end')
+      label.setAttribute('fill', '#a9b3ab')
+      label.setAttribute('font-size', '9')
+      label.textContent = value / 10000 + ' 万'
+      chart.appendChild(label)
+    })
+
+    const points = values.map((value, index) => `${xOf(index).toFixed(1)} ${yOf(value).toFixed(1)}`)
+    const area = document.createElementNS(NS, 'path')
+    area.setAttribute('d', `M${xOf(0).toFixed(1)} ${H - PAD_B} L${points.join(' L')} L${xOf(values.length - 1).toFixed(1)} ${H - PAD_B} Z`)
+    area.setAttribute('fill', 'url(#fill)')
+    chart.appendChild(area)
+
+    const stroke = document.createElementNS(NS, 'path')
+    stroke.setAttribute('d', `M${points.join(' L')}`)
+    stroke.setAttribute('fill', 'none')
+    stroke.setAttribute('stroke', '#0b6b63')
+    stroke.setAttribute('stroke-width', '2')
+    stroke.setAttribute('stroke-linejoin', 'round')
+    stroke.setAttribute('stroke-linecap', 'round')
+    chart.appendChild(stroke)
+
+    const last = values.length - 1
+    const dot = document.createElementNS(NS, 'circle')
+    dot.setAttribute('cx', xOf(last).toFixed(1))
+    dot.setAttribute('cy', yOf(values[last]).toFixed(1))
+    dot.setAttribute('r', '3.6')
+    dot.setAttribute('fill', '#fffdfa')
+    dot.setAttribute('stroke', '#0b6b63')
+    dot.setAttribute('stroke-width', '2')
+    chart.appendChild(dot)
+
+    labels.forEach((text, index) => {
+      if (AXIS[index]) AXIS[index].textContent = text
+    })
+  }
+
+  renderChart(daily, ['11-01', '11-07', '11-14', '11-21', '11-30'])
+
+  // 自定义区间：只做状态切换，演示区间查询后的页面形态。
+  const app = document.getElementById('app')
+  const bar = document.getElementById('customBar')
+  document.getElementById('customToggle').addEventListener('click', () => {
+    bar.classList.toggle('is-open')
+  })
+  document.getElementById('cancelRange').addEventListener('click', () => {
+    bar.classList.remove('is-open')
+  })
+  document.getElementById('applyRange').addEventListener('click', () => {
+    applyCustomState()
+  })
+
+  /** 切到“自定义区间”形态：概览、卡片、趋势、排行一起切到区间口径。 */
+  function applyCustomState() {
+    app.classList.add('is-custom')
+    bar.classList.remove('is-open')
+    document.getElementById('summaryTitle').textContent = '自定义区间 · 11-01 至 11-15'
+    document.getElementById('canteenSub').textContent = '按区间流水排序 · 6 个食堂'
+    document.getElementById('trendCap').textContent = '11-01 至 11-15 · 按日汇总'
+    document.getElementById('rankCap').textContent = '区间流水 · 占全平台'
+
+    // 卡片占比文案跟着口径切换，避免区间视图里仍写“占本月”。
+    document.querySelectorAll('.share-text').forEach((el) => {
+      el.innerHTML = `占区间 <b>${el.dataset.range}%</b>`
+    })
+
+    // 区间为 11-01 至 11-15，趋势只画这 15 天，横轴同步。
+    renderChart(
+      daily.slice(0, 15).map((value) => Math.round(value * 1.0422)),
+      ['11-01', '11-04', '11-08', '11-11', '11-15'],
+    )
+
+    // 排行金额切到区间口径（与区间总额同比缩小）。
+    const rangeAmounts = ['¥77,600', '¥67,400', '¥55,200', '¥47,500', '¥38,800', '¥28,400']
+    document.querySelectorAll('.rank-amount').forEach((el, index) => {
+      if (rangeAmounts[index]) el.textContent = rangeAmounts[index]
+    })
+  }
+
+  // 用 #custom 直接打开自定义区间形态，方便截图与评审。
+  if (location.hash === '#custom') applyCustomState()
+</script>
+</body>
+</html>
