@@ -107,10 +107,13 @@
                 </td>
                 <td class="ops-table__actions">
                   <RouterLink
-                    class="ops-inline-link"
+                    class="ops-inline-link ops-inline-link--primary"
                     :to="{ name: 'window-catalog', params: { windowId: item.windowId } }"
                   >
                     管理菜单
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d="M6 4l4 4-4 4" />
+                    </svg>
                   </RouterLink>
                   <BaseButton variant="quiet" @click="openForm(item)">编辑</BaseButton>
                   <BaseButton v-if="item.status === 1" variant="danger" @click="askDisable(item)"
@@ -552,6 +555,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   min-height: 32px;
   align-items: center;
+  gap: 4px;
   padding: 0 8px;
   border-radius: var(--ops-radius-control);
   color: var(--ops-primary);
@@ -563,5 +567,29 @@ onBeforeUnmount(() => {
 
 .ops-inline-link:hover {
   background: var(--ops-surface-sunken);
+}
+
+/*
+ * “管理菜单”是档口行的主操作：加一圈描边与箭头，和“编辑/停用”等次级按钮区分，
+ * 但不使用实心主色，避免每行都出现高饱和按钮。
+ */
+.ops-inline-link--primary {
+  padding: 0 10px;
+  border: 1px solid var(--ops-border);
+  background: var(--ops-surface);
+}
+
+.ops-inline-link--primary:hover {
+  border-color: var(--ops-primary);
+}
+
+.ops-inline-link svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 </style>
