@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280">
+<title>管理端登录页 · PC 设计稿 V2（暖纸台账）</title>
+<style>
+  /* =====================================================================
+     校园点餐 · 管理端登录（PC 专用 · 方案二）
+     方向：暖纸台账 / 运营手册。整页像一张内部登记表：
+     纸面底色、墨色文字、细线分隔、下划线输入、圆形运营印章。
+     与方案一（深色控制台）完全不同的气质：安静、克制、有纸感。
+     ===================================================================== */
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-width: 1024px;
+    font-family: system-ui, -apple-system, 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: #1d2a26;
+    background: #f5f3ea;
+  }
+  svg { display: block; }
+  .mono {
+    font-family: ui-monospace, 'SFMono-Regular', Consolas, monospace;
+  }
+
+  .sheet {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  /* 笔记本左侧页边线：一条极淡的琥珀竖线，给纸面一个坐标 */
+  .sheet::before {
+    content: ''; position: absolute; top: 0; bottom: 0; left: 72px; width: 1px;
+    background: rgb(181 127 36 / 22%);
+  }
+
+  /* ===================== 页眉：细线 + 等宽小字 ===================== */
+  .rule-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    padding: 22px 48px 20px 96px;
+    border-bottom: 1px solid #ddd7c4;
+  }
+  .head-brand { display: flex; align-items: center; gap: 10px; }
+  .mark {
+    display: grid; place-items: center; width: 30px; height: 30px; flex: 0 0 auto;
+    border-radius: 50%; border: 1.4px solid #0b6b63; color: #0b6b63;
+  }
+  .mark svg { width: 16px; height: 16px; }
+  .head-brand b { font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+  .head-brand span {
+    margin-left: 4px; color: #97907a; font-size: 9px; letter-spacing: .22em;
+  }
+  .head-meta { display: flex; align-items: center; gap: 18px; color: #8b8570; font-size: 10px; letter-spacing: .06em; }
+  .head-meta i { width: 1px; height: 12px; background: #d8d2bd; }
+  .head-meta .dot { color: #b57f24; }
+
+  /* ===================== 主体 ===================== */
+  .main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(430px, 46%) minmax(0, 1fr);
+  }
+
+  /* ---- 左：登记表单 ---- */
+  /* 版式定稿：表单列在左、印章区在右（视觉顺序用 order 交换，DOM 保持表单在前）。
+     「填完表 → 右侧盖章」的动线更顺，分隔线也随之移到表单列左缘。 */
+  .form-col {
+    order: 2;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 56px clamp(48px, 7vw, 120px) 56px clamp(96px, 11vw, 176px);
+    border-left: 1px solid #ddd7c4;
+  }
+  .overline {
+    display: flex; align-items: center; gap: 12px; margin: 0 0 18px;
+    color: #0b6b63; font-size: 10px; font-weight: 600; letter-spacing: .22em;
+  }
+  .overline::before { content: ''; width: 26px; height: 1px; background: currentColor; }
+
+  h1 { margin: 0; font-size: 40px; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+  .sub { margin: 12px 0 0; max-width: 380px; color: #6f7c77; font-size: 12.5px; line-height: 1.85; }
+
+  form { display: flex; flex-direction: column; margin-top: 34px; max-width: 420px; }
+
+  /* 下划线输入：像在表格里填写，而不是往框里敲字 */
+  .field { display: flex; flex-direction: column; padding: 14px 0 0; }
+  .field-label { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; margin-bottom: 4px; }
+  .field-label label { color: #57655e; font-size: 11.5px; font-weight: 500; letter-spacing: .04em; }
+  .field-note { color: #a39d87; font-size: 10px; }
+  .line {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 2px 10px; border-bottom: 1px solid #c9c2ab;
+    transition: border-color 140ms ease;
+  }
+  .line:hover { border-bottom-color: #a89f83; }
+  .line:focus-within { border-bottom-color: #0b6b63; }
+  .line svg { width: 16px; height: 16px; flex: 0 0 auto; color: #a8a28b; transition: color 140ms ease; }
+  .line:focus-within svg { color: #0b6b63; }
+  .line input {
+    width: 100%; min-width: 0; padding: 0; border: 0; outline: none;
+    color: #1d2a26; background: transparent; font: inherit; font-size: 15px; letter-spacing: .01em;
+  }
+  .line input::placeholder { color: #b4ad95; }
+  .eye {
+    display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto;
+    border: 0; border-radius: 4px; background: transparent; color: #a8a28b; cursor: pointer;
+    transition: color 140ms ease, background 140ms ease;
+  }
+  .eye:hover { color: #0b6b63; background: rgb(11 107 99 / 8%); }
+  .eye svg { width: 17px; height: 17px; color: currentColor; }
+
+  .captcha-row { display: flex; align-items: flex-end; gap: 16px; }
+  .captcha-row .field { flex: 1 1 auto; min-width: 0; }
+  .captcha {
+    width: 112px; height: 44px; flex: 0 0 112px; margin-bottom: 2px; padding: 0; overflow: hidden; cursor: pointer;
+    border: 1px solid #c9c2ab; border-radius: 2px; background: #faf8f0;
+    transition: border-color 140ms ease;
+  }
+  .captcha:hover { border-color: #a89f83; }
+  .captcha svg { width: 100%; height: 100%; }
+
+  .submit {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    height: 48px; margin-top: 30px; padding: 0 18px 0 20px;
+    border: 0; border-radius: 2px; cursor: pointer;
+    color: #f7f5ec; background: #0e4f49;
+    font: inherit; font-size: 13.5px; font-weight: 500; letter-spacing: .14em;
+    transition: background 140ms ease, transform 140ms ease;
+  }
+  .submit:hover { background: #0b3f3a; }
+  .submit:active { transform: translateY(1px); }
+  .submit .r { display: flex; align-items: center; gap: 10px; }
+  .submit svg { width: 16px; height: 16px; }
+  .submit kbd {
+    padding: 2px 6px; border: 1px solid rgb(255 255 255 / 28%); border-radius: 3px;
+    color: rgb(255 255 255 / 70%); font-family: ui-monospace, Consolas, monospace;
+    font-size: 9px; letter-spacing: .1em;
+  }
+
+  .form-meta {
+    display: flex; align-items: flex-start; gap: 8px; margin: 22px 0 0;
+    color: #8b8570; font-size: 10.5px; line-height: 1.8;
+  }
+  .form-meta svg { width: 13px; height: 13px; flex: 0 0 auto; margin-top: 2px; }
+  .form-meta b { color: #57655e; font-weight: 500; }
+
+  /* ---- 右：印章与岗位范围（视觉上位于左侧，见 .form-col 的 order 说明） ---- */
+  .plate-col {
+    order: 1;
+    position: relative;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    gap: 40px; padding: 56px 64px;
+    background-image:
+      linear-gradient(rgb(29 42 38 / 3.5%) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(29 42 38 / 3.5%) 1px, transparent 1px);
+    background-size: 96px 96px;
+  }
+  /* 四角对位标记，像印刷图纸 */
+  .corner { position: absolute; color: rgb(29 42 38 / 22%); }
+  .corner::before, .corner::after { content: ''; position: absolute; background: currentColor; }
+  .corner::before { width: 15px; height: 1px; }
+  .corner::after { width: 1px; height: 15px; }
+  .corner.tl { top: 26px; left: 30px; }
+  .corner.tr { top: 26px; right: 30px; }
+  .corner.bl { bottom: 26px; left: 30px; }
+  .corner.br { bottom: 26px; right: 30px; }
+
+  .stamp { position: relative; width: min(380px, 32vw); }
+  /* 印章整体轻微偏转 + 缓慢回正的入场，只动一次 */
+  .stamp svg { width: 100%; height: auto; animation: settle 900ms cubic-bezier(.2,.7,.3,1) both; }
+  @keyframes settle { from { opacity: 0; transform: rotate(-7deg) scale(.97); } to { opacity: 1; transform: rotate(-4deg); } }
+
+  .ledger { width: min(420px, 36vw); }
+  .ledger-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+    padding-bottom: 10px; border-bottom: 1px solid #c9c2ab;
+    color: #57655e; font-size: 11px; letter-spacing: .12em;
+  }
+  .ledger-head span { color: #a39d87; font-size: 9px; }
+  .ledger-row {
+    display: grid; grid-template-columns: 34px auto 1fr; align-items: baseline; gap: 12px;
+    padding: 12px 0; border-bottom: 1px dashed #d5cfb8;
+  }
+  .ledger-row:last-child { border-bottom: 0; }
+  .ledger-row i { color: #b57f24; font-size: 10px; font-style: normal; letter-spacing: .08em; }
+  .ledger-row b { color: #243530; font-size: 13px; font-weight: 500; }
+  .ledger-row p { margin: 0; color: #8b8570; font-size: 11px; text-align: right; line-height: 1.6; }
+
+  /* ===================== 页脚 ===================== */
+  .rule-foot {
+    display: flex; align-items: center; justify-content: space-between; gap: 24px;
+    padding: 18px 48px 20px 96px;
+    border-top: 1px solid #ddd7c4;
+    color: #8b8570; font-size: 10px; letter-spacing: .06em;
+  }
+  .rule-foot .pager { color: #b57f24; letter-spacing: .18em; }
+
+  /* 矮屏压缩 */
+  @media (max-height: 800px) {
+    .rule-head { padding-top: 14px; padding-bottom: 14px; }
+    .form-col { padding-top: 36px; padding-bottom: 36px; }
+    h1 { font-size: 34px; }
+    form { margin-top: 24px; }
+    .field { padding-top: 10px; }
+    .plate-col { gap: 28px; padding: 36px 48px; }
+    .rule-foot { padding-top: 12px; padding-bottom: 14px; }
+  }
+  @media (max-width: 1180px) {
+    .rule-head, .rule-foot { padding-left: 88px; }
+    .form-col { padding-left: 104px; }
+    .plate-col { padding: 48px 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .stamp svg { animation: none; opacity: 1; transform: rotate(-4deg); }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header class="rule-head">
+    <div class="head-brand">
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+          <path d="M4 12h16a8 8 0 0 1-8 8 8 8 0 0 1-8-8Z" />
+          <path d="M9 8c0-1.4 1.2-1.8 1.2-3.2M13 8c0-1.4 1.2-1.8 1.2-3.2" opacity=".8" />
+        </svg>
+      </span>
+      <b>校园点餐 · 管理端</b>
+      <span class="mono">OPERATIONS CONSOLE</span>
+    </div>
+    <div class="head-meta mono">
+      <span>内部系统</span><i aria-hidden="true"></i>
+      <span>仅限授权账号</span><i aria-hidden="true"></i>
+      <span class="dot">●</span>
+      <span>SECURE</span>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="form-col">
+      <p class="overline mono">SIGN IN · 岗位登录</p>
+      <h1>管理端登录</h1>
+      <p class="sub">使用运营账号进入对应岗位的工作区。角色权限由服务端判定，不在前端切换。</p>
+
+      <form novalidate>
+        <div class="field">
+          <div class="field-label"><label for="account">用户号或邮箱</label></div>
+          <div class="line">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <circle cx="12" cy="8" r="3.4" /><path d="M5 20c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4" />
+            </svg>
+            <input id="account" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="十位用户号或邮箱" />
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-label"><label for="password">密码</label></div>
+          <div class="line">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <rect x="4.5" y="10" width="15" height="10" rx="2.4" /><path d="M8 10V7.4a4 4 0 0 1 8 0V10" />
+            </svg>
+            <input id="password" type="password" autocomplete="current-password" maxlength="64" placeholder="请输入登录密码" />
+            <button class="eye" type="button" aria-label="显示密码">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.5 12S6 5.4 12 5.4 21.5 12 21.5 12 18 18.6 12 18.6 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="2.9" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="captcha-row">
+          <div class="field">
+            <div class="field-label"><label for="captcha">图形验证码</label><span class="field-note">点击图片更换</span></div>
+            <div class="line">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <rect x="3.5" y="4.5" width="7" height="7" rx="1.6" /><rect x="13.5" y="4.5" width="7" height="7" rx="1.6" /><rect x="3.5" y="14.5" width="7" height="5" rx="1.6" />
+              </svg>
+              <input id="captcha" type="text" autocomplete="off" maxlength="8" placeholder="输入图中字符" />
+            </div>
+          </div>
+          <button class="captcha" type="button" aria-label="更换验证码">
+            <svg viewBox="0 0 112 44" role="img" aria-label="验证码示例">
+              <rect width="112" height="44" fill="#f1eee0" />
+              <path d="M4 33c19-14 30 8 50-4s32 2 46-9" stroke="#d6d2bf" stroke-width="1" fill="none" />
+              <path d="M2 12c21 10 32-6 50 4s27 0 46-8" stroke="#ded9c6" stroke-width="1" fill="none" />
+              <g font-family="ui-monospace, Consolas, monospace" font-size="20" font-weight="700" letter-spacing="1">
+                <text x="12" y="30" fill="#0b6b63" transform="rotate(-7 12 30)">7</text>
+                <text x="35" y="32" fill="#8a6a2a" transform="rotate(5 35 32)">K</text>
+                <text x="57" y="29" fill="#1d2a26" transform="rotate(-4 57 29)">9</text>
+                <text x="80" y="32" fill="#0b6b63" transform="rotate(7 80 32)">M</text>
+              </g>
+            </svg>
+          </button>
+        </div>
+
+        <button class="submit" type="submit">
+          登录管理端
+          <span class="r">
+            <kbd>ENTER</kbd>
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3.5 10h12M10.5 5l5 5-5 5" />
+            </svg>
+          </span>
+        </button>
+      </form>
+
+      <p class="form-meta">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+          <circle cx="10" cy="10" r="7.2" /><path d="M10 6.4v4.2M10 13.4v.2" />
+        </svg>
+        <span><b>账号由系统管理员开通。</b>无法登录请联系管理员重置，登录行为会留痕。</span>
+      </p>
+    </section>
+
+    <aside class="plate-col">
+      <i class="corner tl" aria-hidden="true"></i><i class="corner tr" aria-hidden="true"></i>
+      <i class="corner bl" aria-hidden="true"></i><i class="corner br" aria-hidden="true"></i>
+
+      <div class="stamp" aria-hidden="true">
+        <svg viewBox="0 0 400 400">
+          <defs>
+            <path id="ring" d="M200 200m-152 0a152 152 0 1 1 304 0a152 152 0 1 1-304 0" />
+          </defs>
+          <circle cx="200" cy="200" r="176" fill="none" stroke="#b57f24" stroke-width="1.6" opacity=".85" />
+          <circle cx="200" cy="200" r="128" fill="none" stroke="#b57f24" stroke-width="1" opacity=".55" />
+          <circle cx="200" cy="200" r="104" fill="none" stroke="#0b6b63" stroke-width="1" stroke-dasharray="2 6" opacity=".7" />
+          <text fill="#b57f24" font-family="ui-monospace, Consolas, monospace" font-size="13.5" letter-spacing="5" opacity=".9">
+            <textPath href="#ring">校园点餐 · 运营管理 · OPERATIONS CONSOLE · INTERNAL ·</textPath>
+          </text>
+          <g fill="none" stroke="#0b6b63" stroke-linecap="round" transform="translate(200 204)">
+            <!-- 碗身：上沿直线 + 下半圆 -->
+            <path d="M-42 -14h84a42 42 0 0 1-42 42 42 42 0 0 1-42-42Z" stroke-width="4.2" transform="translate(0 -8)" />
+            <!-- 碗足：短横线，让图形明确是餐具而不是表情 -->
+            <path d="M-16 32h32" stroke-width="3.4" opacity=".75" transform="translate(0 -4)" />
+            <!-- 三缕蒸汽：长短不一，向外飘 -->
+            <path d="M-24 -34c-2-5 2-7 0-13M-1 -37c-2-5 2-7 0-13M22 -34c-2-5 2-7 0-13" stroke-width="3.2" opacity=".8" transform="translate(0 -8)" />
+          </g>
+        </svg>
+      </div>
+
+      <div class="ledger">
+        <div class="ledger-head mono">岗位范围<span>SCOPE / 由服务端判定</span></div>
+        <div class="ledger-row">
+          <i class="mono">01</i><b>档口运营</b><p>菜单、接单与出餐</p>
+        </div>
+        <div class="ledger-row">
+          <i class="mono">02</i><b>餐厅运营</b><p>餐厅范围内的经营数据</p>
+        </div>
+        <div class="ledger-row">
+          <i class="mono">03</i><b>平台管理</b><p>账号、配置与全局设置</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="rule-foot mono">
+    <span>档口 / 餐厅 / 平台 — 权限由服务端判定</span>
+    <span class="pager">LOGIN — 01</span>
+  </footer>
+</div>
+</body>
+</html>
