@@ -22,7 +22,26 @@
 2. **二期**：落表 + 只读查询接口。管理端还没有页面，但已经能用接口查。
 3. **三期**：管理端「系统日志」页。
 
-如果将来审计上升为合规硬要求，再把表和消费者整体迁到独立 `audit-service`——**生产者不用改**，因为跨服务契约是 MQ 消息而不是表。
+如果将来审计上升为合规硬要求，再把表和消费者整体迁到独立 `audit-service`——**生产者不用改**，因为跨服务契约是 HTTP 接口而不是表。
+
+### 实施状态（2026-11-30）
+
+已落地的是**基础设施**，不是全部埋点。清单如下：
+
+| 项 | 状态 | 落点 |
+|---|---|---|
+| 建库、建账号、建表 | ✅ | `docs/database/migrations/audit_db/V1__create_management_audit_log.sql` |
+| 事件模型与上报器 | ✅ | `common-web`：`AuditEvent`、`AuditProperties`、`AuditPublisher` |
+| 记录器双写（日志 + 入库） | ✅ | `common-web`：`ManagementAuditLogger` 改造，原有调用点签名不变 |
+| 请求串联标识 | ✅ | `common-web`：`RequestIdFilter`，读 `X-Request-Id`，缺失时生成 |
+| AUDIT 通道分流 | ✅ | 16 个服务各一份 `logback-spring.xml` |
+| 入库与幂等 | ✅ | `statistics-service`：`AuditLogService` + 独立 `auditDataSource` |
+| 接收接口 | ✅ | `POST /internal/audit/events` |
+| 查询接口 | ✅ | `GET /statistics/admin/audit-logs` |
+| 管理端页面 | ✅ | `/audit`，导航归「账号治理」，仅 `SYSTEM_ADMIN` |
+| **全量埋点** | ⏳ **未做** | 目前仍只有原有的 6 处调用会被记录 |
+
+埋点缺口是下一步的主要工作：全平台 143 个写接口、管理类约 40 个，当前只有改角色、启停账号、范围授予/撤销、订单状态推进、取餐核销这 5 类有记录。优先级按 §2 的顺序补：账号与范围 → 商品与档口 → 退款与券 → 评价与工单 → 自助安全操作。
 
 ---
 
@@ -204,7 +223,7 @@ CREATE TABLE IF NOT EXISTS management_audit_log
 - **不用外键**：审计行必须在被审计对象删除后仍然存在（账号注销、档口删除）。
 - **`target_id` 用 VARCHAR 而非 BIGINT**：有些目标是复合键（如 `windowId:productId`）。索引仍然可用。
 - **`actor_role` 存快照**：角色事后会变，审计要保留「当时是什么角色」。
-- **`event_id` 幂等**：MQ 至少一次投递，靠唯一键去重。
+- **`event_id` 幂等**：上报至少一次投递，靠唯一键去重。
 
 ### 5.1.1 为什么单独建 `audit_db`
 
@@ -242,27 +261,37 @@ GRANT INSERT, SELECT ON audit_db.* TO 'audit_writer'@'%';
 - `statistics-service` 增加第二数据源 `auditDataSource`（非 `@Primary`，原 `DataSource` 保持 `@Primary`）。审计表只有一张、无关联查询，**直接上 `JdbcTemplate`，不要再配一套 MyBatis `SqlSessionFactory` + 独立的 `@MapperScan` 包**——后者的配置量和踩坑面是前者的十倍以上。
 - 数据保留：先不写自动清理。等积累到需要时，用只读运维账号按 `occurred_at` 分批归档到冷存储，**不给应用账号删除权**。
 
-> 顺带回答「要不要新建服务」：不需要。库独立、账号独立、服务复用，这三件事不冲突。将来若审计上升为合规硬要求，把表和消费者整体搬进 `audit-service`——**生产者不用改**，因为跨服务契约是 MQ 消息而不是表。
+> 顺带回答「要不要新建服务」：不需要。库独立、账号独立、服务复用，这三件事不冲突。将来若审计上升为合规硬要求，把表和接收端整体搬进 `audit-service`——**生产者不用改**，因为跨服务契约是 HTTP 接口而不是表。
 
 ### 5.2 事件投递
 
-有 MQ 依赖的 10 个服务（user / order / product / coupon / comment / notification / recommendation / search / statistics / stock）直接走 RocketMQ。
+**定稿：统一走 HTTP，不走 MQ。**
 
-**没有 MQ 的四个服务**：`support-service`（工单）、`file-service`（文件删除）、`auth-service`（登录）、`payment-service`。
+原因是全平台 14 个服务里有 4 个（`auth`、`file`、`payment`、`support`）没有 RocketMQ 依赖。走消息会逼出「MQ + HTTP 兜底」两套实现，两条路径的失败模式、重试语义和埋点接入方式都要各维护一份；而审计事件量小、允许秒级延迟，单条 HTTP 路径就能覆盖全部服务。
 
-两条路，建议**先补依赖**：它们和已接入服务用的是同一套 `spring-cloud-stream` 约定，加 binder 配置即可，比再写一套 HTTP 兜底简单。若想压一期的改动面，也可以让 `common-web` 的 `AuditPublisher` 提供 HTTP 兜底实现（调 `statistics-service` 的 `/internal/audit/events`），后续再切 MQ——生产者接口不变。
+具体做法：`common-web` 的 `AuditPublisher` 调 `statistics-service` 的 `POST /internal/audit/events`，用已有的 `internal.scope.token` 校验，不新增密钥。采集地址默认 `http://127.0.0.1:9111/internal/audit/events`，可用 `AUDIT_COLLECTOR_URL` 覆盖。
+
+代价与边界：
+
+- 统计服务不可用时审计进兜底文件，业务不受影响（见 5.3）。生产环境应给该接口配监控。
+- 同一服务的多条事件按发生顺序单线程投递，跨服务不保证全局顺序——审计查询按 `occurred_at` 排序，本来也不依赖投递顺序。
+- 若将来单服务审计量级涨到每秒数百条，再换 MQ 只需替换 `AuditPublisher.deliver`，调用方不用动。
 
 ### 5.3 写入可靠性
 
 ```
-业务方法 → 注解切面 → AuditPublisher
-                        ├─ 本地有界队列（ArrayBlockingQueue，容量 1024）
-                        ├─ 发送成功 → 结束
-                        └─ 队列满 / 发送失败 → 落 logs/audit/pending.log（JSON 行）
-                                                └─ 定时任务每分钟回放，成功即删除
+业务方法 → ManagementAuditLogger.record(...)
+             ├─ AUDIT 日志通道 → logback 分流到 logs/audit/<服务名>-audit.log
+             └─ AuditPublisher.publish(...)
+                  ├─ 本地有界队列（ArrayBlockingQueue，默认 1024）
+                  ├─ 投递成功 → 结束
+                  └─ 队列满 / 投递失败（重试 3 次）→ 落 logs/audit/pending.log（JSON 行）
+                                              └─ 后台线程每 60 秒回放，成功即移除
 ```
 
 明确取舍：**这是 at-least-once，不是 exactly-once**。极端情况下（进程被 kill 且 pending 文件也没写进去）会丢一条。对内部运营审计可以接受；要更强保证得走 outbox 表，成本明显更高，本期不做。
+
+回放挂在投递线程上按间隔触发，不用 `@Scheduled`——全平台并非每个服务都开启了调度，注解在未开启的服务里会静默不生效，那样兜底文件就永远补不出去。
 
 ### 5.4 查询接口
 
@@ -271,11 +300,11 @@ GRANT INSERT, SELECT ON audit_db.* TO 'audit_writer'@'%';
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/statistics/admin/audit-logs` | 分页列表，筛选：`from`/`to`、`actorUserId`、`action`、`targetType`、`targetId`、`outcome`、`keyword` |
-| GET | `/statistics/admin/audit-logs/{auditId}` | 单条详情，含完整 before/after |
+| ~~GET~~ | ~~`/statistics/admin/audit-logs/{auditId}`~~ | 未实现：列表已返回 `beforeState` / `afterState` 原文，页面展开行即可查看，单独详情接口没有额外价值 |
 
 门禁：`@PreAuthorize("hasRole('SYSTEM_ADMIN')")`。**暂不对总经理开放**——审计里含全平台账号变更与资金操作，给了等于给了越权探测地图。若以后要开，只开「与本账号范围相关」的子集，且单独评审。
 
-分页默认 20、上限 100；时间跨度上限 92 天（与报表一致，避免全表扫）。
+分页默认 20、上限 200（服务端强制收敛，防止一次拉全表）。时间跨度**暂不设上限**：查询走 `idx_audit_occurred`，先看真实体量再决定是否需要限制；若单表超过 500 万行，改用按月分区而不是砍查询范围。
 
 ---
 
@@ -295,12 +324,21 @@ export const AUDIT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
 
 ### 6.2 页面结构（`src/pages/audit/AuditLogView.vue`）
 
-- **筛选条**：时间范围（默认近 7 天）、操作人、动作类型、目标类型、结果；动作类型用可搜索下拉，不给自由输入，避免拼错查不到。
-- **列表**：时间 / 操作人（含角色）/ 动作 / 目标 / 结果 / IP。失败行用现有 `--ops-danger` 强调。
-- **详情抽屉**：`before → after` 逐字段 diff，只显示变化项；原始 JSON 折叠在下方，供排障复制。
+**原计划**：筛选条 + 列表 + 详情抽屉（逐字段 diff）+ CSV 导出。
+
+**已实现**：
+
+- **筛选条**：时间范围（`datetime-local`，留空不限）、结果、关键词。不做「动作类型下拉」——动作码分散在十几个服务里，写死列表会随新增动作过时，改用关键词模糊匹配更耐用。
+- **列表**：发生时间 / 操作者（ID + 角色）/ 动作码 / 目标（类型 + ID）/ 结果 / 来源（IP + 请求标识），按发生时间倒序分页。
+- **详情**：行内展开，展示事件标识、请求标识、用户 ID、客户端、错误码，以及变更前后快照的 JSON 原文。
 - **空态与错误态**：复用 `TableState.vue`。
-- **导出**：CSV，上限 5000 行，导出动作本身**也要写一条审计**（`AUDIT_EXPORT`）。
-- 明确标注「审计记录只追加，系统不提供修改或删除入口」——避免有人来问「为什么没有删除按钮」。
+- **说明文字**：明确写出「审计表只追加，服务端没有修改与删除接口，数据库账号也没有对应权限」——避免有人来问「为什么没有删除按钮」。
+
+**与计划的差异（有意为之）**：
+
+- 不做逐字段 diff：`before/after` 是白名单快照，字段少且结构随动作变化，通用 diff 会显示大量无意义噪声，直接看原文更快。
+- 不做 CSV 导出：导出需要额外审计（`AUDIT_EXPORT`）和一次性大查询，等真正有人提出再补，避免先做一套无人使用的权限面。
+- 详情不单独开抽屉：展开行能保留上下文（前后几条记录仍可见），排查「同一个人的连续动作」时更好用。
 
 ---
 
@@ -320,7 +358,7 @@ export const AUDIT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
 
 - [ ] 非 `SYSTEM_ADMIN` 调 `/statistics/admin/audit-logs` 返回 403。
 - [ ] 账号被停用后，其历史审计仍能查到（审计不依赖账号状态）。
-- [ ] 一个管理动作只产生一条审计；MQ 重投不产生重复行（靠 `event_id` 唯一键）。
+- [ ] 一个管理动作只产生一条审计；重复投递不产生重复行（靠 `event_id` 唯一键）。
 - [ ] 审计写入故障时，业务接口仍返回成功，且 `logs/audit/pending.log` 有记录。
 - [ ] `before/after` 中不出现密码、令牌、验证码；手机号邮箱为掩码。
 - [ ] 修改/删除审计行：无接口，直接调也 404/405。
