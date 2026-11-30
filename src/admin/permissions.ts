@@ -112,6 +112,15 @@ export const COUPON_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGER']
 export const ACCOUNT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
 
 /**
+ * 系统日志（审计流水）仅系统管理员可访问。
+ *
+ * 审计含全平台账号变更、范围授予与资金操作，对总经理开放等于给了越权探测地图。
+ * 后端 AdminAuditLogController 使用 {@code hasRole('SYSTEM_ADMIN')}，
+ * 前端隐藏入口不是安全边界。
+ */
+export const AUDIT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
+
+/**
  * 管理范围授予开放给餐厅经理与总经理。
  *
  * 经理只能授予本餐厅及其下属档口，总经理可授任意餐厅；服务端会按操作者范围
@@ -174,6 +183,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '账号管理',
     description: '检索账号，调整角色并启用或禁用账号；改角色会使旧登录令牌立即失效。',
     allowedRoles: ACCOUNT_ALLOWED_ROLES,
+  },
+  {
+    name: 'audit',
+    label: '系统日志',
+    description: '按时间与关键词检索管理操作审计流水，查看变更前后快照；只读，不可修改或删除。',
+    allowedRoles: AUDIT_ALLOWED_ROLES,
   },
   {
     name: 'scopes',
@@ -247,7 +262,7 @@ const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]
     { key: 'data', label: '数据', names: ['stats', 'reports'] },
   ],
   SYSTEM_ADMIN: [
-    { key: 'accounts', label: '账号治理', names: ['accounts'] },
+    { key: 'accounts', label: '账号治理', names: ['accounts', 'audit'] },
     { key: 'content', label: '内容与支持', names: ['announcements', 'tickets'] },
   ],
 }

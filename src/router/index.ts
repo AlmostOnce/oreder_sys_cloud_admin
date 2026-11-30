@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import {
   ACCOUNT_ALLOWED_ROLES,
   ANNOUNCEMENT_ALLOWED_ROLES,
+  AUDIT_ALLOWED_ROLES,
   CATALOG_ALLOWED_ROLES,
   COUPON_ALLOWED_ROLES,
   HOME_ALLOWED_ROLES,
@@ -93,6 +94,12 @@ const router = createRouter({
           name: 'accounts',
           component: () => import('../pages/accounts/AccountsView.vue'),
           meta: { allowedRoles: ACCOUNT_ALLOWED_ROLES },
+        },
+        {
+          path: 'audit',
+          name: 'audit',
+          component: () => import('../pages/audit/AuditLogView.vue'),
+          meta: { allowedRoles: AUDIT_ALLOWED_ROLES },
         },
         {
           path: 'scopes',

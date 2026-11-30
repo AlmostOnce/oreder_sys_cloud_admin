@@ -1,0 +1,89 @@
+import { apiRequest, toQueryString } from './http.ts'
+
+/**
+ * 系统日志（审计流水）的管理端契约。
+ *
+ * 职责：声明审计流水的分页查询参数与返回结构。
+ * 边界：审计只读，本模块不提供任何修改或删除接口；写入由各业务服务在服务端完成，
+ * 管理端只是查看者。前端埋点不可信，也从不作为审计来源。
+ */
+
+/** 审计动作的结果；后端只产生这两个值。 */
+export type AuditOutcome = 'SUCCESS' | 'FAILURE'
+
+/** 一条审计流水，与后端 AuditLogVO 对齐。 */
+export interface AuditLogEntry {
+  auditId: number
+  eventId: string
+  /** 同一次请求的串联标识；网关未透传时为空。 */
+  requestId: string | null
+  /** 服务端时间，形如 2026-11-30T17:30:00.123。 */
+  occurredAt: string
+  serviceName: string
+  actorUserId: number | null
+  /** 动作发生时的角色快照；匿名或无法解析时为 ANONYMOUS。 */
+  actorRole: string
+  action: string
+  targetType: string
+  targetId: string | null
+  outcome: AuditOutcome | string
+  errorCode: string | null
+  /** 变更前快照，JSON 原文；无快照时为 null。 */
+  beforeState: string | null
+  /** 变更后快照，JSON 原文；无快照时为 null。 */
+  afterState: string | null
+  clientIp: string | null
+  userAgent: string | null
+}
+
+/** 审计流水分页结果。 */
+export interface AuditLogPage {
+  records: AuditLogEntry[]
+  total: number
+  page: number
+  size: number
+}
+
+/** 审计查询条件；空值不会拼进查询串。 */
+export interface AuditLogQuery {
+  /** ISO 日期时间，作为发生时间下界（含）。 */
+  from?: string
+  /** ISO 日期时间，作为发生时间上界（不含）。 */
+  to?: string
+  actorUserId?: number | null
+  action?: string
+  targetType?: string
+  targetId?: string
+  outcome?: string
+  keyword?: string
+  page?: number
+  size?: number
+}
+
+/**
+ * 分页读取审计流水。
+ *
+ * 服务端按发生时间倒序返回，并按操作者、动作、目标、结果与关键词过滤；
+ * 每页最多 200 条，超出会被服务端收敛。
+ */
+export function listAuditLogs(
+  query: AuditLogQuery = {},
+  signal?: AbortSignal,
+): Promise<AuditLogPage> {
+  return apiRequest<AuditLogPage>(
+    '/statistics/admin/audit-logs' +
+      toQueryString({
+        from: query.from,
+        to: query.to,
+        actorUserId: query.actorUserId,
+        action: query.action,
+        targetType: query.targetType,
+        targetId: query.targetId,
+        outcome: query.outcome,
+        keyword: query.keyword,
+        page: query.page,
+        size: query.size,
+      }),
+    { signal },
+  )
+}
