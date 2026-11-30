@@ -3,7 +3,7 @@
     <section class="ops-page-heading">
       <div>
         <p class="ops-kicker">授权与边界</p>
-        <h1 id="page-title">数据范围</h1>
+        <h1 id="page-title">管理范围</h1>
         <p class="ops-page-lead">{{ scopeLead }}</p>
       </div>
       <BaseButton
@@ -90,15 +90,15 @@
           </div>
           <p v-if="uuidError" class="ops-field__error" role="alert">{{ uuidError }}</p>
           <p class="scope-hint">
-            用于候选检索尚未覆盖的新员工；用户 UUID 可从账号管理页的接口返回或由系统管理员提供。
+            用于候选检索尚未覆盖的新员工；顾客和系统管理员不能持有管理范围，保存时服务端会拒绝。
           </p>
         </form>
       </section>
 
-      <section class="ops-panel scope-editor" aria-label="数据范围编辑">
+      <section class="ops-panel scope-editor" aria-label="管理范围编辑">
         <div v-if="!selectedUuid" class="scope-state scope-state--empty">
           <h2>先选择一个账号</h2>
-          <p>从左侧检索结果选择，或直接输入用户 UUID。选中后可查看、覆盖或撤销其数据范围。</p>
+          <p>从左侧检索结果选择，或直接输入用户 UUID。选中后可查看、覆盖或撤销其管理范围。</p>
         </div>
 
         <template v-else>
@@ -113,7 +113,7 @@
             </BaseButton>
           </header>
 
-          <div v-if="scopeLoading" class="scope-state" role="status">正在读取数据范围…</div>
+          <div v-if="scopeLoading" class="scope-state" role="status">正在读取管理范围…</div>
           <div v-else-if="scopeError" class="scope-state scope-state--error" role="alert">
             <p>{{ scopeError }}</p>
             <BaseButton variant="neutral" @click="reloadScopes">重新加载</BaseButton>
@@ -125,7 +125,7 @@
                 <span class="scope-block__count">{{ draftScopes.length }} 项</span>
               </div>
               <p v-if="draftScopes.length === 0" class="scope-state">
-                该账号尚未持有任何数据范围，只能按角色访问“本人数据”能力。
+                该账号尚未持有任何管理范围，只能按角色访问“本人数据”能力。
               </p>
               <ul v-else class="scope-chip-list">
                 <li v-for="scope in draftScopes" :key="scopeKey(scope)" class="scope-chip">
@@ -282,7 +282,7 @@ import BaseButton from '../../components/BaseButton.vue'
 import FormField from '../../components/FormField.vue'
 
 /**
- * 数据范围授予页（餐厅经理、总经理）。
+ * 管理范围授予页（餐厅经理、总经理）。
  *
  * 职责：检索候选账号或直接输入 UUID，查看其当前范围，并通过覆盖式保存添加或撤销范围。
  * 边界：经理只能选择本餐厅及其档口，总经理可选择全平台、任意餐厅或档口；服务端会逐项
@@ -294,8 +294,8 @@ const isGeneralManager = computed(() => auth.profile?.roleCode === 'GENERAL_MANA
 
 const scopeLead = computed(() =>
   isGeneralManager.value
-    ? '总经理可授予全平台、任意餐厅或档口范围。保存是覆盖式写入，请先确认账号当前范围。'
-    : '餐厅经理只能授予本餐厅及其下属档口范围。保存是覆盖式写入，超出自身范围的条目会被服务端拒绝。',
+    ? '总经理可授予全平台、任意餐厅或档口的管理范围。保存是覆盖式写入，请先确认账号当前范围。'
+    : '餐厅经理只能授予本餐厅及其下属档口的管理范围。保存是覆盖式写入，超出自身范围的条目会被服务端拒绝。',
 )
 
 const keyword = ref('')
@@ -308,8 +308,8 @@ const candidateHasMore = ref(false)
 
 const candidateLead = computed(() =>
   isGeneralManager.value
-    ? '检索全平台账号；结果按账号创建顺序倒序分页。'
-    : '只显示已在本餐厅或其档口范围内的账号；新员工首次授权请由总经理完成。',
+    ? '只显示可持有管理范围的业务角色：档口负责人、餐厅经理、总经理；结果按账号创建顺序倒序分页。'
+    : '只显示已在本餐厅或其档口范围内、且可持有管理范围的业务角色；新员工首次授权请由总经理完成。',
 )
 
 const uuidInput = ref('')
@@ -403,7 +403,12 @@ async function loadRestaurants(): Promise<void> {
   }
 }
 
-/** 读取档口选项：经理走管理接口，总经理走顾客侧启用档口接口。 */
+/**
+ * 读取档口选项：经理走管理接口，总经理走顾客侧启用档口接口。
+ *
+ * 总经理没有档口管理接口的读权限，后端已对启用档口只读入口显式放行总经理；
+ * 因此这里只依赖该接口返回的启用档口，不自行放宽权限。
+ */
 async function loadWindows(): Promise<void> {
   windowLoading.value = true
   windowError.value = ''
@@ -524,8 +529,8 @@ async function reloadScopes(): Promise<void> {
     savedScopes.value = scopes
     draftScopes.value = scopes.map((scope) => ({ ...scope }))
   } catch (error) {
-    scopeError.value = describeApiError(error, '数据范围读取失败，请稍后重试。', {
-      forbidden: '当前账号没有查看该用户数据范围的权限。',
+    scopeError.value = describeApiError(error, '管理范围读取失败，请稍后重试。', {
+      forbidden: '当前账号没有查看该用户管理范围的权限。',
       notFound: '用户不存在或已停用，请重新检索。',
     })
   } finally {
@@ -601,9 +606,9 @@ async function saveScopes(): Promise<void> {
     const saved = await replaceUserScopes(selectedUuid.value, payload)
     savedScopes.value = saved
     draftScopes.value = saved.map((scope) => ({ ...scope }))
-    notify('数据范围已保存，目标账号的权限缓存已失效。')
+    notify('管理范围已保存，目标账号的权限缓存已失效。')
   } catch (error) {
-    actionError.value = describeApiError(error, '数据范围保存失败，请检查条目后重试。', {
+    actionError.value = describeApiError(error, '管理范围保存失败，请检查条目后重试。', {
       forbidden: '存在超出自身范围或对本人的授权，服务端已拒绝。',
       notFound: '用户不存在或已停用，请重新检索。',
       conflict: '范围已变化，请重新加载后再保存。',
@@ -659,7 +664,7 @@ function roleLabel(roleCode: string): string {
 
 <style scoped>
 /*
- * 数据范围页：左侧候选检索、右侧范围编辑，两列在窄屏自动堆叠。
+ * 管理范围页：左侧候选检索、右侧范围编辑，两列在窄屏自动堆叠。
  * 范围条目使用可移除的胶囊行，保存按钮与脏状态固定在同一底栏，避免误存。
  */
 .scope-layout {

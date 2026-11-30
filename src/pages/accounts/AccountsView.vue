@@ -5,7 +5,7 @@
         <p class="ops-kicker">账号与身份</p>
         <h1 id="page-title">账号管理</h1>
         <p class="ops-page-lead">
-          检索全平台账号，调整技术角色并启用或禁用账号。角色决定“能做什么”，数据范围决定“能看到哪些数据”，两者分开维护。
+          检索全平台账号，调整技术角色并启用或禁用账号。角色决定“能做什么”，管理范围决定“能看到哪些数据”，两者分开维护。
         </p>
       </div>
       <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">

@@ -97,7 +97,7 @@
         <div class="ops-dialog__header">
           <span class="ops-dialog__eyebrow">餐厅档案</span>
           <h2>{{ formTitle }}</h2>
-          <p>保存后服务端会再次检查角色权限和餐厅数据范围。</p>
+          <p>保存后服务端会再次检查角色权限和餐厅管理范围。</p>
         </div>
         <p v-if="formError" class="ops-alert ops-alert--error" role="alert">{{ formError }}</p>
 
@@ -278,7 +278,7 @@ import { useAuthStore } from '../../stores/auth.ts'
 type FormValues = RestaurantSaveRequest
 
 /**
- * 餐厅管理页：按当前账号的数据范围列出餐厅，并支持新建、编辑与停用。
+ * 餐厅管理页：按当前账号的管理范围列出餐厅，并支持新建、编辑与停用。
  *
  * 职责：只做前端展示与输入校验；是否允许写操作、能看到哪些餐厅由服务端判定。
  * 关键约束：
@@ -287,7 +287,7 @@ type FormValues = RestaurantSaveRequest
  * - 并发加载用递增序号丢弃过期响应，避免快速切换时旧响应覆盖新数据。
  */
 const auth = useAuthStore()
-/** 服务端按角色与数据范围过滤后的餐厅列表。 */
+/** 服务端按角色与管理范围过滤后的餐厅列表。 */
 const records = ref<RestaurantAdmin[]>([])
 /** 首次及重试加载进行中，用于展示加载态而非空态。 */
 const loading = ref(true)
@@ -356,7 +356,7 @@ function emptyForm(): FormValues {
   }
 }
 
-/** 读取服务端按当前角色和数据范围过滤后的餐厅列表。 */
+/** 读取服务端按当前角色和管理范围过滤后的餐厅列表。 */
 async function loadRecords(): Promise<void> {
   const currentSequence = ++loadSequence
   loading.value = true

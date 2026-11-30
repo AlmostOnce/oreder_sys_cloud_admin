@@ -297,7 +297,7 @@ async function submitDecision(): Promise<void> {
   } catch (error) {
     decisionError.value = describeApiError(error, '审批提交失败，请稍后重试。', {
       forbidden: '当前账号没有审批这笔退款的权限。',
-      notFound: '退款记录不存在或已不在当前数据范围内。',
+      notFound: '退款记录不存在或已不在当前管理范围内。',
       conflict: '退款状态已变化，请关闭后刷新队列。',
     })
   } finally {

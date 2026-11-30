@@ -416,7 +416,7 @@ const scopeLead = computed(() => {
   if (auth.profile?.roleCode === 'SYSTEM_ADMIN')
     return '处理软件问题工单；用餐问题由餐厅经理与总经理负责。'
   if (auth.profile?.roleCode === 'RESTAURANT_MANAGER') return '处理本餐厅范围内的用餐问题工单。'
-  return '查看并处理全平台工单；可见范围由当前数据范围决定。'
+  return '查看并处理全平台工单；可见范围由当前管理范围决定。'
 })
 
 const emptyTitle = computed(() =>
@@ -527,7 +527,7 @@ async function fetchDetail(): Promise<void> {
   } catch (error) {
     detailError.value = describeApiError(error, '工单详情加载失败，请稍后重试。', {
       forbidden: '当前账号没有查看这条工单的权限。',
-      notFound: '工单不存在或已不在当前数据范围内。',
+      notFound: '工单不存在或已不在当前管理范围内。',
     })
   } finally {
     detailLoading.value = false
@@ -576,7 +576,7 @@ async function acceptTicket(): Promise<void> {
   } catch (error) {
     actionError.value = describeApiError(error, '受理失败，请稍后重试。', {
       forbidden: '当前账号没有受理这条工单的权限。',
-      notFound: '工单不存在或已不在当前数据范围内。',
+      notFound: '工单不存在或已不在当前管理范围内。',
       conflict: '工单状态已变化，请关闭后刷新队列。',
     })
   } finally {
@@ -603,7 +603,7 @@ async function submitReply(): Promise<void> {
   } catch (error) {
     replyError.value = describeApiError(error, '回复提交失败，请稍后重试。', {
       forbidden: '当前账号没有回复这条工单的权限。',
-      notFound: '工单不存在或已不在当前数据范围内。',
+      notFound: '工单不存在或已不在当前管理范围内。',
       conflict: '只有处理中的工单可以回复，请刷新后重试。',
     })
   } finally {
@@ -630,7 +630,7 @@ async function submitNote(): Promise<void> {
   } catch (error) {
     noteError.value = describeApiError(error, '备注保存失败，请稍后重试。', {
       forbidden: '当前账号没有为该工单添加备注的权限。',
-      notFound: '工单不存在或已不在当前数据范围内。',
+      notFound: '工单不存在或已不在当前管理范围内。',
       conflict: '只有处理中的工单可以添加备注，请刷新后重试。',
     })
   } finally {
@@ -657,7 +657,7 @@ async function confirmClose(): Promise<void> {
   } catch (error) {
     closeError.value = describeApiError(error, '关闭失败，请稍后重试。', {
       forbidden: '当前账号没有关闭这条工单的权限。',
-      notFound: '工单不存在或已不在当前数据范围内。',
+      notFound: '工单不存在或已不在当前管理范围内。',
       conflict: '工单状态已变化，请关闭后刷新。',
     })
   } finally {

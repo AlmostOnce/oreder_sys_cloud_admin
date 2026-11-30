@@ -123,8 +123,9 @@ export function getWindowRating(windowId: number, signal?: AbortSignal): Promise
 /**
  * 读取顾客侧启用档口列表。
  *
- * 总经理没有档口管理接口的访问权，评价页用它获取全平台可评价档口；
- * 该列表只包含启用中的档口，已停用档口的评价暂不在管理端展示。
+ * 总经理没有档口管理接口的访问权，管理端的评价、管理范围与优惠券页用它获取
+ * 全平台启用中的档口；后端对该只读入口显式放行总经理，但仍只返回轻量摘要。
+ * 已停用档口不在列表中，因此停用档口的评价暂不在管理端展示。
  */
 export function listBrowseWindows(signal?: AbortSignal): Promise<BrowseWindow[]> {
   return apiRequest<BrowseWindow[]>('/products/windows', { signal })

@@ -5,7 +5,7 @@
         <p class="ops-kicker">经营概览</p>
         <h1 id="page-title">经营报表</h1>
         <p class="ops-page-lead">
-          按当前账号的数据范围汇总已支付订单的销售额、订单数、客单价与菜品份数。金额与指标全部由服务端计算，页面只做展示和时间筛选。
+          按当前账号的管理范围汇总已支付订单的销售额、订单数、客单价与菜品份数。金额与指标全部由统计服务计算，页面只做展示和时间筛选。
         </p>
       </div>
       <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="loadReport">
@@ -67,7 +67,7 @@
         :error="''"
         :empty="(report?.windows.length ?? 0) === 0"
         empty-title="区间内没有成交"
-        empty-description="可以扩大日期范围或确认学生支付后订单是否已进入订单服务。"
+        empty-description="可以扩大日期范围或确认学生支付后订单是否已进入统计服务。"
         @retry="loadReport"
       >
         <div class="ops-table-scroll" tabindex="0" aria-label="分档口经营明细，可横向滚动">
@@ -119,7 +119,7 @@ import TableState from '../../components/TableState.vue'
 /**
  * 经营报表页（档口负责人、餐厅经理、总经理）。
  *
- * 职责：选择日期区间，展示服务端按当前数据范围聚合的销售额、订单数、客单价与份数。
+ * 职责：选择日期区间，展示服务端按当前管理范围聚合的销售额、订单数、客单价与份数。
  * 边界：页面不传档口范围，也不根据明细重算总额；范围完全由服务端从操作者快照解析。
  * 单均份数与平均单价仅对服务端已返回的聚合值做除法展示，保留两位小数。
  */

@@ -468,7 +468,7 @@ import { ApiError } from '../../auth/errors.ts'
  * 档口菜单管理页：维护指定档口下的分类、菜品，并替换档口与菜品图片。
  *
  * 职责：路由参数决定操作对象；页面负责展示、表单校验与上传流程编排，
- * 数据范围与写权限仍由服务端按角色逐个接口校验。
+ * 管理范围与写权限仍由服务端按角色逐个接口校验。
  * 关键约束：
  * - 分类与菜品接口都返回数组，没有分页字段，因此本页不做分页；
  * - 图片替换是“先上传、再绑定”的两步写操作：绑定失败时必须区分“确定未绑定”和“结果未知”，
@@ -579,7 +579,7 @@ async function loadRecords(): Promise<void> {
     if (currentSequence !== loadSequence) return
     const selectedWindow = windows.find((item) => item.windowId === currentWindowId)
     if (!selectedWindow) {
-      throw new Error('未找到当前账号可管理的档口，或该档口已不在你的数据范围内。')
+      throw new Error('未找到当前账号可管理的档口，或该档口已不在你的管理范围内。')
     }
     const [categoryRows, productRows] = await Promise.all([
       listCategories(currentWindowId),

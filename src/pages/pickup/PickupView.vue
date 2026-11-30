@@ -12,7 +12,7 @@
       <div class="pickup-panel__intro">
         <p class="ops-kicker">窗口操作</p>
         <h2 id="pickup-form-title">核对取餐码</h2>
-        <p>仅可核销当前账号数据范围内的待取货订单，其他窗口的订单会提示取餐码无效。</p>
+        <p>仅可核销当前账号管理范围内的待取货订单，其他窗口的订单会提示取餐码无效。</p>
       </div>
 
       <form class="pickup-form" novalidate @submit.prevent="askVerify">

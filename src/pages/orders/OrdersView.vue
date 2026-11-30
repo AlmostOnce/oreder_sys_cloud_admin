@@ -176,7 +176,7 @@ import TableState from '../../components/TableState.vue'
  * 订单工作台（档口负责人、餐厅经理）。
  *
  * 职责：选择档口后查看订单队列，按合法顺序推进“已支付 → 制作中 → 待取货”。
- * 边界：取餐完成必须走取餐核销接口，本页不提供“标记已完成”；档口数据范围由服务端
+ * 边界：取餐完成必须走取餐核销接口，本页不提供“标记已完成”；档口管理范围由服务端
  * 再次校验。状态推进成功后使用服务端返回的状态更新当前行，避免乐观写入错误状态。
  */
 const windows = ref<WindowAdmin[]>([])
@@ -259,7 +259,7 @@ async function reload(): Promise<void> {
   } catch (error) {
     loadError.value = describeApiError(error, '订单队列加载失败，请稍后重试。', {
       forbidden: '当前账号没有查看该档口订单的权限。',
-      notFound: '档口不存在或不在当前账号的数据范围内。',
+      notFound: '档口不存在或不在当前账号的管理范围内。',
     })
   } finally {
     loading.value = false
