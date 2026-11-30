@@ -34,14 +34,62 @@
 | 事件模型与上报器 | ✅ | `common-web`：`AuditEvent`、`AuditProperties`、`AuditPublisher` |
 | 记录器双写（日志 + 入库） | ✅ | `common-web`：`ManagementAuditLogger` 改造，原有调用点签名不变 |
 | 请求串联标识 | ✅ | `common-web`：`RequestIdFilter`，读 `X-Request-Id`，缺失时生成 |
-| AUDIT 通道分流 | ✅ | 16 个服务各一份 `logback-spring.xml` |
+| AUDIT 通道分流 | ✅ | `common-web` 的 `audit-logback.xml`，各服务 4 行 include 引用 |
 | 入库与幂等 | ✅ | `statistics-service`：`AuditLogService` + 独立 `auditDataSource` |
-| 接收接口 | ✅ | `POST /internal/audit/events` |
+| 接收接口 | ⛔ 已删除 | 原 `POST /internal/audit/events`，v2 改走 RocketMQ 消费 |
 | 查询接口 | ✅ | `GET /statistics/admin/audit-logs` |
 | 管理端页面 | ✅ | `/audit`，导航归「账号治理」，仅 `SYSTEM_ADMIN` |
 | **全量埋点** | ⏳ **未做** | 目前仍只有原有的 6 处调用会被记录 |
 
 埋点缺口是下一步的主要工作：全平台 143 个写接口、管理类约 40 个，当前只有改角色、启停账号、范围授予/撤销、订单状态推进、取餐核销这 5 类有记录。优先级按 §2 的顺序补：账号与范围 → 商品与档口 → 退款与券 → 评价与工单 → 自助安全操作。
+
+### v2 重构方案（2026-11-30 复盘并已实施）
+
+对已落地实现的复查结论：**管道选型错了，埋点缺口也没补**。五个问题按严重度排列：
+
+1. **埋点没有扩大**。40 个管理类写接口依旧无审计，管道建好了但「水龙头」还是原来的 6 处——溯源问题本身没解决。
+2. **审计可能拖慢业务请求**。`AuditPublisher.publish` 在业务线程执行；队列（1024）满后走 `appendFallback`，它是「读整个 pending.log（最多 5000 行）+ 全量重写」，一次 O(n) 磁盘操作直接挂在管理员的请求上。
+3. **兜底文件是假 at-least-once**。超 5000 行丢最旧、静默丢失；实例磁盘损坏即全部丢失。接收端宕机期间，单线程逐条 HTTP × 3 次重试 × 2 秒超时，积压按小时计。
+4. **AUDIT 日志通道被污染**。`AuditPublisher` 的传输告警（队列满、投递失败、兜底失败）也写 `getLogger("AUDIT")`，与审计事实混在同一个文件，翻审计时一半是运维噪声。
+5. **requestId 断链 + 16 份 logback 拷贝**。网关是 WebFlux，用不了 servlet 版 `RequestIdFilter`，`X-Request-Id` 到第一个业务服务才生成、内部调用也不透传，跨服务对不上；16 份相同的 `logback-spring.xml` 改一处要动 16 个文件。
+
+**根因**：v1 以「auth、file、payment、support 四个服务没有 RocketMQ 依赖」为由选了 HTTP 逐条上报，并手写了队列 / 重试 / 兜底文件 / 回放共约 380 行——等于手写了一个劣化版 MQ。走 MQ 同样只有一套实现（`StreamBridge.send` 一行），成本只是 4 个 pom 补 binder 依赖，理由不成立。
+
+**重构三步**（管理端零改动，查询接口与页面不动）：
+
+| 步骤 | 内容 | 删除 | 新增 |
+|---|---|---|---|
+| ① 埋点注解化 | `@Audited(action, targetType, targetIdSpEL)` 注解 + common-web 环绕切面；身份、结果、errorCode、requestId、IP/UA 的采集逻辑全部进切面，业务方法一行不写；约 40 个管理写接口加注解 | — | `Audited` + `AuditAspect`（约 200 行）；现有 6 处手写调用签名保持不变 |
+| ② 传输换 MQ | 发送改为 `StreamBridge.send("auditEvents-out-0", event)`；statistics-service 照 `SalesStatisticsMessaging` 范式新增消费者，落库走现有 `AuditLogServiceImpl`（`event_id` 幂等已就绪）；缺 MQ 的服务补 binder 依赖；切换完成后删 HTTP 接收接口 | `AuditPublisher` 的队列 / 重试 / 兜底 / 回放（约 380 行）、`AuditIngestController` | 消费者（约 80 行）、各 pom 一行依赖 + binder 配置 |
+| ③ 日志收敛 | common-web 放一份 `audit-logback.xml`，各服务 logback 缩成一行 `<include>`；传输告警改走独立 `AUDIT_TRANSPORT` logger | 16 份完整拷贝 | 1 份 include + 16 个 4 行文件 |
+
+**可选二期**（主线跑通后再评估）：
+- **outbox 表**：真要一条不丢，各业务库事务内插 outbox 行、relay 转发——平台已有此模式；审计量小，broker 持久化 + 消费重试对内部运营审计已够。
+- **网关边缘生成 requestId**：WebFlux `GlobalFilter` 生成 `X-Request-Id` + 内部调用透传，改动面较大，放最后。
+
+#### 实施结果
+
+- **埋点**：`@Audited` 新增 `roles` 属性，只在指定角色操作时记录——评价修改一类接口学生本人也能调，
+  不设限会把审计表刷满。已标注 5 个服务共 24 个写接口：
+
+  | 服务 | 动作 |
+  |---|---|
+  | product | 窗口/分类/菜品增改停 9 个、餐厅增改停与门面图 4 个、窗口图与菜品图 3 个、规格替换 1 个、公告增改/发布/下线 4 个 |
+  | order | 退款审批 1 个 |
+  | coupon | 模板创建/发布/停领/停用 4 个 |
+  | comment | 菜品评价改删、店铺评价改删、评论屏蔽 5 个（带角色限制） |
+  | support | 工单受理/回复/内部备注/关闭 4 个 |
+
+- **传输**：`AuditPublisher` 从 380 行降到约 130 行，队列、重试、兜底文件、回放全部删除；
+  绑定配置放在 common-web 的 `audit-mq.yml`，各服务 `spring.config.import` 一行引入。
+  不写 `output-bindings`，让 `StreamBridge` 在首次发送时惰性建绑定——不审计的服务不会连 Broker。
+- **依赖**：实际缺 MQ 的是 5 个服务（`auth`、`cart`、`file`、`payment`、`support`），不是原估的 4 个；
+  `cart-service` 虽然不做管理审计，但 `ManagementAuditLogger` 需要 `AuditPublisher`，所以一并补上。
+- **日志**：15 个服务（网关不依赖 common-web，保留独立配置）的 `logback-spring.xml` 缩成 4 行 include。
+- **降级**：投递失败不再重试三次，直接写 `AUDIT` 通道的 `audit-undelivered {JSON}`，事实不丢、业务不卡。
+- **验证**：未执行 Maven。用 javac + 各模块 `startup-classpath.txt` 离线编译了 common-web、
+  statistics、order、product、comment、coupon、support 七个模块，全部通过。
+- **仍缺**：自助安全操作（改密码、换绑邮箱、注销账号、支付密码重置）尚未埋点，属下一批。
 
 ---
 
