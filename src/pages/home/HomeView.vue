@@ -5,13 +5,47 @@
         <p class="ops-kicker">校园食堂 · 运营后台</p>
         <h1 id="page-title">运营工作台</h1>
         <p class="ops-page-lead">
-          你好，{{ auth.profile?.username }}。以下入口由当前岗位的数据范围决定。
+          你好，{{ auth.profile?.username }}。以下入口由当前岗位的管理范围决定。
         </p>
       </div>
       <span class="ops-identity-chip">
         <span class="ops-identity-chip__dot" aria-hidden="true"></span>
         {{ roleName }}
       </span>
+    </section>
+
+    <section
+      v-if="primaryTasks.length"
+      class="ops-home__section ops-home__primary"
+      aria-labelledby="primary-tasks-title"
+    >
+      <div class="ops-section-heading">
+        <div>
+          <p class="ops-kicker">按岗位排序</p>
+          <h2 id="primary-tasks-title">常用任务</h2>
+        </div>
+        <span class="ops-section-heading__count">进入后仍按管理范围校验</span>
+      </div>
+
+      <div class="ops-panel ops-task-strip">
+        <RouterLink
+          v-for="(task, index) in primaryTasks"
+          :key="task.name"
+          class="ops-task"
+          :to="{ name: task.name }"
+        >
+          <span class="ops-task__index" aria-hidden="true">
+            {{ String(index + 1).padStart(2, '0') }}
+          </span>
+          <span class="ops-task__body">
+            <span class="ops-task__label">{{ task.label }}</span>
+            <span class="ops-task__description">{{ task.description }}</span>
+          </span>
+          <svg class="ops-task__arrow" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" />
+          </svg>
+        </RouterLink>
+      </div>
     </section>
 
     <section class="ops-home__section" aria-labelledby="available-tools-title">
@@ -49,7 +83,7 @@
       <div v-else class="ops-panel ops-empty-capability" role="status">
         <span class="ops-state-rule" aria-hidden="true"></span>
         <h3>当前角色暂无可用的业务管理入口</h3>
-        <p>可用功能由后端角色和数据范围决定；如果你认为这是配置问题，请联系系统管理员。</p>
+        <p>可用功能由后端角色和管理范围决定；如果你认为这是配置问题，请联系系统管理员。</p>
       </div>
     </section>
 
@@ -64,7 +98,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { navigationForRole } from '../../admin/permissions.ts'
+import { navigationForRole, primaryTasksForRole } from '../../admin/permissions.ts'
 import { roleLabel } from '../../auth/policy.ts'
 import { useAuthStore } from '../../stores/auth.ts'
 
@@ -72,7 +106,7 @@ import { useAuthStore } from '../../stores/auth.ts'
  * 工作台页：把当前角色真正可用的导航入口以清单形式列出。
  *
  * 入口完全由 permissions.ts 的角色矩阵派生，不展示后端尚未提供的功能占位卡，
- * 避免用户点击后进入空页面；具体数据范围仍由服务端逐个接口校验。
+ * 避免用户点击后进入空页面；具体管理范围仍由服务端逐个接口校验。
  * 页面标题使用工作台语境，不在标题里寒暄；账号问候降级为导语，保持信息层级稳定。
  */
 const auth = useAuthStore()
@@ -80,6 +114,13 @@ const auth = useAuthStore()
 const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
 /** 当前角色可见的业务模块入口；为空表示该角色没有可操作模块。 */
 const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
+/**
+ * 常用任务：按岗位当天优先事项排序，最多三个。
+ *
+ * 数据仍来自同一份导航矩阵，只调整顺序，不新增后端未提供的快捷操作；
+ * 角色无可用入口时返回空数组，模板直接不渲染该区块。
+ */
+const primaryTasks = computed(() => primaryTasksForRole(auth.profile?.roleCode))
 </script>
 
 <style scoped>
@@ -115,6 +156,83 @@ const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
 
 .ops-home__section {
   margin-top: 40px;
+}
+
+/* 常用任务紧跟页头，页头已有下边距，这里不再叠加顶部间距。 */
+.ops-home__primary {
+  margin-top: 0;
+}
+
+/*
+ * 常用任务用一条横向清单，而不是三张等权卡片：
+ * 同一块面板内用发丝线分隔，悬停才出现底色，保持工作台的安静层次。
+ */
+.ops-task-strip {
+  display: grid;
+  /* 任务不足三项时（如系统管理员）自动均分剩余宽度，不留下空白列。 */
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  overflow: hidden;
+}
+
+.ops-task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 16px 18px;
+  border-left: 1px solid var(--ops-border-soft);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 140ms ease;
+}
+
+.ops-task:first-child {
+  border-left: 0;
+}
+
+.ops-task:hover {
+  background: var(--ops-surface-sunken);
+}
+
+.ops-task__index {
+  color: var(--ops-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.9;
+}
+
+.ops-task__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ops-task__label {
+  color: var(--ops-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ops-task__description {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ops-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ops-task__arrow {
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  fill: none;
+  stroke: var(--ops-primary);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
 .ops-section-heading {
@@ -251,6 +369,25 @@ const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
 @media (max-width: 760px) {
   .ops-home__section {
     margin-top: 32px;
+  }
+
+  .ops-home__primary {
+    margin-top: 0;
+  }
+
+  /* 窄屏改为纵向清单，分隔线从左侧转到顶部，避免三项被压成过窄的列。 */
+  .ops-task-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .ops-task {
+    border-top: 1px solid var(--ops-border-soft);
+    border-left: 0;
+    padding: 14px 16px;
+  }
+
+  .ops-task:first-child {
+    border-top: 0;
   }
 
   .ops-workspace-row {

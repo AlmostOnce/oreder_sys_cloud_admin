@@ -20,29 +20,31 @@
         <span class="ops-brand__copy">校园点餐<small>运营管理端</small></span>
       </RouterLink>
 
-      <div class="ops-sidebar__caption">工作区</div>
       <nav class="ops-navigation" aria-label="运营管理">
         <RouterLink class="ops-nav-link" :to="{ name: 'home' }" exact-active-class="is-active">
           <span>运营概览</span>
         </RouterLink>
-        <RouterLink
-          v-for="item in navigation"
-          :key="item.name"
-          class="ops-nav-link"
-          :to="{ name: item.name }"
-          :class="{
-            'is-active':
-              item.name === route.name ||
-              (route.name === 'window-catalog' && item.name === 'windows'),
-          }"
-        >
-          <span>{{ item.label }}</span>
-        </RouterLink>
+        <div v-for="group in navigationGroups" :key="group.key" class="ops-nav-group">
+          <div class="ops-sidebar__caption">{{ group.label }}</div>
+          <RouterLink
+            v-for="item in group.items"
+            :key="item.name"
+            class="ops-nav-link"
+            :to="{ name: item.name }"
+            :class="{
+              'is-active':
+                item.name === route.name ||
+                (route.name === 'window-catalog' && item.name === 'windows'),
+            }"
+          >
+            <span>{{ item.label }}</span>
+          </RouterLink>
+        </div>
       </nav>
 
       <div class="ops-sidebar__bottom">
         <span class="ops-sidebar__rule"></span>
-        <p>角色和数据范围由业务服务校验。</p>
+        <p>角色和管理范围由业务服务校验。</p>
         <span class="ops-sidebar__edition">运营管理端 <i>·</i> 内部系统</span>
       </div>
     </aside>
@@ -101,7 +103,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { navigationForRole, pageTitle } from '../admin/permissions.ts'
+import { navigationGroupsForRole, pageTitle } from '../admin/permissions.ts'
 import { roleLabel } from '../auth/policy.ts'
 import { useAuthStore } from '../stores/auth.ts'
 import BaseButton from '../components/BaseButton.vue'
@@ -110,7 +112,7 @@ import BaseButton from '../components/BaseButton.vue'
  * 管理端布局壳：侧栏导航 + 顶栏账号菜单 + 子路由出口。
  *
  * 职责：只负责导航展示与移动端开合交互，不做判权；
- * 侧栏条目由 permissions.ts 的角色矩阵派生，数据范围仍由服务端逐个接口校验。
+ * 侧栏条目由 permissions.ts 的角色矩阵派生，管理范围仍由服务端逐个接口校验。
  * 输入：登录资料来自 Pinia，路由名称决定高亮项与顶栏标题。
  */
 const auth = useAuthStore()
@@ -126,8 +128,8 @@ const navigationButton = ref<HTMLButtonElement | null>(null)
 const sidebarElement = ref<HTMLElement | null>(null)
 /** 当前角色中文名，仅用于展示，不参与判权。 */
 const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
-/** 当前角色可见的导航项；空数组表示该角色没有任何业务入口。 */
-const navigation = computed(() => navigationForRole(auth.profile?.roleCode))
+/** 当前角色可见的导航分组；空数组表示该角色没有任何业务入口。 */
+const navigationGroups = computed(() => navigationGroupsForRole(auth.profile?.roleCode))
 /** 顶栏标题；未匹配到业务页面时回退为“运营概览”。 */
 const title = computed(() => pageTitle(route.name))
 /** 账号头像占位字符：取用户名首字母，取不到时用“管”兜底。 */

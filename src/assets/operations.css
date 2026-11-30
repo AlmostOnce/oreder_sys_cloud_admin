@@ -104,7 +104,28 @@
 
 .ops-navigation {
   display: grid;
+  min-height: 0;
+  flex: 1 1 auto;
+  align-content: start;
   gap: 2px;
+  overflow-y: auto;
+  scrollbar-color: var(--ops-nav-line) transparent;
+  scrollbar-width: thin;
+}
+
+/* 分组把同一职责的入口收在一起；组间距大于组内行距，让侧栏读成几块而不是一条长清单。 */
+.ops-nav-group {
+  display: grid;
+  gap: 2px;
+}
+
+.ops-navigation::-webkit-scrollbar {
+  width: 4px;
+}
+
+.ops-navigation::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--ops-nav-line);
 }
 
 .ops-nav-link {

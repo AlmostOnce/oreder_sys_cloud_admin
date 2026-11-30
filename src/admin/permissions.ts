@@ -25,7 +25,7 @@ export const PICKUP_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER', 'RES
  * 订单工作台允许档口负责人与餐厅经理访问。
  *
  * 与订单服务 `GET /orders/admin/queue` 及状态推进接口一致；具体看到哪个档口的订单
- * 由服务端按数据范围校验，前端只负责选择自己范围内的档口。
+ * 由服务端按管理范围校验，前端只负责选择自己范围内的档口。
  */
 export const ORDER_QUEUE_ALLOWED_ROLES: readonly AdminRole[] = [
   'STALL_MANAGER',
@@ -65,7 +65,7 @@ export const REFUND_ALLOWED_ROLES: readonly AdminRole[] = [
 /**
  * 首页公告管理允许的角色。
  *
- * 公告是全平台内容，不属于某个餐厅的数据范围，因此只放行总经理与系统管理员；
+ * 公告是全平台内容，不属于某个餐厅的管理范围，因此只放行总经理与系统管理员；
  * 餐厅经理维护的 restaurants.notice 是餐厅简介，不是首页公告。
  */
 export const ANNOUNCEMENT_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGER', 'SYSTEM_ADMIN']
@@ -74,7 +74,7 @@ export const ANNOUNCEMENT_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGE
  * 评价管理允许的角色。
  *
  * 档口负责人、餐厅经理与总经理都可以查看并回复评价；具体能管理哪些档口
- * 由评论服务按数据范围校验，系统管理员不参与业务评价管理。
+ * 由评论服务按管理范围校验，系统管理员不参与业务评价管理。
  */
 export const REVIEW_ALLOWED_ROLES: readonly AdminRole[] = [
   'STALL_MANAGER',
@@ -98,7 +98,7 @@ export const TICKET_ALLOWED_ROLES: readonly AdminRole[] = [
  * 平台优惠券模板仅总经理可管理。
  *
  * 券由平台预算承担并面向全校发放，不属于餐厅或档口的经营范围；
- * 服务端仍会复核平台数据范围，前端只负责隐藏入口。
+ * 服务端仍会复核平台管理范围，前端只负责隐藏入口。
  */
 export const COUPON_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGER']
 
@@ -112,7 +112,7 @@ export const COUPON_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGER']
 export const ACCOUNT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
 
 /**
- * 数据范围授予开放给餐厅经理与总经理。
+ * 管理范围授予开放给餐厅经理与总经理。
  *
  * 经理只能授予本餐厅及其下属档口，总经理可授任意餐厅；服务端会按操作者范围
  * 逐项复核，越权返回 403。系统管理员与档口负责人不参与范围分配。
@@ -177,14 +177,14 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   },
   {
     name: 'scopes',
-    label: '数据范围',
-    description: '为运营账号授予或撤销餐厅、档口范围，决定其能看到哪些业务数据。',
+    label: '管理范围',
+    description: '为运营账号授予或撤销餐厅、档口管理范围，决定其能看到哪些业务数据。',
     allowedRoles: SCOPE_ALLOWED_ROLES,
   },
   {
     name: 'reports',
     label: '经营报表',
-    description: '按数据范围查看销售额、订单数、客单价与菜品份数，支持时间筛选。',
+    description: '按管理范围查看销售额、订单数、客单价与菜品份数，支持时间筛选。',
     allowedRoles: REPORT_ALLOWED_ROLES,
   },
   {
@@ -201,7 +201,71 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   },
 ]
 
-/** 菜单与档口共用同一组角色边界，后端仍会再次校验具体数据范围。 */
+/** 侧栏分组：只描述“显示顺序与分组标题”，不复制 allowedRoles 权限。 */
+export interface AdminNavigationGroup {
+  key: string
+  label: string
+  items: AdminNavigationItem[]
+}
+
+/** 单个角色的分组布局；names 只引用 ADMIN_NAVIGATION 的 name，权限仍由 allowedRoles 决定。 */
+interface NavigationLayoutGroup {
+  key: string
+  label: string
+  names: readonly string[]
+}
+
+/**
+ * 四种运营角色的侧栏分组顺序。
+ *
+ * 设计原因：不同岗位每天处理的任务不同，平铺清单会让档口负责人先看到“餐厅管理”这类无权项；
+ * 这里只调整顺序与标题，能否显示仍由 navigationForRole 按 allowedRoles 过滤，避免权限配置分叉。
+ * 未出现在布局里的已授权页面会落到“其他”分组，防止后续新增页面时被静默隐藏。
+ */
+const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]> = {
+  STALL_MANAGER: [
+    { key: 'work', label: '今日工作', names: ['orders', 'pickup', 'refunds'] },
+    { key: 'catalog', label: '商品', names: ['windows'] },
+    { key: 'feedback', label: '反馈', names: ['reviews'] },
+    { key: 'data', label: '数据', names: ['reports'] },
+  ],
+  RESTAURANT_MANAGER: [
+    { key: 'fulfillment', label: '履约', names: ['orders', 'pickup', 'refunds'] },
+    { key: 'store', label: '门店与商品', names: ['restaurants', 'windows'] },
+    { key: 'feedback', label: '反馈', names: ['reviews', 'tickets'] },
+    { key: 'authorization', label: '授权', names: ['scopes'] },
+    { key: 'data', label: '数据', names: ['stats', 'reports'] },
+  ],
+  GENERAL_MANAGER: [
+    {
+      key: 'governance',
+      label: '平台治理',
+      names: ['restaurants', 'refunds', 'reviews', 'tickets'],
+    },
+    { key: 'marketing', label: '营销与内容', names: ['coupons', 'announcements'] },
+    { key: 'authorization', label: '授权', names: ['scopes'] },
+    { key: 'data', label: '数据', names: ['stats', 'reports'] },
+  ],
+  SYSTEM_ADMIN: [
+    { key: 'accounts', label: '账号治理', names: ['accounts'] },
+    { key: 'content', label: '内容与支持', names: ['announcements', 'tickets'] },
+  ],
+}
+
+/**
+ * 各角色工作台的“常用任务”优先顺序。
+ *
+ * 这里只给页面名称，最终仍通过 navigationForRole 过滤，因此不会出现“写了名称但角色无权”的入口；
+ * 顺序体现岗位当天优先处理的事：档口先制作与核销，餐厅经理先处理退款与工单，总经理先看争议与反馈。
+ */
+const HOME_TASK_NAMES: Record<AdminRole, readonly string[]> = {
+  STALL_MANAGER: ['orders', 'pickup', 'refunds'],
+  RESTAURANT_MANAGER: ['refunds', 'tickets', 'orders'],
+  GENERAL_MANAGER: ['refunds', 'reviews', 'tickets'],
+  SYSTEM_ADMIN: ['accounts', 'tickets'],
+}
+
+/** 菜单与档口共用同一组角色边界，后端仍会再次校验具体管理范围。 */
 export const CATALOG_ALLOWED_ROLES = WINDOW_ALLOWED_ROLES
 
 /** 所有运营人员可以进入首页，具体业务操作由业务服务授权。 */
@@ -237,6 +301,64 @@ export function roleCanAccess(
 /** 返回角色可以访问的真实导航入口，不提供暂缺后端支持的伪页面。 */
 export function navigationForRole(roleCode: string | undefined): AdminNavigationItem[] {
   return ADMIN_NAVIGATION.filter((item) => roleCanAccess(roleCode, item.allowedRoles))
+}
+
+/**
+ * 按角色返回侧栏分组，空分组直接丢弃。
+ *
+ * 处理顺序：先用 allowedRoles 过滤出真实可访问页面，再按角色布局排列；
+ * 布局里引用了但角色无权、或后端页面已下线的名称会被忽略，不会产生空链接。
+ * 兜底“其他”分组保证新增页面即使漏配布局也仍能从侧栏进入，而不是只能手输 URL。
+ */
+export function navigationGroupsForRole(roleCode: string | undefined): AdminNavigationGroup[] {
+  const role = asAdminRole(roleCode)
+  if (!role) return []
+  // 用 Map 保存待分配项，按名称取出后立即删除，便于最后识别未配置布局的页面。
+  const remaining = new Map(navigationForRole(role).map((item) => [item.name, item]))
+  const groups: AdminNavigationGroup[] = []
+  for (const layout of ROLE_NAVIGATION_LAYOUT[role]) {
+    const items: AdminNavigationItem[] = []
+    for (const name of layout.names) {
+      const item = remaining.get(name)
+      if (!item) continue
+      items.push(item)
+      remaining.delete(name)
+    }
+    if (items.length > 0) groups.push({ key: layout.key, label: layout.label, items })
+  }
+  if (remaining.size > 0) {
+    groups.push({ key: 'other', label: '其他', items: [...remaining.values()] })
+  }
+  return groups
+}
+
+/**
+ * 返回工作台“常用任务”，默认最多三个。
+ *
+ * 先按角色优先顺序取页面，再按通用导航顺序补齐，保证任何角色都不会出现重复入口；
+ * 返回值全部来自已授权导航项，点击后一定落到真实页面，不构造后端尚未支持的快捷操作。
+ */
+export function primaryTasksForRole(
+  roleCode: string | undefined,
+  limit = 3,
+): AdminNavigationItem[] {
+  const role = asAdminRole(roleCode)
+  const allowed = navigationForRole(role ?? undefined)
+  if (!role || allowed.length === 0) return []
+  const byName = new Map(allowed.map((item) => [item.name, item]))
+  const ordered: AdminNavigationItem[] = []
+  const add = (item: AdminNavigationItem | undefined): void => {
+    if (item && !ordered.includes(item)) ordered.push(item)
+  }
+  for (const name of HOME_TASK_NAMES[role]) {
+    if (ordered.length >= limit) break
+    add(byName.get(name))
+  }
+  for (const item of allowed) {
+    if (ordered.length >= limit) break
+    add(item)
+  }
+  return ordered
 }
 
 /** 将页面路由名称转换为运营端标题。 */
