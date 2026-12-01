@@ -5,7 +5,7 @@
         <p class="ops-kicker">账号与身份</p>
         <h1 id="page-title">账号管理</h1>
         <p class="ops-page-lead">
-          检索全平台账号，调整技术角色、强制下线并启用或禁用账号。角色决定“能做什么”，管理范围决定“能看到哪些数据”，两者分开维护。
+          检索全平台账号，调整技术角色、强制下线、处置违规头像并启用或禁用账号。角色决定“能做什么”，管理范围决定“能看到哪些数据”，两者分开维护。
         </p>
       </div>
       <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
@@ -140,6 +140,18 @@
                     下线
                   </BaseButton>
                   <BaseButton
+                    variant="quiet"
+                    :disabled="rowBusy || isSelf(account)"
+                    :title="
+                      isSelf(account)
+                        ? '处置动作不针对本人'
+                        : '按内容封禁该头像并回落系统默认头像'
+                    "
+                    @click="askAvatarReset(account)"
+                  >
+                    重置头像
+                  </BaseButton>
+                  <BaseButton
                     :variant="account.status === 1 ? 'danger' : 'neutral'"
                     :disabled="rowBusy"
                     @click="askStatusChange(account)"
@@ -231,6 +243,17 @@
       :error="revokeError"
       @confirm="submitRevoke"
     />
+
+    <ConfirmDialog
+      v-model:open="avatarResetDialogOpen"
+      title="确认重置违规头像"
+      :description="avatarResetDescription"
+      confirm-label="确认重置"
+      :danger="true"
+      :loading="avatarResetBusy"
+      :error="avatarResetError"
+      @confirm="submitAvatarReset"
+    />
   </main>
 </template>
 
@@ -238,6 +261,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import {
   listAccountDirectory,
+  resetUserAvatar,
   revokeUserSessions,
   updateUserRole,
   updateUserStatus,
@@ -255,10 +279,12 @@ import { useAuthStore } from '../../stores/auth.ts'
 /**
  * 账号管理页（系统管理员）。
  *
- * 职责：按关键词、角色、状态检索账号，修改角色、强制下线并启用或禁用账号。
+ * 职责：按关键词、角色、状态检索账号，修改角色、强制下线、处置违规头像
+ * 与启用或禁用账号。
  * 边界：本页不创建账号、不查看订单等业务数据；改角色与停用都由服务端做最后校验
  * （禁止修改本人角色、禁止停用最后一个系统管理员）。写操作成功后重新拉取当前筛选的
- * 第一页，避免本地状态与服务端漂移——强制下线是例外：它不改变任何列表可见字段。
+ * 第一页，避免本地状态与服务端漂移——强制下线与头像重置是例外：它们不改变任何
+ * 列表可见字段。
  */
 const accounts = ref<AdminUserSummary[]>([])
 const loading = ref(false)
@@ -309,6 +335,11 @@ const revokeBusy = ref(false)
 const revokeError = ref('')
 const revokeTarget = ref<AdminUserSummary | null>(null)
 
+const avatarResetDialogOpen = ref(false)
+const avatarResetBusy = ref(false)
+const avatarResetError = ref('')
+const avatarResetTarget = ref<AdminUserSummary | null>(null)
+
 /** 状态确认文案：停用会阻止登录，启用会恢复登录能力，两者影响不同。 */
 const statusDescription = computed(() => {
   const account = statusTarget.value
@@ -329,6 +360,18 @@ const revokeDescription = computed(() => {
   const account = revokeTarget.value
   if (!account) return ''
   return `让「${account.username}（${account.userNo}）」立即下线：该账号已签发的访问令牌与刷新令牌都会作废，需要用密码重新登录。账号状态与角色不变，也不影响下一次登录。`
+})
+
+/**
+ * 重置头像确认文案。
+ *
+ * 三件事必须说清：封的是"内容"（换文件键重传也没用）、连带范围（其他人传过同一张图
+ * 也会被一起封）、展示延迟（图片缓存最长 1 小时，之后自动消失）。
+ */
+const avatarResetDescription = computed(() => {
+  const account = avatarResetTarget.value
+  if (!account) return ''
+  return `重置「${account.username}（${account.userNo}）」的头像：该图片内容会被加入黑名单（同一张图换任何方式重传都会被拒绝），原文件删除后全端展示立即回落系统默认头像。若其他账号曾上传过相同图片，也会被一并封禁。部分浏览器因缓存最长 1 小时内仍显示旧头像，到期后自动消失。`
 })
 
 /**
@@ -536,6 +579,42 @@ async function submitRevoke(): Promise<void> {
     revokeError.value = describeApiError(error, '强制下线失败，请稍后重试。')
   } finally {
     revokeBusy.value = false
+    rowBusy.value = false
+  }
+}
+
+/** 记录目标账号并打开头像重置确认。 */
+function askAvatarReset(account: AdminUserSummary): void {
+  if (isSelf(account)) {
+    notify('处置动作不针对本人，请走个人资料自助修改。', 'info')
+    return
+  }
+  avatarResetTarget.value = account
+  avatarResetError.value = ''
+  avatarResetDialogOpen.value = true
+}
+
+/**
+ * 执行头像重置。
+ *
+ * 成功后不重新拉取列表：头像不是目录字段，列表不会有任何差别。
+ * 未设置自定义头像会被后端 409 拒绝，错误文案会展示在确认框里。
+ */
+async function submitAvatarReset(): Promise<void> {
+  const account = avatarResetTarget.value
+  if (!account || avatarResetBusy.value) return
+  avatarResetBusy.value = true
+  rowBusy.value = true
+  avatarResetError.value = ''
+  try {
+    await resetUserAvatar(account.userUuid)
+    avatarResetDialogOpen.value = false
+    avatarResetTarget.value = null
+    notify(`已重置 ${account.username} 的头像，该图片内容已加入黑名单。`)
+  } catch (error) {
+    avatarResetError.value = describeApiError(error, '头像重置失败，请稍后重试。')
+  } finally {
+    avatarResetBusy.value = false
     rowBusy.value = false
   }
 }

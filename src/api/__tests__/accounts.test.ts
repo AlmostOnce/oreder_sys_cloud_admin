@@ -9,6 +9,7 @@ import {
   listScopeCandidates,
   listUserScopes,
   replaceUserScopes,
+  resetUserAvatar,
   revokeUserScope,
   revokeUserSessions,
   updateUserRole,
@@ -64,6 +65,16 @@ describe('accounts api', () => {
 
     // 下线只递增凭据版本：不能复用 status（会改状态）或 role（会改身份）。
     expect(request).toHaveBeenCalledWith('/users/uuid-1/sessions/revoke', {
+      method: 'POST',
+    })
+  })
+
+  it('头像重置走处置端点，POST 无请求体', async () => {
+    request.mockResolvedValue(null)
+    await resetUserAvatar('uuid-1')
+
+    // 重置是只读语义外的处置动作：POST，无请求体（原因由服务端生成）。
+    expect(request).toHaveBeenCalledWith('/users/uuid-1/avatar/reset', {
       method: 'POST',
     })
   })

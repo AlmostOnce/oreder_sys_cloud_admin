@@ -114,6 +114,20 @@ export function revokeUserSessions(userUuid: string): Promise<null> {
   })
 }
 
+/**
+ * 一键重置违规头像（台账 B4）。
+ *
+ * 服务端按「内容」封禁：头像的内容哈希进入文件服务黑名单，同一张图换任何文件键、
+ * 传到任何业务位都无法再上传；随后删除原文件（直链立即 404）并清空头像引用，
+ * 评论/评价读实时头像，全端展示立即回落系统默认头像。目标未设置自定义头像
+ * 会被后端以 409 拒绝。
+ */
+export function resetUserAvatar(userUuid: string): Promise<null> {
+  return apiRequest('/users/' + encodeURIComponent(userUuid) + '/avatar/reset', {
+    method: 'POST',
+  })
+}
+
 /** 范围类型，与后端 DataScopeType 一致。 */
 export type ScopeType = 'WINDOW' | 'RESTAURANT' | 'PLATFORM'
 
