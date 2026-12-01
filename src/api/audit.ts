@@ -65,13 +65,16 @@ export interface AuditLogQuery {
  *
  * 服务端按发生时间倒序返回，并按操作者、动作、目标、结果与关键词过滤；
  * 每页最多 200 条，超出会被服务端收敛。
+ *
+ * 接口归属已由 statistics-service 迁到 audit-service：网关把 `/api/audit/**`
+ * 剥掉 `/api` 后转发到 audit-service 的 `/audit/**`。
  */
 export function listAuditLogs(
   query: AuditLogQuery = {},
   signal?: AbortSignal,
 ): Promise<AuditLogPage> {
   return apiRequest<AuditLogPage>(
-    '/statistics/admin/audit-logs' +
+    '/audit/admin/logs' +
       toQueryString({
         from: query.from,
         to: query.to,
