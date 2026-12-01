@@ -3,7 +3,7 @@ import { apiRequest, fetchCursorPage, type CursorPage } from './http.ts'
 /**
  * 账号管理与数据范围授予的管理端契约。
  *
- * 职责：集中声明账号目录检索、范围候选检索、改角色、启停账号与数据范围读写。
+ * 职责：集中声明账号目录检索、范围候选检索、改角色、启停账号、强制下线与数据范围读写。
  * 边界：角色与数据范围的服务端唯一事实来源仍是 user-service；前端只做入口展示，
  * 不缓存令牌，也不根据本地角色推断越权结果。账号目录只对系统管理员开放，
  * 范围候选只对餐厅经理与总经理开放，具体可见账号集合由服务端按范围裁剪。
@@ -98,6 +98,19 @@ export function updateUserStatus(userUuid: string, status: 0 | 1): Promise<null>
   return apiRequest('/users/' + encodeURIComponent(userUuid) + '/status', {
     method: 'PATCH',
     body: { status },
+  })
+}
+
+/**
+ * 强制账号下线。
+ *
+ * 服务端只递增凭据版本，不碰账号状态与角色：该账号手上的 Access Token 与
+ * Refresh Token 会一起失效，必须重新登录。与"停用"的区别是账号本身仍可用，
+ * 不需要再启用——这也是它不能替代、也不该用启停凑的原因。
+ */
+export function revokeUserSessions(userUuid: string): Promise<null> {
+  return apiRequest('/users/' + encodeURIComponent(userUuid) + '/sessions/revoke', {
+    method: 'POST',
   })
 }
 

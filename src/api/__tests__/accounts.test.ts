@@ -10,6 +10,7 @@ import {
   listUserScopes,
   replaceUserScopes,
   revokeUserScope,
+  revokeUserSessions,
   updateUserRole,
   updateUserStatus,
 } from '../accounts.ts'
@@ -54,6 +55,16 @@ describe('accounts api', () => {
     expect(request).toHaveBeenNthCalledWith(2, '/users/uuid-1/status', {
       method: 'PATCH',
       body: { status: 0 },
+    })
+  })
+
+  it('强制下线走独立端点，不带请求体', async () => {
+    request.mockResolvedValue(null)
+    await revokeUserSessions('uuid-1')
+
+    // 下线只递增凭据版本：不能复用 status（会改状态）或 role（会改身份）。
+    expect(request).toHaveBeenCalledWith('/users/uuid-1/sessions/revoke', {
+      method: 'POST',
     })
   })
 

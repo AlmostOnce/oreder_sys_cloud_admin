@@ -5,7 +5,7 @@
         <p class="ops-kicker">账号与身份</p>
         <h1 id="page-title">账号管理</h1>
         <p class="ops-page-lead">
-          检索全平台账号，调整技术角色并启用或禁用账号。角色决定“能做什么”，管理范围决定“能看到哪些数据”，两者分开维护。
+          检索全平台账号，调整技术角色、强制下线并启用或禁用账号。角色决定“能做什么”，管理范围决定“能看到哪些数据”，两者分开维护。
         </p>
       </div>
       <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
@@ -128,6 +128,18 @@
                     改角色
                   </BaseButton>
                   <BaseButton
+                    variant="quiet"
+                    :disabled="rowBusy || isSelf(account)"
+                    :title="
+                      isSelf(account)
+                        ? '下线自己等同于退出登录，请使用页面右上角的退出'
+                        : '作废该账号已签发的全部令牌，账号本身不受影响'
+                    "
+                    @click="askRevoke(account)"
+                  >
+                    下线
+                  </BaseButton>
+                  <BaseButton
                     :variant="account.status === 1 ? 'danger' : 'neutral'"
                     :disabled="rowBusy"
                     @click="askStatusChange(account)"
@@ -209,6 +221,16 @@
       :error="statusError"
       @confirm="submitStatusChange"
     />
+
+    <ConfirmDialog
+      v-model:open="revokeDialogOpen"
+      title="确认强制下线"
+      :description="revokeDescription"
+      confirm-label="确认下线"
+      :loading="revokeBusy"
+      :error="revokeError"
+      @confirm="submitRevoke"
+    />
   </main>
 </template>
 
@@ -216,6 +238,7 @@
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import {
   listAccountDirectory,
+  revokeUserSessions,
   updateUserRole,
   updateUserStatus,
   type AccountRole,
@@ -232,10 +255,10 @@ import { useAuthStore } from '../../stores/auth.ts'
 /**
  * 账号管理页（系统管理员）。
  *
- * 职责：按关键词、角色、状态检索账号，修改角色并启用或禁用账号。
+ * 职责：按关键词、角色、状态检索账号，修改角色、强制下线并启用或禁用账号。
  * 边界：本页不创建账号、不查看订单等业务数据；改角色与停用都由服务端做最后校验
  * （禁止修改本人角色、禁止停用最后一个系统管理员）。写操作成功后重新拉取当前筛选的
- * 第一页，避免本地状态与服务端漂移。
+ * 第一页，避免本地状态与服务端漂移——强制下线是例外：它不改变任何列表可见字段。
  */
 const accounts = ref<AdminUserSummary[]>([])
 const loading = ref(false)
@@ -281,6 +304,11 @@ const statusBusy = ref(false)
 const statusError = ref('')
 const statusTarget = ref<AdminUserSummary | null>(null)
 
+const revokeDialogOpen = ref(false)
+const revokeBusy = ref(false)
+const revokeError = ref('')
+const revokeTarget = ref<AdminUserSummary | null>(null)
+
 /** 状态确认文案：停用会阻止登录，启用会恢复登录能力，两者影响不同。 */
 const statusDescription = computed(() => {
   const account = statusTarget.value
@@ -292,8 +320,19 @@ const statusDescription = computed(() => {
 })
 
 /**
- * 改角色确认文案。
+ * 下线确认文案。
  *
+ * 必须说清三件事：作废的是什么（两类令牌）、对方要做什么（重新登录）、
+ * 什么没有变（账号状态与角色）——最后一条最容易被误会成"停用"。
+ */
+const revokeDescription = computed(() => {
+  const account = revokeTarget.value
+  if (!account) return ''
+  return `让「${account.username}（${account.userNo}）」立即下线：该账号已签发的访问令牌与刷新令牌都会作废，需要用密码重新登录。账号状态与角色不变，也不影响下一次登录。`
+})
+
+/**
+ * 改角色确认文案。
  * 必须把三件事说清楚：旧令牌立即失效、对方要重新登录、原有管理范围不会跟着角色变。
  * 最后一条是文档点明的易误解处——降级成顾客后，餐厅范围记录仍在，只是不再生效。
  */
@@ -461,6 +500,42 @@ async function submitStatusChange(): Promise<void> {
     statusError.value = describeApiError(error, '账号状态修改失败，请稍后重试。')
   } finally {
     statusBusy.value = false
+    rowBusy.value = false
+  }
+}
+
+/** 记录目标账号并打开下线确认。 */
+function askRevoke(account: AdminUserSummary): void {
+  if (isSelf(account)) {
+    notify('下线自己等同于退出登录，请使用页面右上角的退出。', 'info')
+    return
+  }
+  revokeTarget.value = account
+  revokeError.value = ''
+  revokeDialogOpen.value = true
+}
+
+/**
+ * 执行强制下线。
+ *
+ * 成功后不重新拉取列表：账号状态与角色都没变，列表不会有任何差别；
+ * 刷新反而会让操作者误以为"下线"改了什么可见的东西。
+ */
+async function submitRevoke(): Promise<void> {
+  const account = revokeTarget.value
+  if (!account || revokeBusy.value) return
+  revokeBusy.value = true
+  rowBusy.value = true
+  revokeError.value = ''
+  try {
+    await revokeUserSessions(account.userUuid)
+    revokeDialogOpen.value = false
+    revokeTarget.value = null
+    notify(`已将 ${account.username} 的登录令牌全部作废，对方需要重新登录。`)
+  } catch (error) {
+    revokeError.value = describeApiError(error, '强制下线失败，请稍后重试。')
+  } finally {
+    revokeBusy.value = false
     rowBusy.value = false
   }
 }
