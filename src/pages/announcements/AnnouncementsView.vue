@@ -19,6 +19,10 @@
         <BaseButton variant="neutral" @click="loadRecords">刷新列表</BaseButton>
       </div>
 
+      <p class="ops-inline-note">
+        学生端首页只展示<strong>最新一条生效中</strong>的公告，不是列表。发布新公告会立即顶掉正在展示的那条，发布前请确认内容与生效时间。
+      </p>
+
       <TableState
         :loading="loading"
         :error="loadError"
@@ -475,12 +479,15 @@ function parseTime(value: string): number {
   return Number.isNaN(parsed) ? 0 : parsed
 }
 
-/** 统一错误文案；403 与 404 使用公告场景的专属说明，其余复用请求层提示。 */
+/**
+ * 统一错误文案。
+ *
+ * 403/404/409 一律展示服务端给出的原因：公告的失败分支（不在角色范围、已被别人下线、
+ * 状态已变化）只有服务端知道具体是哪一种，前端套一句「无权管理公告」会把
+ * 「公告已被下线」也说成权限问题。
+ */
 function errorMessage(error: unknown, fallback: string): string {
-  return describeApiError(error, fallback, {
-    forbidden: '当前账号无权管理公告，请确认使用的是总经理或系统管理员账号。',
-    notFound: '该公告已不存在，请刷新列表后重试。',
-  })
+  return describeApiError(error, fallback)
 }
 
 onMounted(() => void loadRecords())

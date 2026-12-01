@@ -38,6 +38,13 @@ describe('tickets api', () => {
     })
   })
 
+  it('类型筛选单独生效，系统管理员只在软件类型内翻页', async () => {
+    await listManagementTickets({ type: 'SOFTWARE' })
+    expect(request).toHaveBeenCalledWith('/support/management/tickets?type=SOFTWARE&limit=20', {
+      signal: undefined,
+    })
+  })
+
   it('公开回复与内部备注分别走独立路径', async () => {
     await replyManagementTicket('t-1', '已联系餐厅核实')
     expect(request).toHaveBeenCalledWith('/support/management/tickets/t-1/reply', {

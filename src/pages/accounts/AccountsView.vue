@@ -85,7 +85,10 @@
               <tr v-for="account in accounts" :key="account.userUuid">
                 <th scope="row">
                   <span class="ops-table__primary">{{ account.username }}</span>
-                  <span class="ops-table__secondary">用户号 {{ account.userNo }}</span>
+                  <span class="ops-table__secondary">
+                    用户号 {{ account.userNo
+                    }}<template v-if="isSelf(account)"> · 本人</template>
+                  </span>
                 </th>
                 <td>
                   <span class="ops-status" :class="roleClass(account.roleCode)">
@@ -106,17 +109,22 @@
                   }}</span>
                   <span class="ops-table__secondary">
                     {{
-                      account.email
-                        ? account.emailVerified
+                      !account.email
+                        ? '未绑定邮箱 · 无法登录管理端'
+                        : account.emailVerified
                           ? '已验证'
-                          : '未验证'
-                        : '无法登录管理端'
+                          : '未验证 · 无法登录管理端'
                     }}
                   </span>
                 </td>
                 <td>{{ formatTime(account.createdAt) }}</td>
                 <td class="ops-table__actions">
-                  <BaseButton variant="quiet" :disabled="rowBusy" @click="openRoleDialog(account)">
+                  <BaseButton
+                    variant="quiet"
+                    :disabled="rowBusy || isSelf(account)"
+                    :title="isSelf(account) ? '不能修改本人角色，避免自我提权或把自己锁死' : ''"
+                    @click="openRoleDialog(account)"
+                  >
                     改角色
                   </BaseButton>
                   <BaseButton
@@ -181,6 +189,17 @@
     </dialog>
 
     <ConfirmDialog
+      v-model:open="roleConfirmOpen"
+      title="确认修改角色"
+      :description="roleConfirmDescription"
+      confirm-label="确认修改角色"
+      :danger="true"
+      :loading="roleBusy"
+      :error="roleConfirmError"
+      @confirm="confirmRole"
+    />
+
+    <ConfirmDialog
       v-model:open="statusDialogOpen"
       :title="statusTarget && statusTarget.status === 1 ? '确认停用账号' : '确认启用账号'"
       :description="statusDescription"
@@ -194,7 +213,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import {
   listAccountDirectory,
   updateUserRole,
@@ -208,6 +227,7 @@ import BaseButton from '../../components/BaseButton.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormField from '../../components/FormField.vue'
 import TableState from '../../components/TableState.vue'
+import { useAuthStore } from '../../stores/auth.ts'
 
 /**
  * 账号管理页（系统管理员）。
@@ -226,6 +246,9 @@ const cursor = ref<string | null>(null)
 const hasMore = ref(false)
 /** 行内写操作进行中，统一禁用全部行按钮，避免并发改同一账号。 */
 const rowBusy = ref(false)
+
+/** 当前登录账号；用于在前端就挡住“改自己角色”，而不是等提交后吃 403。 */
+const auth = useAuthStore()
 
 const filters = reactive({
   keyword: '',
@@ -248,6 +271,11 @@ const roleError = ref('')
 const roleTarget = ref<AdminUserSummary | null>(null)
 const roleDraft = ref<AccountRole>('CUSTOMER')
 
+/** 待确认的角色变更：选完角色后先收起编辑框，再走一次二次确认。 */
+const rolePending = ref<{ account: AdminUserSummary; nextRole: AccountRole } | null>(null)
+const roleConfirmOpen = ref(false)
+const roleConfirmError = ref('')
+
 const statusDialogOpen = ref(false)
 const statusBusy = ref(false)
 const statusError = ref('')
@@ -263,8 +291,26 @@ const statusDescription = computed(() => {
   return `启用「${account.username}（${account.userNo}）」后，该账号可在角色允许的页面重新登录。`
 })
 
+/**
+ * 改角色确认文案。
+ *
+ * 必须把三件事说清楚：旧令牌立即失效、对方要重新登录、原有管理范围不会跟着角色变。
+ * 最后一条是文档点明的易误解处——降级成顾客后，餐厅范围记录仍在，只是不再生效。
+ */
+const roleConfirmDescription = computed(() => {
+  const pending = rolePending.value
+  if (!pending) return ''
+  const { account, nextRole } = pending
+  return `将「${account.username}（${account.userNo}）」从「${roleLabel(account.roleCode)}」改为「${roleLabel(nextRole)}」。保存后该账号已签发的令牌立即失效，对方需要关闭全部管理端页面并重新登录。角色变更不调整管理范围，原有范围记录需由总经理另行清理。`
+})
+
 onMounted(() => {
   void reload()
+})
+
+/** 确认框被关闭（取消或完成）后丢弃待确认变更，避免下次误用。 */
+watch(roleConfirmOpen, (open) => {
+  if (!open) rolePending.value = null
 })
 
 /** 关键词或筛选变化后从第一页重新检索。 */
@@ -290,9 +336,7 @@ async function reload(): Promise<void> {
     cursor.value = page.nextCursor
     hasMore.value = page.hasMore
   } catch (error) {
-    loadError.value = describeApiError(error, '账号目录加载失败，请稍后重试。', {
-      forbidden: '当前账号没有检索账号目录的权限。',
-    })
+    loadError.value = describeApiError(error, '账号目录加载失败，请稍后重试。')
   } finally {
     loading.value = false
   }
@@ -311,9 +355,7 @@ async function loadMore(): Promise<void> {
     cursor.value = page.nextCursor
     hasMore.value = page.hasMore
   } catch (error) {
-    actionError.value = describeApiError(error, '加载更多账号失败，请重新检索。', {
-      forbidden: '当前账号没有检索账号目录的权限。',
-    })
+    actionError.value = describeApiError(error, '加载更多账号失败，请重新检索。')
   } finally {
     loadingMore.value = false
   }
@@ -328,8 +370,12 @@ function queryParams() {
   }
 }
 
-/** 打开改角色对话框，默认选中当前角色。 */
+/** 打开改角色对话框，默认选中当前角色；本人角色在前端直接拦截。 */
 async function openRoleDialog(account: AdminUserSummary): Promise<void> {
+  if (isSelf(account)) {
+    notify('不能修改本人角色，避免自我提权或把自己锁死。', 'info')
+    return
+  }
   roleTarget.value = account
   roleDraft.value = account.roleCode as AccountRole
   roleError.value = ''
@@ -349,7 +395,12 @@ function onRoleCancel(event: Event): void {
   closeRoleDialog()
 }
 
-/** 提交角色变更；成功后重新拉取第一页并刷新本地角色展示。 */
+/**
+ * 校验后收起编辑框，转入二次确认。
+ *
+ * 改角色是系统管理员风险最高的操作：一次误点就会让对端立刻掉线，且原有管理范围
+ * 不会跟着角色变化。所以保存按钮不直接提交，先让操作者确认改的是谁、改成什么。
+ */
 async function submitRole(): Promise<void> {
   const account = roleTarget.value
   if (!account || roleBusy.value) return
@@ -357,21 +408,31 @@ async function submitRole(): Promise<void> {
     roleError.value = '新角色与当前角色相同，无需保存。'
     return
   }
+  rolePending.value = { account, nextRole: roleDraft.value }
+  roleConfirmError.value = ''
+  roleDialog.value?.close()
+  roleConfirmOpen.value = true
+}
+
+/** 二次确认后真正提交；失败文案原样展示服务端原因，并留在框内以便重试。 */
+async function confirmRole(): Promise<void> {
+  const pending = rolePending.value
+  if (!pending || roleBusy.value) return
   roleBusy.value = true
-  roleError.value = ''
+  rowBusy.value = true
+  roleConfirmError.value = ''
   try {
-    await updateUserRole(account.userUuid, roleDraft.value)
-    roleDialog.value?.close()
-    notify(`已将 ${account.username} 的角色改为「${roleLabel(roleDraft.value)}」，旧令牌已失效。`)
+    await updateUserRole(pending.account.userUuid, pending.nextRole)
+    roleConfirmOpen.value = false
+    notify(
+      `已将 ${pending.account.username} 的角色改为「${roleLabel(pending.nextRole)}」，旧令牌已失效，对方需重新登录管理端。`,
+    )
     await reload()
   } catch (error) {
-    roleError.value = describeApiError(error, '角色修改失败，请稍后重试。', {
-      forbidden: '不能修改本人角色，或当前账号没有该权限。',
-      notFound: '账号不存在或已被停用，请刷新后重试。',
-      conflict: '账号状态已变化，请刷新后重试。',
-    })
+    roleConfirmError.value = describeApiError(error, '角色修改失败，请稍后重试。')
   } finally {
     roleBusy.value = false
+    rowBusy.value = false
   }
 }
 
@@ -388,6 +449,7 @@ async function submitStatusChange(): Promise<void> {
   if (!account || statusBusy.value) return
   const nextStatus = account.status === 1 ? 0 : 1
   statusBusy.value = true
+  rowBusy.value = true
   statusError.value = ''
   try {
     await updateUserStatus(account.userUuid, nextStatus)
@@ -396,14 +458,16 @@ async function submitStatusChange(): Promise<void> {
     statusTarget.value = null
     await reload()
   } catch (error) {
-    statusError.value = describeApiError(error, '账号状态修改失败，请稍后重试。', {
-      forbidden: '当前账号没有修改账号状态的权限。',
-      notFound: '账号不存在或已被删除，请刷新后重试。',
-      conflict: '不能停用最后一个启用的系统管理员。',
-    })
+    statusError.value = describeApiError(error, '账号状态修改失败，请稍后重试。')
   } finally {
     statusBusy.value = false
+    rowBusy.value = false
   }
+}
+
+/** 判断是否为当前登录账号本人；本人角色不允许修改。 */
+function isSelf(account: AdminUserSummary): boolean {
+  return Boolean(account.userUuid) && account.userUuid === auth.profile?.userUuid
 }
 
 /** 角色中文名；未知角色原样展示，便于发现后端新增枚举。 */

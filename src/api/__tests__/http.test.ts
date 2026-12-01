@@ -22,6 +22,14 @@ describe('describeApiError', () => {
     expect(describeApiError(new ApiError('', 409), '兜底文案')).toContain('数据状态已变化')
   })
 
+  it('409 优先展示后端给出的具体原因', () => {
+    // 后端在 CONFLICT 上写了具体业务原因，前端不应统一替换成「数据状态已变化」。
+    const error = new ApiError('该订单的这道菜已经评价', 409)
+    expect(describeApiError(error, '兜底文案')).toBe('该订单的这道菜已经评价')
+    // 调用方显式覆盖的优先级仍高于后端文案。
+    expect(describeApiError(error, '兜底文案', { conflict: '请勿重复评价。' })).toBe('请勿重复评价。')
+  })
+
   it('网络错误保留网关排查提示', () => {
     const error = new ApiError('网络连接失败，请检查网关是否已启动后重试。', 0)
     expect(describeApiError(error, '兜底文案')).toContain('网关')

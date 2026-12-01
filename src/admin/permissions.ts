@@ -277,7 +277,7 @@ const HOME_TASK_NAMES: Record<AdminRole, readonly string[]> = {
   STALL_MANAGER: ['orders', 'pickup', 'refunds'],
   RESTAURANT_MANAGER: ['refunds', 'tickets', 'orders'],
   GENERAL_MANAGER: ['refunds', 'reviews', 'tickets'],
-  SYSTEM_ADMIN: ['accounts', 'tickets'],
+  SYSTEM_ADMIN: ['accounts', 'tickets', 'announcements'],
 }
 
 /** 菜单与档口共用同一组角色边界，后端仍会再次校验具体管理范围。 */

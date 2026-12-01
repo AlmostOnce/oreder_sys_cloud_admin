@@ -171,6 +171,7 @@
         </header>
 
         <form
+          v-if="!recoveryOpen"
           class="login-form"
           novalidate
           @submit.prevent="submitLogin"
@@ -333,6 +334,147 @@
             <span v-if="auth.busy" class="button-spinner" aria-hidden="true"></span>
             <span>{{ auth.busy ? '正在验证' : '登录管理端' }}</span>
           </button>
+          <button class="text-action" type="button" @click="openRecovery">忘记密码？</button>
+        </form>
+
+        <!--
+          找回密码：三步流程复用登录卡片的控件样式，不离开当前页，也不建立会话。
+          页面只提示「如邮箱已注册」——服务端对未注册邮箱返回同样的成功语义，前端不能断言账号存在。
+        -->
+        <form v-else class="login-form" novalidate @submit.prevent="submitRecovery">
+          <div class="field-group">
+            <div class="label-row">
+              <label for="recovery-email">注册邮箱</label>
+              <span class="field-meta">第 {{ recoveryStepNumber }} / 3 步</span>
+            </div>
+            <div class="control-box">
+              <input
+                id="recovery-email"
+                v-model="recoveryEmail"
+                type="email"
+                autocomplete="email"
+                :spellcheck="false"
+                maxlength="254"
+                placeholder="注册时使用的邮箱"
+                :disabled="recoveryBusy || recoveryStep !== 'email'"
+              />
+            </div>
+          </div>
+
+          <!-- 第一步：图形验证码，防止发码接口被脚本刷邮件。 -->
+          <div v-if="recoveryStep === 'email'" class="field-group">
+            <div class="label-row">
+              <label for="recovery-captcha">图片验证码</label>
+              <button
+                class="text-action"
+                type="button"
+                :disabled="captchaLoading || recoveryBusy"
+                @click="loadCaptcha"
+              >
+                {{ captchaLoading ? '刷新中' : '换一张' }}
+              </button>
+            </div>
+            <div class="captcha-row">
+              <div class="control-box captcha-input">
+                <input
+                  id="recovery-captcha"
+                  v-model="recoveryCaptchaCode"
+                  type="text"
+                  autocomplete="off"
+                  maxlength="8"
+                  placeholder="右侧字符"
+                  :disabled="recoveryBusy"
+                />
+              </div>
+              <button
+                class="captcha-frame"
+                type="button"
+                :disabled="captchaLoading || recoveryBusy"
+                aria-label="更换图片验证码"
+                @click="loadCaptcha"
+              >
+                <img v-if="captchaImage" :src="captchaImage" alt="图片验证码，点击更换" />
+                <span v-else class="captcha-fallback">{{
+                  captchaLoading ? '加载中' : '点击重试'
+                }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 第二步：邮件验证码。 -->
+          <div v-else-if="recoveryStep === 'code'" class="field-group">
+            <div class="label-row">
+              <label for="recovery-code">邮箱验证码</label>
+              <button
+                class="text-action"
+                type="button"
+                :disabled="recoveryBusy"
+                @click="resendRecoveryCode"
+              >
+                重新发送
+              </button>
+            </div>
+            <div class="control-box">
+              <input
+                id="recovery-code"
+                v-model="recoveryCode"
+                type="text"
+                inputmode="numeric"
+                autocomplete="one-time-code"
+                maxlength="8"
+                placeholder="邮件中的验证码"
+                :disabled="recoveryBusy"
+              />
+            </div>
+          </div>
+
+          <!-- 第三步：设置新密码，规则与服务端一致（6–64 字符）。 -->
+          <template v-else>
+            <div class="field-group">
+              <div class="label-row">
+                <label for="recovery-password">新密码</label>
+                <span class="field-meta">6–64 个字符</span>
+              </div>
+              <div class="control-box">
+                <input
+                  id="recovery-password"
+                  v-model="recoveryPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  maxlength="64"
+                  :disabled="recoveryBusy"
+                />
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="recovery-password-confirm">确认新密码</label>
+              <div class="control-box">
+                <input
+                  id="recovery-password-confirm"
+                  v-model="recoveryPasswordConfirm"
+                  type="password"
+                  autocomplete="new-password"
+                  maxlength="64"
+                  :disabled="recoveryBusy"
+                />
+              </div>
+            </div>
+          </template>
+
+          <div v-if="recoveryError" class="form-alert" role="alert">
+            <span>{{ recoveryError }}</span>
+          </div>
+          <div v-if="recoveryNotice" class="form-alert" role="status">
+            <span>{{ recoveryNotice }}</span>
+          </div>
+
+          <button class="primary-button" type="submit" :disabled="recoveryBusy">
+            <span v-if="recoveryBusy" class="button-spinner" aria-hidden="true"></span>
+            <span>{{ recoverySubmitLabel }}</span>
+          </button>
+          <button class="text-action" type="button" :disabled="recoveryBusy" @click="closeRecovery">
+            返回登录
+          </button>
         </form>
 
         <!-- 卡片底部职责条：真实列举角色与后台判定边界。 -->
@@ -341,7 +483,9 @@
             <span class="scope-label">开放岗位</span>
             <span class="scope-list">档口负责人 · 餐厅经理 · 总经理 · 系统管理员</span>
           </div>
-          <p class="footer-note">登录记录留存，账号开通或权限变更请联系系统管理员</p>
+          <p class="footer-note">
+            账号由本人注册后由系统管理员分配角色；忘记密码可在本页通过邮箱验证码自助重置
+          </p>
         </footer>
       </section>
 
@@ -398,6 +542,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '../../auth/errors.ts'
 import type { Captcha } from '../../auth/contracts.ts'
 import { authSession } from '../../auth/runtime.ts'
+import {
+  confirmPasswordReset,
+  sendRecoveryCode,
+  verifyRecoveryCode,
+} from '../../api/passwordRecovery.ts'
 import { useAuthStore } from '../../stores/auth.ts'
 
 /**
@@ -574,6 +723,155 @@ function messageFor(error: unknown): string {
     return '登录尝试过于频繁，请稍后再试'
   }
   return error instanceof Error ? error.message : '登录失败，请稍后重试'
+}
+
+// ---- 找回密码：登录前的三步匿名流程 ----
+
+/** 是否处于找回密码视图；与登录表单互斥，避免两套凭据输入同时挂载。 */
+const recoveryOpen = ref(false)
+/** 当前步骤：邮箱+图形码 → 邮件验证码 → 设置新密码。 */
+const recoveryStep = ref<'email' | 'code' | 'password'>('email')
+const recoveryEmail = ref('')
+const recoveryCaptchaCode = ref('')
+const recoveryCode = ref('')
+const recoveryPassword = ref('')
+const recoveryPasswordConfirm = ref('')
+/** 校验通过后拿到的一次性重置令牌，只在第三步使用。 */
+const recoveryResetToken = ref('')
+const recoveryBusy = ref(false)
+const recoveryError = ref('')
+const recoveryNotice = ref('')
+
+const RECOVERY_STEP_NUMBER: Record<'email' | 'code' | 'password', number> = {
+  email: 1,
+  code: 2,
+  password: 3,
+}
+
+/** 步骤序号，用于「第 n / 3 步」提示。 */
+const recoveryStepNumber = computed(() => RECOVERY_STEP_NUMBER[recoveryStep.value])
+
+/** 提交按钮文案随步骤变化，避免一个按钮承担三种动作却只写「提交」。 */
+const recoverySubmitLabel = computed(() => {
+  if (recoveryStep.value === 'email') return '发送验证码'
+  if (recoveryStep.value === 'code') return '验证并继续'
+  return '重置密码'
+})
+
+/** 打开找回视图；邮箱预填登录框里已输入的值，减少重复录入。 */
+function openRecovery(): void {
+  recoveryOpen.value = true
+  recoveryStep.value = 'email'
+  recoveryEmail.value = account.value.trim().toLowerCase()
+  recoveryCaptchaCode.value = ''
+  recoveryCode.value = ''
+  recoveryPassword.value = ''
+  recoveryPasswordConfirm.value = ''
+  recoveryResetToken.value = ''
+  recoveryError.value = ''
+  recoveryNotice.value = ''
+  void loadCaptcha()
+}
+
+/** 退出找回视图并清空敏感输入，避免新密码留在内存里。 */
+function closeRecovery(): void {
+  recoveryOpen.value = false
+  recoveryStep.value = 'email'
+  recoveryCaptchaCode.value = ''
+  recoveryCode.value = ''
+  recoveryPassword.value = ''
+  recoveryPasswordConfirm.value = ''
+  recoveryResetToken.value = ''
+  recoveryError.value = ''
+  recoveryNotice.value = ''
+}
+
+/** 重新发送邮件验证码：发码接口要求图形验证码，因此退回第一步重新校验。 */
+function resendRecoveryCode(): void {
+  recoveryStep.value = 'email'
+  recoveryCode.value = ''
+  recoveryNotice.value = '重新发送需要先通过图片验证码。'
+  void loadCaptcha()
+}
+
+/**
+ * 按当前步骤推进找回流程。
+ *
+ * 本地只做格式校验（邮箱、验证码非空、密码长度与两次一致），其余判断全部交给服务端：
+ * 邮箱是否存在、验证码是否正确、令牌是否过期，前端都无法也不应该替服务端回答。
+ * 因此第一步的成功提示写作「如该邮箱已注册」，不用它反推账号是否存在。
+ */
+async function submitRecovery(): Promise<void> {
+  if (recoveryBusy.value) return
+  recoveryError.value = ''
+  recoveryNotice.value = ''
+
+  const email = recoveryEmail.value.trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    recoveryError.value = '请输入注册时使用的有效邮箱'
+    return
+  }
+
+  if (recoveryStep.value === 'email') {
+    if (!captcha.value) {
+      recoveryError.value = '图片验证码尚未就绪，请点击刷新后重试'
+      return
+    }
+    if (!recoveryCaptchaCode.value.trim()) {
+      recoveryError.value = '请输入右侧图片验证码'
+      return
+    }
+  } else if (recoveryStep.value === 'code') {
+    if (!recoveryCode.value.trim()) {
+      recoveryError.value = '请输入邮件中的验证码'
+      return
+    }
+  } else {
+    if (recoveryPassword.value.length < 6 || recoveryPassword.value.length > 64) {
+      recoveryError.value = '新密码长度需为 6 至 64 个字符'
+      return
+    }
+    if (recoveryPassword.value !== recoveryPasswordConfirm.value) {
+      recoveryError.value = '两次输入的新密码不一致'
+      return
+    }
+  }
+
+  recoveryBusy.value = true
+  try {
+    if (recoveryStep.value === 'email') {
+      const current = captcha.value
+      if (!current) {
+        recoveryError.value = '图片验证码已失效，请重新获取'
+        return
+      }
+      await sendRecoveryCode({
+        email,
+        captchaId: current.captchaId,
+        captchaCode: recoveryCaptchaCode.value.trim(),
+      })
+      recoveryStep.value = 'code'
+      recoveryNotice.value = '如该邮箱已注册，验证码已发送，请查收邮件（10 分钟内有效）。'
+    } else if (recoveryStep.value === 'code') {
+      const grant = await verifyRecoveryCode({ email, code: recoveryCode.value.trim() })
+      recoveryResetToken.value = grant.resetToken
+      recoveryStep.value = 'password'
+      recoveryNotice.value = '验证通过，请设置新密码。'
+    } else {
+      await confirmPasswordReset({
+        resetToken: recoveryResetToken.value,
+        newPassword: recoveryPassword.value,
+      })
+      closeRecovery()
+      formError.value = '密码已重置，请使用新密码登录'
+    }
+  } catch (error) {
+    recoveryError.value = error instanceof Error ? error.message : '操作失败，请稍后重试'
+    // 发码失败最常见的原因是图形验证码错误或已过期，换一张再试。
+    if (recoveryStep.value === 'email') await loadCaptcha()
+  } finally {
+    recoveryBusy.value = false
+  }
 }
 </script>
 

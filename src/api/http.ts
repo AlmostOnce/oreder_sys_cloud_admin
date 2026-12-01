@@ -81,9 +81,11 @@ export function describeApiError(
   messages: ApiErrorMessages = {},
 ): string {
   if (error instanceof ApiError) {
-    if (error.status === 403) return messages.forbidden ?? '当前账号没有执行此操作的权限。'
-    if (error.status === 404) return messages.notFound ?? '目标记录不存在或已被删除，请刷新后重试。'
-    if (error.status === 409) return messages.conflict ?? '数据状态已变化，请刷新后重试。'
+    if (error.status === 403) return messages.forbidden ?? (error.message || '当前账号没有执行此操作的权限。')
+    if (error.status === 404) return messages.notFound ?? (error.message || '目标记录不存在或已被删除，请刷新后重试。')
+    // 409 后端会写明具体原因（如「优惠券已过期」「该订单的这道菜已经评价」），
+    // 调用方未显式覆盖时优先展示后端文案，只有后端未给出说明才退回通用提示。
+    if (error.status === 409) return messages.conflict ?? (error.message || '数据状态已变化，请刷新后重试。')
     if (error.message) return error.message
   }
   if (error instanceof Error && error.message) return error.message

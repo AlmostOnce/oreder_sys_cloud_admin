@@ -33,6 +33,20 @@
         </label>
         <div class="ticket-toolbar__right">
           <label class="ticket-status-filter">
+            <span>类型</span>
+            <select
+              v-model="typeSelection"
+              class="ops-input"
+              :disabled="isSystemAdmin"
+              :title="isSystemAdmin ? '系统管理员只能查看软件问题工单' : ''"
+              @change="reload"
+            >
+              <option v-if="!isSystemAdmin" value="">全部类型</option>
+              <option value="SOFTWARE">软件问题</option>
+              <option v-if="!isSystemAdmin" value="DINING">用餐问题</option>
+            </select>
+          </label>
+          <label class="ticket-status-filter">
             <span>状态</span>
             <select v-model="statusFilter" class="ops-input" @change="reload">
               <option v-for="option in statusOptions" :key="option.value" :value="option.value">
@@ -44,7 +58,7 @@
         </div>
       </div>
 
-      <p class="ticket-search-note">关键词只筛选已加载的工单；切换状态会重新从第一页读取。</p>
+      <p class="ticket-search-note">关键词只筛选已加载的工单；切换状态或类型会重新从第一页读取。</p>
 
       <TableState
         :loading="loading"
@@ -355,6 +369,7 @@ import {
   replyManagementTicket,
   type ManagementTicket,
   type TicketStatus,
+  type TicketType,
 } from '../../api/tickets.ts'
 import { notify } from '../../admin/feedback.ts'
 import BaseButton from '../../components/BaseButton.vue'
@@ -389,6 +404,7 @@ const loading = ref(false)
 const loadingMore = ref(false)
 const loadError = ref('')
 const statusFilter = ref<'' | TicketStatus>('')
+const typeFilter = ref<'' | TicketType>('')
 const searchText = ref('')
 
 const detailDialog = ref<HTMLDialogElement | null>(null)
@@ -421,6 +437,27 @@ const scopeLead = computed(() => {
 
 const emptyTitle = computed(() =>
   statusFilter.value ? '当前状态下没有工单' : '当前没有可处理的工单',
+)
+
+/**
+ * 系统管理员只能处理软件问题。
+ *
+ * 服务端对非软件类型的筛选与操作都返回 403，所以这里把类型在选择器上锁死，
+ * 而不是给一个会被拒绝的选项——让操作者点一下才失败，等于用报错解释规则。
+ */
+const isSystemAdmin = computed(() => auth.profile?.roleCode === 'SYSTEM_ADMIN')
+
+/** 类型选择器：系统管理员固定 SOFTWARE，其它角色可自由切换。 */
+const typeSelection = computed<'' | TicketType>({
+  get: () => (isSystemAdmin.value ? 'SOFTWARE' : typeFilter.value),
+  set: (value) => {
+    typeFilter.value = value
+  },
+})
+
+/** 实际发给服务端的类型参数，重载与翻页共用同一来源。 */
+const effectiveType = computed<TicketType | null>(() =>
+  isSystemAdmin.value ? 'SOFTWARE' : typeFilter.value || null,
 )
 
 const emptyDescription = computed(() =>
@@ -462,7 +499,10 @@ async function reload(): Promise<void> {
   loading.value = true
   loadError.value = ''
   try {
-    const page = await listManagementTickets({ status: statusFilter.value || null })
+    const page = await listManagementTickets({
+      status: statusFilter.value || null,
+      type: effectiveType.value,
+    })
     if (token !== loadToken) return
     tickets.value = page.items
     cursor.value = page.nextCursor
@@ -482,6 +522,7 @@ async function loadMore(): Promise<void> {
   try {
     const page = await listManagementTickets({
       status: statusFilter.value || null,
+      type: effectiveType.value,
       cursor: cursor.value,
     })
     const known = new Set(tickets.value.map((ticket) => ticket.ticketId))
@@ -525,10 +566,7 @@ async function fetchDetail(): Promise<void> {
     detail.value = ticket
     applyTicket(ticket)
   } catch (error) {
-    detailError.value = describeApiError(error, '工单详情加载失败，请稍后重试。', {
-      forbidden: '当前账号没有查看这条工单的权限。',
-      notFound: '工单不存在或已不在当前管理范围内。',
-    })
+    detailError.value = describeApiError(error, '工单详情加载失败，请稍后重试。')
   } finally {
     detailLoading.value = false
   }
@@ -574,11 +612,7 @@ async function acceptTicket(): Promise<void> {
     applyTicket(updated)
     notify('工单已受理，学生端会收到状态变更通知。')
   } catch (error) {
-    actionError.value = describeApiError(error, '受理失败，请稍后重试。', {
-      forbidden: '当前账号没有受理这条工单的权限。',
-      notFound: '工单不存在或已不在当前管理范围内。',
-      conflict: '工单状态已变化，请关闭后刷新队列。',
-    })
+    actionError.value = describeApiError(error, '受理失败，请稍后重试。')
   } finally {
     actionBusy.value = ''
   }
@@ -601,11 +635,7 @@ async function submitReply(): Promise<void> {
     applyTicket(updated)
     notify('回复已发送，学生端会收到提醒。')
   } catch (error) {
-    replyError.value = describeApiError(error, '回复提交失败，请稍后重试。', {
-      forbidden: '当前账号没有回复这条工单的权限。',
-      notFound: '工单不存在或已不在当前管理范围内。',
-      conflict: '只有处理中的工单可以回复，请刷新后重试。',
-    })
+    replyError.value = describeApiError(error, '回复提交失败，请稍后重试。')
   } finally {
     actionBusy.value = ''
   }
@@ -628,11 +658,7 @@ async function submitNote(): Promise<void> {
     applyTicket(updated)
     notify('内部备注已保存，仅管理端可见。')
   } catch (error) {
-    noteError.value = describeApiError(error, '备注保存失败，请稍后重试。', {
-      forbidden: '当前账号没有为该工单添加备注的权限。',
-      notFound: '工单不存在或已不在当前管理范围内。',
-      conflict: '只有处理中的工单可以添加备注，请刷新后重试。',
-    })
+    noteError.value = describeApiError(error, '备注保存失败，请稍后重试。')
   } finally {
     actionBusy.value = ''
   }
@@ -655,11 +681,7 @@ async function confirmClose(): Promise<void> {
     closeOpen.value = false
     notify('工单已关闭，后续只能查看历史记录。')
   } catch (error) {
-    closeError.value = describeApiError(error, '关闭失败，请稍后重试。', {
-      forbidden: '当前账号没有关闭这条工单的权限。',
-      notFound: '工单不存在或已不在当前管理范围内。',
-      conflict: '工单状态已变化，请关闭后刷新。',
-    })
+    closeError.value = describeApiError(error, '关闭失败，请稍后重试。')
   } finally {
     closeBusy.value = false
   }

@@ -57,9 +57,16 @@ export interface ManagementTicket {
   messages: TicketMessage[]
 }
 
-/** 工单队列筛选条件；状态为空表示不筛选，游标为空表示第一页。 */
+/** 工单队列筛选条件；状态与类型为空表示不筛选，游标为空表示第一页。 */
 export interface TicketQueueQuery {
   status?: TicketStatus | null
+  /**
+   * 类型筛选。
+   *
+   * 系统管理员只能传 SOFTWARE；传用餐类型会被服务端拒绝（403），
+   * 因此页面在系统管理员视角把类型锁定为软件问题，而不是让它可选。
+   */
+  type?: TicketType | null
   cursor?: string | null
 }
 
@@ -75,7 +82,7 @@ export function listManagementTickets(
 ): Promise<CursorPage<ManagementTicket>> {
   return fetchCursorPage<ManagementTicket>(
     '/support/management/tickets',
-    { status: query.status ?? undefined, cursor: query.cursor, limit: 20 },
+    { status: query.status ?? undefined, type: query.type ?? undefined, cursor: query.cursor, limit: 20 },
     signal,
   )
 }
