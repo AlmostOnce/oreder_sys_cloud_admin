@@ -1,11 +1,18 @@
 # 管理操作审计（系统日志）实施方案
 
-> 状态：待评审，尚未动代码。
+> 状态：主体已实施；2026-12-01 审计的消费与查询已从 `statistics-service` 拆分到独立 `audit-service`。
 > 涉及仓库：`order_system_cloud`（后端）、`oreder_sys_cloud_admin`（管理端）。
 
 ---
 
 ## 0. 结论
+
+> **2026-12-01 决策变更（推翻本轮「不新建服务」）**：审计的消费、落库与查询已拆为独立
+> `audit-service`（端口 9115，全平台唯一持有 `audit_db`，消费组 `audit-v1`），
+> 查询路径改为 `GET /api/audit/admin/logs`，前端 `src/api/audit.ts` 已同步。
+> 拆分理由见 `order_system_cloud/docs/AUDIT_SERVICE_IMPL.md` §0：数据生命周期、访问主体
+> 与演进节奏三条判据都不与统计读模型同域。本节及后续章节保留原始决策过程作为背景，
+> 当前事实以该实施文档为准。
 
 **不需要新建服务。** 缺的四样东西——审计表、事件消费者、只读查询接口、查看页面——全部可以挂在已有服务里：
 
@@ -35,9 +42,9 @@
 | 记录器双写（日志 + 入库） | ✅ | `common-web`：`ManagementAuditLogger` 改造，原有调用点签名不变 |
 | 请求串联标识 | ✅ | `common-web`：`RequestIdFilter`，读 `X-Request-Id`，缺失时生成 |
 | AUDIT 通道分流 | ✅ | `common-web` 的 `audit-logback.xml`，各服务 4 行 include 引用 |
-| 入库与幂等 | ✅ | `statistics-service`：`AuditLogService` + 独立 `auditDataSource` |
+| 入库与幂等 | ✅ | 2026-12-01 起由 `audit-service` 承担（MyBatis-Plus），`statistics-service` 已移除该职责 |
 | 接收接口 | ⛔ 已删除 | 原 `POST /internal/audit/events`，v2 改走 RocketMQ 消费 |
-| 查询接口 | ✅ | `GET /statistics/admin/audit-logs` |
+| 查询接口 | ✅ | `GET /api/audit/admin/logs`（原 `/statistics/admin/audit-logs`，拆分后改路径） |
 | 管理端页面 | ✅ | `/audit`，导航归「账号治理」，仅 `SYSTEM_ADMIN` |
 | **全量埋点** | ⏳ **未做** | 目前仍只有原有的 6 处调用会被记录 |
 
