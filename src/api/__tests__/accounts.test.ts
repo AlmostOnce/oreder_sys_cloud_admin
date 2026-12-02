@@ -44,18 +44,31 @@ describe('accounts api', () => {
     )
   })
 
-  it('改角色与启停账号使用各自端点', async () => {
+  it('改角色与封禁账号使用各自端点', async () => {
     request.mockResolvedValue({})
     await updateUserRole('uuid-1', 'RESTAURANT_MANAGER')
     await updateUserStatus('uuid-1', 0)
+    await updateUserStatus('uuid-1', 0, '2026-12-09T08:00:00')
+    await updateUserStatus('uuid-1', 1)
 
     expect(request).toHaveBeenNthCalledWith(1, '/users/uuid-1/role', {
       method: 'PUT',
       body: { roleCode: 'RESTAURANT_MANAGER' },
     })
+    // 永久封禁：不带 bannedUntil。
     expect(request).toHaveBeenNthCalledWith(2, '/users/uuid-1/status', {
       method: 'PATCH',
       body: { status: 0 },
+    })
+    // 限期封禁：请求体携带本地时间格式的截止时间（后端 LocalDateTime 反序列化要求）。
+    expect(request).toHaveBeenNthCalledWith(3, '/users/uuid-1/status', {
+      method: 'PATCH',
+      body: { status: 0, bannedUntil: '2026-12-09T08:00:00' },
+    })
+    // 解封：绝不携带 bannedUntil，否则后端返回 400。
+    expect(request).toHaveBeenNthCalledWith(4, '/users/uuid-1/status', {
+      method: 'PATCH',
+      body: { status: 1 },
     })
   })
 
@@ -69,7 +82,7 @@ describe('accounts api', () => {
     })
   })
 
-  it('头像重置走处置端点，POST 无请求体', async () => {
+  it('头像封禁走处置端点，POST 无请求体', async () => {
     request.mockResolvedValue(null)
     await resetUserAvatar('uuid-1')
 

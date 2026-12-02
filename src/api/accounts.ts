@@ -19,8 +19,10 @@ export interface AdminUserSummary {
   userNo: string
   username: string
   roleCode: AccountRole | string
-  /** 1 启用，0 禁用。 */
+  /** 1 启用，0 封禁。 */
   status: number
+  /** 封禁截止时间（ISO 字符串）：仅封禁时可见；null 结合 status 判断是永久封禁或未封禁。 */
+  bannedUntil: string | null
   /** 脱敏邮箱，历史账号或已注销账号为 null。 */
   email: string | null
   emailVerified: boolean
@@ -93,11 +95,21 @@ export function updateUserRole(
   })
 }
 
-/** 启用或禁用账号；禁用最后一个启用的系统管理员会被后端以 409 拒绝。 */
-export function updateUserStatus(userUuid: string, status: 0 | 1): Promise<null> {
+/**
+ * 封禁或解封账号（违规处置方案 §2）。
+ *
+ * 封禁可携带截止时间（ISO 字符串），缺省表示永久封禁；解封必须不传。
+ * 封禁即时生效（存量令牌下一次请求即失效）；到期由登录惰性解封自动恢复。
+ * 封禁最后一个启用的系统管理员会被后端以 409 拒绝。
+ */
+export function updateUserStatus(
+  userUuid: string,
+  status: 0 | 1,
+  bannedUntil?: string,
+): Promise<null> {
   return apiRequest('/users/' + encodeURIComponent(userUuid) + '/status', {
     method: 'PATCH',
-    body: { status },
+    body: status === 0 ? { status, ...(bannedUntil ? { bannedUntil } : {}) } : { status },
   })
 }
 
@@ -115,8 +127,9 @@ export function revokeUserSessions(userUuid: string): Promise<null> {
 }
 
 /**
- * 一键重置违规头像（台账 B4）。
+ * 一键封禁违规头像（台账 B4）。
  *
+ * 接口名沿用后端 `/avatar/reset`，语义是「封禁该头像内容并回落默认头像」。
  * 服务端按「内容」封禁：头像的内容哈希进入文件服务黑名单，同一张图换任何文件键、
  * 传到任何业务位都无法再上传；随后删除原文件（直链立即 404）并清空头像引用，
  * 评论/评价读实时头像，全端展示立即回落系统默认头像。目标未设置自定义头像

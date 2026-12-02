@@ -181,7 +181,7 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   {
     name: 'accounts',
     label: '账号管理',
-    description: '检索账号，调整角色并启用或禁用账号；改角色会使旧登录令牌立即失效。',
+    description: '检索账号，分配角色并启用或禁用账号；重新分配角色会使旧登录令牌立即失效。',
     allowedRoles: ACCOUNT_ALLOWED_ROLES,
   },
   {

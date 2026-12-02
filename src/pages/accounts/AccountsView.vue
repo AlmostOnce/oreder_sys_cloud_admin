@@ -2,11 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">账号与身份</p>
         <h1 id="page-title">账号管理</h1>
-        <p class="ops-page-lead">
-          检索全平台账号，调整技术角色、强制下线、处置违规头像并启用或禁用账号。角色决定“能做什么”，管理范围决定“能看到哪些数据”，两者分开维护。
-        </p>
       </div>
       <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
         刷新
@@ -50,16 +46,12 @@
             <select v-model="filters.status" class="ops-input" @change="applyFilters">
               <option value="all">全部状态</option>
               <option value="1">启用</option>
-              <option value="0">禁用</option>
+              <option value="0">封禁中</option>
             </select>
           </label>
           <BaseButton type="submit" :disabled="loading || loadingMore">检索</BaseButton>
         </div>
       </form>
-
-      <p class="account-search-note">
-        检索结果按账号创建顺序倒序分页；切换关键词、角色或状态会从第一页重新读取，旧游标不会继续使用。
-      </p>
 
       <TableState
         :loading="loading"
@@ -100,7 +92,10 @@
                     class="ops-status"
                     :class="account.status === 1 ? 'ops-status--active' : 'ops-status--inactive'"
                   >
-                    <i aria-hidden="true"></i>{{ account.status === 1 ? '启用' : '禁用' }}
+                    <i aria-hidden="true"></i>{{ statusLabel(account) }}
+                  </span>
+                  <span v-if="account.status === 0" class="ops-table__secondary">
+                    {{ banDeadlineText(account) }}
                   </span>
                 </td>
                 <td>
@@ -118,45 +113,17 @@
                   </span>
                 </td>
                 <td>{{ formatTime(account.createdAt) }}</td>
-                <td class="ops-table__actions">
+                <td class="ops-table__actions account-actions">
                   <BaseButton
                     variant="quiet"
+                    class="account-menu__trigger"
                     :disabled="rowBusy || isSelf(account)"
-                    :title="isSelf(account) ? '不能修改本人角色，避免自我提权或把自己锁死' : ''"
-                    @click="openRoleDialog(account)"
+                    :aria-expanded="menuOpenFor === account.userUuid"
+                    aria-haspopup="menu"
+                    :title="isSelf(account) ? '不能对本人账号执行处置操作' : ''"
+                    @click="toggleMenu(account, $event)"
                   >
-                    改角色
-                  </BaseButton>
-                  <BaseButton
-                    variant="quiet"
-                    :disabled="rowBusy || isSelf(account)"
-                    :title="
-                      isSelf(account)
-                        ? '下线自己等同于退出登录，请使用页面右上角的退出'
-                        : '作废该账号已签发的全部令牌，账号本身不受影响'
-                    "
-                    @click="askRevoke(account)"
-                  >
-                    下线
-                  </BaseButton>
-                  <BaseButton
-                    variant="quiet"
-                    :disabled="rowBusy || isSelf(account)"
-                    :title="
-                      isSelf(account)
-                        ? '处置动作不针对本人'
-                        : '按内容封禁该头像并回落系统默认头像'
-                    "
-                    @click="askAvatarReset(account)"
-                  >
-                    重置头像
-                  </BaseButton>
-                  <BaseButton
-                    :variant="account.status === 1 ? 'danger' : 'neutral'"
-                    :disabled="rowBusy"
-                    @click="askStatusChange(account)"
-                  >
-                    {{ account.status === 1 ? '停用' : '启用' }}
+                    操作
                   </BaseButton>
                 </td>
               </tr>
@@ -180,12 +147,8 @@
     <dialog ref="roleDialog" class="ops-dialog account-role-dialog" @cancel="onRoleCancel">
       <form class="ops-dialog__form" novalidate @submit.prevent="submitRole">
         <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">调整技术角色</span>
-          <h2>{{ roleTarget ? `修改 ${roleTarget.username} 的角色` : '修改账号角色' }}</h2>
-          <p>
-            角色决定账号能进入哪些管理端页面。保存后该账号已签发的 Access Token 会立即失效，
-            需要关闭全部管理端页面并重新登录。
-          </p>
+          <h2>{{ roleTarget ? `为 ${roleTarget.username} 分配角色` : '分配角色' }}</h2>
+          <p>保存后该账号需要重新登录。</p>
         </div>
 
         <p v-if="roleError" class="ops-alert ops-alert--error" role="alert">{{ roleError }}</p>
@@ -193,7 +156,6 @@
         <FormField
           id="account-role"
           label="目标角色"
-          description="顾客只能使用学生端；系统管理员只管理账号，不接触餐厅业务数据。"
           required
         >
           <select id="account-role" v-model="roleDraft" class="ops-input" :disabled="roleBusy">
@@ -207,31 +169,97 @@
           <BaseButton variant="neutral" :disabled="roleBusy" @click="closeRoleDialog"
             >取消</BaseButton
           >
-          <BaseButton type="submit" :loading="roleBusy" :disabled="roleBusy"> 保存角色 </BaseButton>
+          <BaseButton type="submit" :loading="roleBusy" :disabled="roleBusy"> 确认分配 </BaseButton>
         </div>
       </form>
     </dialog>
 
     <ConfirmDialog
       v-model:open="roleConfirmOpen"
-      title="确认修改角色"
+      title="确认分配角色"
       :description="roleConfirmDescription"
-      confirm-label="确认修改角色"
+      confirm-label="确认分配角色"
       :danger="true"
       :loading="roleBusy"
       :error="roleConfirmError"
       @confirm="confirmRole"
     />
 
+    <!-- 封禁量刑对话框：选快捷档或自定义截止时间，确认后进入二次确认。 -->
+    <dialog ref="banDialog" class="ops-dialog account-role-dialog" @cancel="onBanCancel">
+      <form class="ops-dialog__form" novalidate @submit.prevent="confirmBanPreset">
+        <div class="ops-dialog__header">
+          <h2>{{ banTarget ? `封禁 ${banTarget.username}` : '封禁账号' }}</h2>
+          <p>封禁立即生效，该账号会被踢下线。</p>
+        </div>
+
+        <p v-if="banError" class="ops-alert ops-alert--error" role="alert">{{ banError }}</p>
+
+        <FormField
+          id="account-ban-preset"
+          label="封禁时长"
+          description="到期后自动解封。"
+          required
+        >
+          <div class="ban-presets" role="radiogroup" aria-label="封禁时长">
+            <button
+              v-for="preset in banPresets"
+              :key="preset.value"
+              type="button"
+              class="ban-preset"
+              :class="{ 'ban-preset--active': banDraft.preset === preset.value }"
+              :disabled="banBusy"
+              @click="banDraft.preset = preset.value"
+            >
+              {{ preset.label }}
+            </button>
+          </div>
+        </FormField>
+
+        <FormField
+          v-if="banDraft.preset === 'custom'"
+          id="account-ban-custom"
+          label="截止时间"
+          description="必须晚于当前时间；以服务器时间为准判定到期。"
+          required
+        >
+          <input
+            id="account-ban-custom"
+            v-model="banDraft.customValue"
+            type="datetime-local"
+            class="ops-input"
+            :disabled="banBusy"
+          />
+        </FormField>
+
+        <div class="ops-dialog__actions">
+          <BaseButton variant="neutral" :disabled="banBusy" @click="closeBanDialog"
+            >取消</BaseButton
+          >
+          <BaseButton type="submit" :loading="false" :disabled="banBusy"> 下一步 </BaseButton>
+        </div>
+      </form>
+    </dialog>
+
     <ConfirmDialog
-      v-model:open="statusDialogOpen"
-      :title="statusTarget && statusTarget.status === 1 ? '确认停用账号' : '确认启用账号'"
-      :description="statusDescription"
-      :confirm-label="statusTarget && statusTarget.status === 1 ? '确认停用' : '确认启用'"
-      :danger="statusTarget?.status === 1"
+      v-model:open="banConfirmOpen"
+      :title="banConfirmTitle"
+      :description="banDescription"
+      :confirm-label="banConfirmLabel"
+      :danger="true"
       :loading="statusBusy"
       :error="statusError"
-      @confirm="submitStatusChange"
+      @confirm="submitBan"
+    />
+
+    <ConfirmDialog
+      v-model:open="unbanConfirmOpen"
+      title="确认解封账号"
+      :description="unbanDescription"
+      confirm-label="确认解封"
+      :loading="statusBusy"
+      :error="statusError"
+      @confirm="submitUnban"
     />
 
     <ConfirmDialog
@@ -246,19 +274,67 @@
 
     <ConfirmDialog
       v-model:open="avatarResetDialogOpen"
-      title="确认重置违规头像"
+      title="确认封禁头像"
       :description="avatarResetDescription"
-      confirm-label="确认重置"
+      confirm-label="确认封禁"
       :danger="true"
       :loading="avatarResetBusy"
       :error="avatarResetError"
       @confirm="submitAvatarReset"
     />
+
+    <!--
+      行操作菜单：直接放在页面根容器里，不做 Teleport。
+      .ops-page 本身没有 overflow 或 transform，fixed 定位不会被表格滚动容器裁剪；
+      留在原地还能继承 .operations-theme 上的 --ops-* 设计令牌（挂到 body 会掉色）。
+    -->
+    <div
+      v-if="menuOpenFor"
+      ref="menuEl"
+      class="account-menu"
+      :style="menuStyle"
+      role="menu"
+      aria-label="账号操作"
+    >
+      <button
+        type="button"
+        role="menuitem"
+        class="account-menu__item"
+        @click="runMenuAction('role')"
+      >
+        分配角色
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="account-menu__item"
+        @click="runMenuAction('revoke')"
+      >
+        强制下线
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="account-menu__item"
+        @click="runMenuAction('avatar')"
+      >
+        封禁头像
+      </button>
+      <div class="account-menu__divider" role="separator"></div>
+      <button
+        type="button"
+        role="menuitem"
+        class="account-menu__item account-menu__item--danger"
+        @click="runMenuAction('ban')"
+      >
+        {{ menuTarget?.status === 1 ? '封禁账号' : '解除封禁' }}
+      </button>
+    </div>
   </main>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import {
   listAccountDirectory,
   resetUserAvatar,
@@ -279,11 +355,11 @@ import { useAuthStore } from '../../stores/auth.ts'
 /**
  * 账号管理页（系统管理员）。
  *
- * 职责：按关键词、角色、状态检索账号，修改角色、强制下线、处置违规头像
- * 与启用或禁用账号。
- * 边界：本页不创建账号、不查看订单等业务数据；改角色与停用都由服务端做最后校验
- * （禁止修改本人角色、禁止停用最后一个系统管理员）。写操作成功后重新拉取当前筛选的
- * 第一页，避免本地状态与服务端漂移——强制下线与头像重置是例外：它们不改变任何
+ * 职责：按关键词、角色、状态检索账号，分配角色、强制下线、封禁违规头像
+ * 与封禁或解封账号。
+ * 边界：本页不创建账号、不查看订单等业务数据；分配角色与封禁都由服务端做最后校验
+ * （禁止修改本人角色、禁止封禁最后一个系统管理员）。写操作成功后重新拉取当前筛选的
+ * 第一页，避免本地状态与服务端漂移——强制下线与头像封禁是例外：它们不改变任何
  * 列表可见字段。
  */
 const accounts = ref<AdminUserSummary[]>([])
@@ -325,10 +401,36 @@ const rolePending = ref<{ account: AdminUserSummary; nextRole: AccountRole } | n
 const roleConfirmOpen = ref(false)
 const roleConfirmError = ref('')
 
-const statusDialogOpen = ref(false)
 const statusBusy = ref(false)
 const statusError = ref('')
-const statusTarget = ref<AdminUserSummary | null>(null)
+
+/**
+ * 封禁交互状态（违规处置方案 §4）。
+ *
+ * banDialog 承载量刑选择（快捷档 + 自定义时间），确认后转入 banConfirm 二次确认；
+ * unbanConfirm 承载解封确认（解封不带时间，立即恢复）。
+ */
+const banDialog = ref<HTMLDialogElement | null>(null)
+const banBusy = ref(false)
+const banError = ref('')
+const banTarget = ref<AdminUserSummary | null>(null)
+const banDraft = reactive<{ preset: BanPreset; customValue: string }>({
+  preset: '7d',
+  customValue: '',
+})
+const banConfirmOpen = ref(false)
+const unbanConfirmOpen = ref(false)
+const unbanTarget = ref<AdminUserSummary | null>(null)
+
+/** 快捷档定义；默认 7 天（升级制自动量刑同款时长，管理员心智一致）。 */
+type BanPreset = '1d' | '7d' | '30d' | 'forever' | 'custom'
+const banPresets: ReadonlyArray<{ value: BanPreset; label: string }> = [
+  { value: '1d', label: '1 天' },
+  { value: '7d', label: '7 天' },
+  { value: '30d', label: '30 天' },
+  { value: 'forever', label: '永久' },
+  { value: 'custom', label: '自定义' },
+]
 
 const revokeDialogOpen = ref(false)
 const revokeBusy = ref(false)
@@ -340,21 +442,99 @@ const avatarResetBusy = ref(false)
 const avatarResetError = ref('')
 const avatarResetTarget = ref<AdminUserSummary | null>(null)
 
-/** 状态确认文案：停用会阻止登录，启用会恢复登录能力，两者影响不同。 */
-const statusDescription = computed(() => {
-  const account = statusTarget.value
-  if (!account) return ''
-  if (account.status === 1) {
-    return `停用「${account.username}（${account.userNo}）」后，该账号将无法登录任何端。已签发的令牌会在服务端校验时被拒绝。`
+/**
+ * 行操作菜单状态。
+ *
+ * 四个动作聚合成一个入口，避免操作列随功能增加继续横向变宽。同一时刻只允许
+ * 展开一行；菜单渲染到 body 并用 fixed 定位，因此表格横向滚动或容器裁剪都不会
+ * 截断它，代价是滚动与缩放时必须主动收起（位置会失效）。
+ */
+const menuOpenFor = ref<string | null>(null)
+const menuTarget = ref<AdminUserSummary | null>(null)
+const menuStyle = ref<Record<string, string>>({})
+const menuEl = ref<HTMLElement | null>(null)
+/** 触发菜单的按钮，收起时把焦点还回去，键盘操作不会丢位置。 */
+let menuTrigger: HTMLElement | null = null
+
+/** 菜单尺寸用于选择向上或向下展开；宽度写死便于右对齐触发器。 */
+const MENU_WIDTH = 168
+/** 四项 + 分隔线 + 内边距的实际高度；向上展开时据此留出间隙。 */
+const MENU_HEIGHT = 153
+const MENU_GAP = 6
+
+/** 状态列文案：启用 / 封禁中。 */
+function statusLabel(account: AdminUserSummary): string {
+  return account.status === 1 ? '启用' : '封禁中'
+}
+
+/** 封禁行的次要文案：限期封禁显示到期日，永久封禁明确标注。 */
+function banDeadlineText(account: AdminUserSummary): string {
+  if (!account.bannedUntil) return '永久封禁 · 只能人工解封'
+  return `封禁至 ${formatTime(account.bannedUntil)} · 到期自动恢复`
+}
+
+/**
+ * 把封禁时长换算成后端 LocalDateTime 可解析的本地时间字符串。
+ *
+ * 后端 bannedUntil 是 LocalDateTime（无时区），必须传 "YYYY-MM-DDTHH:mm:ss"
+ * 本地时间格式；ISO 带时区后缀会被反序列化拒绝。
+ */
+function banDeadlineIso(): string | undefined {
+  const preset = banDraft.preset
+  if (preset === 'forever') return undefined
+  if (preset === 'custom') {
+    if (!banDraft.customValue) return undefined
+    return banDraft.customValue.length === 16 ? banDraft.customValue + ':00' : banDraft.customValue
   }
-  return `启用「${account.username}（${account.userNo}）」后，该账号可在角色允许的页面重新登录。`
+  const days = preset === '1d' ? 1 : preset === '7d' ? 7 : 30
+  const d = new Date(Date.now() + days * 86_400_000)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return (
+    `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +
+    `T${pad(d.getHours())}:${pad(d.getMinutes())}:00`
+  )
+}
+
+/**
+ * 封禁二次确认文案。必须说清三件事（方案 §4）：
+ * 存量令牌立即失效、到期自动恢复（无需人工解封）、永久封禁只能人工解封。
+ */
+const banDescription = computed(() => {
+  const account = banTarget.value
+  if (!account) return ''
+  const preset = banDraft.preset
+  const durationText =
+    preset === 'forever'
+      ? '永久'
+      : preset === 'custom'
+        ? `至 ${banDeadlineIso() ?? '（未选择时间）'}`
+        : banPresets.find((p) => p.value === preset)?.label ?? ''
+  const untilText =
+    preset === 'forever'
+      ? '永久封禁只能由管理员人工解封。'
+      : '到期后账号在下次登录时自动解封，无需人工操作。'
+  return `封禁「${account.username}（${account.userNo}）」，时长：${durationText}。已签发的令牌立即失效，该账号将无法登录任何端；${untilText}`
+})
+
+const banConfirmTitle = computed(() => {
+  const account = banTarget.value
+  return account ? `确认封禁 ${account.username}` : '确认封禁账号'
+})
+
+const banConfirmLabel = computed(() => (banDraft.preset === 'forever' ? '确认永久封禁' : '确认封禁'))
+
+/** 解封确认文案：立即恢复登录，历史截止时间由服务端清空。 */
+const unbanDescription = computed(() => {
+  const account = unbanTarget.value
+  if (!account) return ''
+  return `解封「${account.username}（${account.userNo}）」后，该账号可在角色允许的页面立即重新登录，封禁截止时间由服务端清除。`
 })
 
 /**
  * 下线确认文案。
  *
  * 必须说清三件事：作废的是什么（两类令牌）、对方要做什么（重新登录）、
- * 什么没有变（账号状态与角色）——最后一条最容易被误会成"停用"。
+ * 什么没有变（账号状态与角色）——最后一条最容易被误会成"封禁"。
  */
 const revokeDescription = computed(() => {
   const account = revokeTarget.value
@@ -363,7 +543,7 @@ const revokeDescription = computed(() => {
 })
 
 /**
- * 重置头像确认文案。
+ * 封禁头像确认文案。
  *
  * 三件事必须说清：封的是"内容"（换文件键重传也没用）、连带范围（其他人传过同一张图
  * 也会被一起封）、展示延迟（图片缓存最长 1 小时，之后自动消失）。
@@ -371,7 +551,7 @@ const revokeDescription = computed(() => {
 const avatarResetDescription = computed(() => {
   const account = avatarResetTarget.value
   if (!account) return ''
-  return `重置「${account.username}（${account.userNo}）」的头像：该图片内容会被加入黑名单（同一张图换任何方式重传都会被拒绝），原文件删除后全端展示立即回落系统默认头像。若其他账号曾上传过相同图片，也会被一并封禁。部分浏览器因缓存最长 1 小时内仍显示旧头像，到期后自动消失。`
+  return `封禁「${account.username}（${account.userNo}）」的头像：该图片内容会被加入黑名单（同一张图换任何方式重传都会被拒绝），原文件删除后全端展示立即回落系统默认头像。若其他账号曾上传过相同图片，会一并封禁。部分浏览器因缓存最长 1 小时内仍显示旧头像，到期后自动消失。`
 })
 
 /**
@@ -383,11 +563,22 @@ const roleConfirmDescription = computed(() => {
   const pending = rolePending.value
   if (!pending) return ''
   const { account, nextRole } = pending
-  return `将「${account.username}（${account.userNo}）」从「${roleLabel(account.roleCode)}」改为「${roleLabel(nextRole)}」。保存后该账号已签发的令牌立即失效，对方需要关闭全部管理端页面并重新登录。角色变更不调整管理范围，原有范围记录需由总经理另行清理。`
+  return `将「${account.username}（${account.userNo}）」的角色由「${roleLabel(account.roleCode)}」变更为「${roleLabel(nextRole)}」。提交后该账号已签发的令牌立即失效，对方需关闭全部管理端页面并重新登录。角色分配不改变数据范围，原有范围记录需由总经理另行清理。`
 })
 
 onMounted(() => {
   void reload()
+  document.addEventListener('pointerdown', onDocumentPointerDown)
+  document.addEventListener('keydown', onDocumentKeydown)
+  window.addEventListener('scroll', onViewportChange, true)
+  window.addEventListener('resize', onViewportChange)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', onDocumentPointerDown)
+  document.removeEventListener('keydown', onDocumentKeydown)
+  window.removeEventListener('scroll', onViewportChange, true)
+  window.removeEventListener('resize', onViewportChange)
 })
 
 /** 确认框被关闭（取消或完成）后丢弃待确认变更，避免下次误用。 */
@@ -518,29 +709,105 @@ async function confirmRole(): Promise<void> {
   }
 }
 
-/** 记录目标账号并打开启停二次确认。 */
-function askStatusChange(account: AdminUserSummary): void {
-  statusTarget.value = account
-  statusError.value = ''
-  statusDialogOpen.value = true
+/** 记录目标账号并打开封禁量刑对话框或解封确认。 */
+function askBanOrUnban(account: AdminUserSummary): void {
+  if (isSelf(account)) {
+    notify('不能封禁本人账号。', 'info')
+    return
+  }
+  if (account.status !== 1) {
+    // 解封：不带时间，走通用确认框。
+    unbanTarget.value = account
+    statusError.value = ''
+    unbanConfirmOpen.value = true
+    return
+  }
+  // 封禁：先选量刑再二次确认；默认 7 天。
+  banTarget.value = account
+  banDraft.preset = '7d'
+  banDraft.customValue = ''
+  banError.value = ''
+  banDialog.value?.showModal()
 }
 
-/** 执行启停；禁用最后一个启用的系统管理员会被后端拒绝，错误留在对话框内。 */
-async function submitStatusChange(): Promise<void> {
-  const account = statusTarget.value
+/** 原生 Escape 统一走关闭逻辑。 */
+function onBanCancel(event: Event): void {
+  event.preventDefault()
+  closeBanDialog()
+}
+
+/** 关闭封禁量刑对话框；提交期间禁止关闭。 */
+function closeBanDialog(): void {
+  if (banBusy.value) return
+  banDialog.value?.close()
+}
+
+/**
+ * 量刑选择完成，校验后转入二次确认。
+ *
+ * 自定义时间缺失或不在未来时在前端直接拦截（最终仍以服务器时间校验为准）。
+ */
+function confirmBanPreset(): void {
+  const account = banTarget.value
+  if (!account || banBusy.value) return
+  if (banDraft.preset === 'custom') {
+    const iso = banDeadlineIso()
+    if (!iso) {
+      banError.value = '请选择封禁截止时间。'
+      return
+    }
+    if (new Date(iso).getTime() <= Date.now()) {
+      banError.value = '封禁截止时间必须晚于当前时间。'
+      return
+    }
+  }
+  banDialog.value?.close()
+  statusError.value = ''
+  banConfirmOpen.value = true
+}
+
+/** 二次确认后提交封禁；封禁最后一个启用的系统管理员会被后端拒绝。 */
+async function submitBan(): Promise<void> {
+  const account = banTarget.value
   if (!account || statusBusy.value) return
-  const nextStatus = account.status === 1 ? 0 : 1
+  statusBusy.value = true
+  banBusy.value = true
+  rowBusy.value = true
+  statusError.value = ''
+  try {
+    await updateUserStatus(account.userUuid, 0, banDeadlineIso())
+    banConfirmOpen.value = false
+    notify(
+      banDraft.preset === 'forever'
+        ? `已永久封禁 ${account.username}，旧令牌已失效；解封需管理员人工操作。`
+        : `已封禁 ${account.username}，旧令牌已失效；到期后下次登录自动解封。`,
+    )
+    banTarget.value = null
+    await reload()
+  } catch (error) {
+    statusError.value = describeApiError(error, '封禁失败，请稍后重试。')
+  } finally {
+    statusBusy.value = false
+    banBusy.value = false
+    rowBusy.value = false
+  }
+}
+
+/** 二次确认后提交解封；解封不带截止时间，立即恢复登录能力。 */
+async function submitUnban(): Promise<void> {
+  const account = unbanTarget.value
+  if (!account || statusBusy.value) return
   statusBusy.value = true
   rowBusy.value = true
   statusError.value = ''
   try {
-    await updateUserStatus(account.userUuid, nextStatus)
-    statusDialogOpen.value = false
-    notify(nextStatus === 1 ? '账号已启用。' : '账号已停用，旧登录将无法继续使用。')
-    statusTarget.value = null
+    await updateUserStatus(account.userUuid, 1)
+    unbanConfirmOpen.value = false
+    notify(`已解封 ${account.username}，该账号可立即重新登录。`)
+    unbanTarget.value = null
     await reload()
   } catch (error) {
-    statusError.value = describeApiError(error, '账号状态修改失败，请稍后重试。')
+    statusError.value = describeApiError(error, '解封失败，请稍后重试。')
   } finally {
     statusBusy.value = false
     rowBusy.value = false
@@ -583,7 +850,7 @@ async function submitRevoke(): Promise<void> {
   }
 }
 
-/** 记录目标账号并打开头像重置确认。 */
+/** 记录目标账号并打开头像封禁确认。 */
 function askAvatarReset(account: AdminUserSummary): void {
   if (isSelf(account)) {
     notify('处置动作不针对本人，请走个人资料自助修改。', 'info')
@@ -595,7 +862,7 @@ function askAvatarReset(account: AdminUserSummary): void {
 }
 
 /**
- * 执行头像重置。
+ * 执行头像封禁。
  *
  * 成功后不重新拉取列表：头像不是目录字段，列表不会有任何差别。
  * 未设置自定义头像会被后端 409 拒绝，错误文案会展示在确认框里。
@@ -610,13 +877,92 @@ async function submitAvatarReset(): Promise<void> {
     await resetUserAvatar(account.userUuid)
     avatarResetDialogOpen.value = false
     avatarResetTarget.value = null
-    notify(`已重置 ${account.username} 的头像，该图片内容已加入黑名单。`)
+    notify(`已封禁 ${account.username} 的头像，该图片内容已加入黑名单。`)
   } catch (error) {
-    avatarResetError.value = describeApiError(error, '头像重置失败，请稍后重试。')
+    avatarResetError.value = describeApiError(error, '头像封禁失败，请稍后重试。')
   } finally {
     avatarResetBusy.value = false
     rowBusy.value = false
   }
+}
+
+/**
+ * 展开或收起某行的操作菜单。
+ *
+ * 位置按触发器矩形计算：下方放不下就向上弹，右侧越界就贴右边收。
+ * 展开后把焦点移到第一个可用项，键盘用户不必再 Tab 一遍。
+ */
+function toggleMenu(account: AdminUserSummary, event: MouseEvent): void {
+  if (menuOpenFor.value === account.userUuid) {
+    closeMenu(true)
+    return
+  }
+  const trigger = event.currentTarget as HTMLElement | null
+  if (!trigger) return
+  const rect = trigger.getBoundingClientRect()
+  const openUp = rect.bottom + MENU_GAP + MENU_HEIGHT > window.innerHeight - 8
+  const top = openUp ? Math.max(8, rect.top - MENU_GAP - MENU_HEIGHT) : rect.bottom + MENU_GAP
+  const left = Math.min(
+    Math.max(8, rect.right - MENU_WIDTH),
+    window.innerWidth - MENU_WIDTH - 8,
+  )
+  menuStyle.value = {
+    top: `${Math.round(top)}px`,
+    left: `${Math.round(left)}px`,
+    width: `${MENU_WIDTH}px`,
+  }
+  menuTrigger = trigger
+  menuTarget.value = account
+  menuOpenFor.value = account.userUuid
+  void nextTick(() => {
+    menuEl.value
+      ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+      ?.focus({ preventScroll: true })
+  })
+}
+
+/** 收起菜单；restoreFocus 只用于键盘关闭，鼠标点击后不抢焦点。 */
+function closeMenu(restoreFocus = false): void {
+  if (!menuOpenFor.value) return
+  menuOpenFor.value = null
+  menuTarget.value = null
+  if (restoreFocus) menuTrigger?.focus()
+  menuTrigger = null
+}
+
+/** 菜单项统一出口：先收菜单再开对话框，避免 z-index 与焦点互相干扰。 */
+function runMenuAction(action: 'role' | 'revoke' | 'avatar' | 'ban'): void {
+  const account = menuTarget.value
+  closeMenu()
+  if (!account) return
+  if (action === 'role') {
+    void openRoleDialog(account)
+  } else if (action === 'revoke') {
+    askRevoke(account)
+  } else if (action === 'avatar') {
+    askAvatarReset(account)
+  } else {
+    askBanOrUnban(account)
+  }
+}
+
+/** 点击菜单与触发器之外的任何位置都收起。 */
+function onDocumentPointerDown(event: PointerEvent): void {
+  if (!menuOpenFor.value) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('.account-menu, .account-menu__trigger')) return
+  closeMenu()
+}
+
+/** Esc 收起菜单并归还焦点，与原生 dialog 的取消键保持一致。 */
+function onDocumentKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Escape') return
+  closeMenu(true)
+}
+
+/** 滚动或缩放后 fixed 坐标不再对应触发器，直接收起。 */
+function onViewportChange(): void {
+  closeMenu()
 }
 
 /** 判断是否为当前登录账号本人；本人角色不允许修改。 */
@@ -647,7 +993,7 @@ function formatTime(value: string): string {
 <style scoped>
 /*
  * 账号页样式：检索区保持单行工具栏，筛选项与检索按钮靠右；
- * 表格操作列固定放改角色与启停，避免与账号信息混在同一视觉层次。
+ * 表格操作列只保留一个「操作」入口，具体动作收进下拉菜单。
  */
 .account-toolbar {
   flex-wrap: wrap;
@@ -672,12 +1018,6 @@ function formatTime(value: string): string {
   min-width: 130px;
 }
 
-.account-search-note {
-  margin: 0 0 12px;
-  color: var(--ops-muted);
-  font-size: 12px;
-  line-height: 1.6;
-}
 
 .account-email {
   font-family: var(--font-mono);
@@ -695,10 +1035,124 @@ function formatTime(value: string): string {
   padding: 24px;
 }
 
+/* 封禁时长快捷档：横向排列的可选胶囊，选中态用主色描边强调。 */
+.ban-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ban-preset {
+  border: 1px solid var(--ops-border, #d4d4d8);
+  background: transparent;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.ban-preset:hover {
+  border-color: var(--ops-primary, #2563eb);
+}
+
+.ban-preset--active {
+  border-color: var(--ops-primary, #2563eb);
+  background: color-mix(in srgb, var(--ops-primary, #2563eb) 10%, transparent);
+  color: var(--ops-primary, #2563eb);
+  font-weight: 600;
+}
+
+.ban-preset:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 @media (max-width: 640px) {
   .account-toolbar__right {
     width: 100%;
     justify-content: flex-end;
+  }
+}
+
+/* 操作列入口：固定最小宽度，避免表格列随文案抖动。 */
+.account-menu__trigger {
+  min-width: 62px;
+}
+
+/*
+ * 760px 以下全局把操作列改为左对齐（原先有多个按钮时避免贴边）；
+ * 这里只剩一个入口，保持右对齐才与表头一致。右侧留 6px 是因为按钮自带
+ * 10px 内边距：列右 - 6 - 10 正好与表头文字距边 16px 对齐。
+ */
+.account-actions {
+  justify-content: flex-end;
+  padding-right: 6px;
+}
+
+/*
+ * 行操作菜单：通过 Teleport 挂在 body 上并 fixed 定位，因此不受表格
+ * 滚动容器裁剪；坐标由触发器矩形算出，见 toggleMenu。
+ */
+.account-menu {
+  position: fixed;
+  z-index: 70;
+  padding: 4px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-control);
+  background: var(--ops-surface);
+  box-shadow: 0 12px 28px rgb(28 40 36 / 14%);
+  animation: account-menu-in 120ms ease-out;
+}
+
+.account-menu__item {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  align-items: center;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ops-ink);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-menu__item:not(:disabled):hover {
+  background: var(--ops-surface-sunken);
+}
+
+.account-menu__item:focus-visible {
+  outline: none;
+  box-shadow: var(--ops-focus-ring);
+}
+
+.account-menu__item--danger {
+  color: var(--ops-danger);
+}
+
+.account-menu__item--danger:not(:disabled):hover {
+  background: var(--ops-danger-soft);
+}
+
+.account-menu__divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--ops-border-soft);
+}
+
+@keyframes account-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 </style>
