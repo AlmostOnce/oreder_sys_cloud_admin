@@ -37,7 +37,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-默认开发地址为 http://127.0.0.1:5173/。Vite 通过 .env.local 的 VITE_GATEWAY_URL 将 /api 转发到本机 Gateway，默认 http://127.0.0.1:9090。.env.local 已由 Git 忽略，请勿提交凭据或令牌。
+默认开发地址为 http://127.0.0.1:5174/（端口在 vite.config.ts 中固定为 5174 且 strictPort 生效；学生端 uni-app 占用 5173，管理端若被顺延到其它端口，会被 Gateway 的跨域白名单拒绝，登录时报「当前账号没有执行此操作的权限」）。Vite 通过 .env.local 的 VITE_GATEWAY_URL 将 /api 转发到本机 Gateway，默认 http://127.0.0.1:9090。.env.local 已由 Git 忽略，请勿提交凭据或令牌。
 
 npm run type-check 执行类型检查；npm run build 执行类型检查与生产构建。本阶段按协作约定不编写或运行自动化测试。
 
