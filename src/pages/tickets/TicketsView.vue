@@ -2,9 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">学生反馈</p>
         <h1 id="page-title">售后工单</h1>
-        <p class="ops-page-lead">{{ scopeLead }}</p>
       </div>
       <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
         刷新队列
@@ -58,7 +56,6 @@
         </div>
       </div>
 
-      <p class="ticket-search-note">关键词只筛选已加载的工单；切换状态或类型会重新从第一页读取。</p>
 
       <TableState
         :loading="loading"
@@ -71,7 +68,7 @@
         <div v-if="filteredTickets.length === 0" class="ops-table-state" role="status">
           <span class="ops-state-rule" aria-hidden="true"></span>
           <h2>没有匹配的工单</h2>
-          <p>关键词只筛选当前已加载的数据，可以清除后继续翻页。</p>
+
           <BaseButton variant="neutral" @click="searchText = ''">清除筛选</BaseButton>
         </div>
         <div v-else class="ops-table-scroll" tabindex="0" aria-label="工单列表，可横向滚动">
@@ -138,7 +135,6 @@
     <dialog ref="detailDialog" class="ops-dialog ticket-detail" @cancel="onDetailCancel">
       <div class="ops-dialog__form">
         <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">工单详情</span>
           <h2>{{ detail ? `${detail.displayNo} · ${detail.typeLabel}` : '正在读取工单' }}</h2>
           <p v-if="detail">
             {{ detail.categoryLabel }} · 提交于 {{ formatTime(detail.createdAt) }}
@@ -426,14 +422,6 @@ const closeError = ref('')
 
 /** 队列请求令牌，快速切换状态时丢弃过期响应。 */
 let loadToken = 0
-
-/** 页面导语按角色说明可见范围。 */
-const scopeLead = computed(() => {
-  if (auth.profile?.roleCode === 'SYSTEM_ADMIN')
-    return '处理软件问题工单；用餐问题由餐厅经理与总经理负责。'
-  if (auth.profile?.roleCode === 'RESTAURANT_MANAGER') return '处理本餐厅范围内的用餐问题工单。'
-  return '查看并处理全平台工单；可见范围由当前管理范围决定。'
-})
 
 const emptyTitle = computed(() =>
   statusFilter.value ? '当前状态下没有工单' : '当前没有可处理的工单',
@@ -736,13 +724,6 @@ function formatTime(value: string | null): string {
   min-width: 120px;
 }
 
-.ticket-search-note {
-  margin: 0;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--ops-border-soft);
-  color: var(--ops-muted);
-  font-size: 12px;
-}
 
 .ticket-description {
   max-width: 280px;

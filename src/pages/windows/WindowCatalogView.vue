@@ -8,14 +8,7 @@
 
     <section class="ops-page-heading ops-catalog-heading">
       <div>
-        <p class="ops-kicker">档口菜单与图片</p>
         <h1 id="page-title">{{ windowInfo?.windowName || '菜单管理' }}</h1>
-        <p class="ops-page-lead">
-          <span v-if="windowInfo"
-            >档口编码 {{ windowInfo.windowCode }} · 所属餐厅 ID {{ windowInfo.restaurantId }}</span
-          >
-          <span v-else>先读取当前账号可管理的档口信息。</span>
-        </p>
       </div>
       <BaseButton variant="neutral" @click="$router.push({ name: 'windows' })">返回档口</BaseButton>
     </section>
@@ -32,7 +25,6 @@
       <section class="ops-panel ops-image-panel" aria-labelledby="window-image-title">
         <div class="ops-subsection-heading">
           <div>
-            <p class="ops-kicker">档口展示</p>
             <h2 id="window-image-title">档口图片</h2>
           </div>
           <BaseButton v-if="windowImageFile" :loading="windowImageBusy" @click="saveWindowImage">
@@ -55,7 +47,6 @@
       <section class="ops-panel ops-list-panel ops-menu-section" aria-labelledby="categories-title">
         <div class="ops-subsection-heading ops-subsection-heading--panel">
           <div>
-            <p class="ops-kicker">菜单结构</p>
             <h2 id="categories-title">
               菜品分类 <span class="ops-count-mark">{{ categories.length }}</span>
             </h2>
@@ -121,7 +112,6 @@
       <section class="ops-panel ops-list-panel ops-menu-section" aria-labelledby="products-title">
         <div class="ops-subsection-heading ops-subsection-heading--panel">
           <div>
-            <p class="ops-kicker">菜单内容</p>
             <h2 id="products-title">
               菜品 <span class="ops-count-mark">{{ products.length }}</span>
             </h2>
@@ -213,9 +203,7 @@
     >
       <form class="ops-dialog__form" novalidate @submit.prevent="saveCategory">
         <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">菜单结构</span>
           <h2>{{ editingCategory ? '编辑分类' : '新建分类' }}</h2>
-          <p>分类停用不会删除记录，服务端会检查相关业务约束。</p>
         </div>
         <p v-if="categoryError" class="ops-alert ops-alert--error" role="alert">
           {{ categoryError }}
@@ -276,9 +264,7 @@
     >
       <form class="ops-dialog__form" novalidate @submit.prevent="saveProduct">
         <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">菜单内容</span>
           <h2>{{ editingProduct ? '编辑菜品' : '新建菜品' }}</h2>
-          <p>菜品下架与物理删除不同；编辑时可以重新设置为在售。</p>
         </div>
         <p v-if="productError" class="ops-alert ops-alert--error" role="alert">
           {{ productError }}
@@ -403,7 +389,6 @@
             图片将在菜品资料保存后上传并绑定。若图片绑定失败，资料更改仍会保留，但当前图片不变。
           </p>
         </div>
-        <p v-else class="ops-form-note">新建菜品后，可重新编辑该菜品并上传图片。</p>
         <div class="ops-dialog__actions">
           <BaseButton variant="neutral" :disabled="productBusy" @click="productDialog?.close()"
             >取消</BaseButton

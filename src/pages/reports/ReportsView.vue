@@ -2,11 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">经营概览</p>
         <h1 id="page-title">经营报表</h1>
-        <p class="ops-page-lead">
-          按当前账号的管理范围汇总已支付订单的销售额、订单数、客单价与菜品份数。金额与指标全部由统计服务计算，页面只做展示和时间筛选。
-        </p>
       </div>
       <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="loadReport">
         刷新报表
@@ -24,7 +20,7 @@
           <input v-model="toDate" type="date" class="ops-input" :min="fromDate" />
         </label>
         <BaseButton type="submit" :disabled="loading">查询</BaseButton>
-        <span class="report-range-hint">单次最多查询 92 天；默认最近 7 天。</span>
+        <span class="report-range-hint">最长 92 天</span>
       </form>
       <p v-if="rangeError" class="ops-field__error" role="alert">{{ rangeError }}</p>
     </section>

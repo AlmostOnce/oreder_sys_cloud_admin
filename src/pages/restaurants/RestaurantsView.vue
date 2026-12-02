@@ -2,9 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">餐厅资料与状态</p>
         <h1 id="page-title">餐厅管理</h1>
-        <p class="ops-page-lead">仅显示当前账号获准管理的餐厅；具体范围由服务端确定。</p>
       </div>
       <BaseButton v-if="canCreate" @click="openForm()">新建餐厅</BaseButton>
     </section>
@@ -95,9 +93,7 @@
     <dialog ref="formDialog" class="ops-dialog" @cancel="onFormCancel">
       <form class="ops-dialog__form" novalidate @submit.prevent="saveForm">
         <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">餐厅档案</span>
           <h2>{{ formTitle }}</h2>
-          <p>保存后服务端会再次检查角色权限和餐厅管理范围。</p>
         </div>
         <p v-if="formError" class="ops-alert ops-alert--error" role="alert">{{ formError }}</p>
 
@@ -170,7 +166,7 @@
           <FormField
             id="restaurant-imageUrl"
             label="门面图片"
-            description="选择图片后会先上传再绑定，不覆盖名称等资料；仅编辑已有餐厅时可上传，最大 5MB。"
+            description="最大 5 MB。"
             :error="imageError"
           >
             <div class="restaurant-image-field">

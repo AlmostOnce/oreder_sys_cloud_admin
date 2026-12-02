@@ -1,165 +1,19 @@
 <template>
   <main class="login-page">
-    <!-- 背景建筑基准线框与外缘微点纹理：只在左右外侧显影，中间区域保持纯净留白以突出认证卡片。 -->
-    <div class="canvas-backdrop" aria-hidden="true">
-      <div class="canvas-dots"></div>
-      <div class="canvas-rails">
-        <span class="rail-mark rail-mark--tl">+</span>
-        <span class="rail-mark rail-mark--tr">+</span>
-        <span class="rail-mark rail-mark--bl">+</span>
-        <span class="rail-mark rail-mark--br">+</span>
-      </div>
-    </div>
-
-    <!-- 顶部安静导航栏：仅保留产品标识与访问说明，不放多余按钮或装饰徽章。 -->
-    <header class="top-bar">
-      <div class="brand-lockup">
-        <span class="brand-mark" aria-hidden="true">
-          <i></i>
-          <i></i>
-          <i></i>
-        </span>
-        <span class="brand-title">点滴食光</span>
-        <span class="brand-sep" aria-hidden="true">/</span>
-        <span class="brand-sub">运营管理端</span>
-      </div>
-      <div class="top-status">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span>仅限授权运营账号</span>
-      </div>
-    </header>
-
-    <!-- 三栏建筑舞台：左右两侧布置克制的餐饮工程线稿与岗位索引，中央为唯一高对比登录卡片。 -->
     <div class="login-stage">
-      <!-- 左侧伴随区：校园档口餐盘与取餐凭单工程线稿，贴合餐饮运营场景且保持低视觉权重。 -->
-      <aside class="flank-panel flank-panel--left" aria-hidden="true">
-        <div class="flank-kicker">
-          <span class="flank-tick"></span>
-          <span>履约流程 · 取餐凭单</span>
-        </div>
-
-        <figure class="blueprint-figure">
-          <svg class="blueprint-svg" viewBox="0 0 260 220" fill="none">
-            <!-- 外框基准线与定位十字 -->
-            <rect
-              x="12"
-              y="12"
-              width="236"
-              height="196"
-              rx="12"
-              stroke="currentColor"
-              stroke-opacity="0.12"
-              stroke-dasharray="4 4"
-            />
-            <!-- 极简餐盘外廓 -->
-            <rect
-              x="32"
-              y="46"
-              width="156"
-              height="108"
-              rx="14"
-              stroke="currentColor"
-              stroke-opacity="0.26"
-              stroke-width="1.4"
-            />
-            <rect
-              x="40"
-              y="54"
-              width="140"
-              height="92"
-              rx="9"
-              stroke="currentColor"
-              stroke-opacity="0.12"
-              stroke-width="1"
-            />
-            <!-- 主餐碗与副碗几何线稿 -->
-            <circle
-              cx="94"
-              cy="104"
-              r="30"
-              stroke="#0b6b63"
-              stroke-opacity="0.52"
-              stroke-width="1.5"
-            />
-            <circle
-              cx="94"
-              cy="104"
-              r="20"
-              stroke="#0b6b63"
-              stroke-opacity="0.24"
-              stroke-width="1.1"
-            />
-            <circle
-              cx="148"
-              cy="84"
-              r="16"
-              stroke="currentColor"
-              stroke-opacity="0.28"
-              stroke-width="1.3"
-            />
-            <!-- 筷架与双筷几何线 -->
-            <path
-              d="M134 114h34M134 122h34"
-              stroke="#b57f24"
-              stroke-opacity="0.72"
-              stroke-width="1.6"
-              stroke-linecap="round"
-            />
-            <!-- 右上角叠加的取餐凭条线稿 -->
-            <g transform="translate(154 24)">
-              <rect
-                width="74"
-                height="92"
-                rx="8"
-                fill="#fffdfa"
-                stroke="currentColor"
-                stroke-opacity="0.24"
-                stroke-width="1.3"
-              />
-              <path
-                d="M14 22h32M14 34h46M14 46h28"
-                stroke="currentColor"
-                stroke-opacity="0.24"
-                stroke-width="1.4"
-                stroke-linecap="round"
-              />
-              <path
-                d="M10 60h54"
-                stroke="currentColor"
-                stroke-opacity="0.14"
-                stroke-dasharray="3 3"
-              />
-              <rect
-                x="14"
-                y="70"
-                width="22"
-                height="10"
-                rx="3"
-                fill="#0b6b63"
-                fill-opacity="0.18"
-              />
-              <circle cx="54" cy="75" r="4" fill="#b57f24" fill-opacity="0.8" />
-            </g>
+      <!-- 品牌块与登录卡片同列居中：页面只有这一列内容，不铺装饰。 -->
+      <div class="login-intro">
+        <span class="login-intro__mark" aria-hidden="true">
+          <svg viewBox="0 0 20 20">
+            <path d="M3.6 9h12.8a6.4 6.4 0 0 1-12.8 0Z" />
+            <path d="M7.4 3.4c-.9 1-.9 1.9 0 2.9M12.6 3.4c-.9 1-.9 1.9 0 2.9" />
           </svg>
-        </figure>
+        </span>
+        <span class="login-intro__name">点滴食光</span>
+        <span class="login-intro__scope">运营管理端</span>
+      </div>
 
-        <dl class="flank-specs">
-          <div class="spec-row">
-            <dt>01</dt>
-            <dd>档口菜单与库存维护</dd>
-          </div>
-          <div class="spec-row">
-            <dt>02</dt>
-            <dd>取餐码核销与订单队列</dd>
-          </div>
-          <div class="spec-row">
-            <dt>03</dt>
-            <dd>退款审批与经营统计</dd>
-          </div>
-        </dl>
-      </aside>
-
-      <!-- 中央认证主卡片：唯一高对比纸面容器，承载表单与交互状态。 -->
+      <!-- 认证主卡片：页面唯一的高对比容器，承载表单与交互状态。 -->
       <section class="auth-card" aria-labelledby="login-title">
         <!-- 卡片头部：用管理端同款麦芽金竖向挂牌标记作为唯一签名细节，不堆砌宣传标语或问候语。 -->
         <header class="card-header">
@@ -167,7 +21,6 @@
             <span class="pass-marker" aria-hidden="true"></span>
             <h1 id="login-title">登录管理端</h1>
           </div>
-          <p class="card-subtitle">使用十位用户号或已绑定邮箱进入所属岗位工作区</p>
         </header>
 
         <form
@@ -184,7 +37,6 @@
           <div class="field-group">
             <div class="label-row">
               <label for="account">用户号或邮箱</label>
-              <span class="field-meta">不支持昵称</span>
             </div>
             <div class="control-box" :class="{ 'is-invalid': !!accountError }">
               <svg class="control-icon" viewBox="0 0 20 20" aria-hidden="true">
@@ -477,61 +329,8 @@
           </button>
         </form>
 
-        <!-- 卡片底部职责条：真实列举角色与后台判定边界。 -->
-        <footer class="card-footer">
-          <div class="scope-row">
-            <span class="scope-label">开放岗位</span>
-            <span class="scope-list">档口负责人 · 餐厅经理 · 总经理 · 系统管理员</span>
-          </div>
-          <p class="footer-note">
-            账号由本人注册后由系统管理员分配角色；忘记密码可在本页通过邮箱验证码自助重置
-          </p>
-        </footer>
       </section>
 
-      <!-- 右侧伴随区：多级岗位权限层级索引，与左侧履约线稿形成建筑对称。 -->
-      <aside class="flank-panel flank-panel--right" aria-hidden="true">
-        <div class="flank-kicker">
-          <span class="flank-tick flank-tick--teal"></span>
-          <span>权限层级 · 岗位范围</span>
-        </div>
-
-        <ol class="scope-ladder">
-          <li class="ladder-step">
-            <span class="ladder-node"></span>
-            <div class="ladder-body">
-              <strong>档口负责人</strong>
-              <span>菜品上下架与核销</span>
-            </div>
-          </li>
-          <li class="ladder-step">
-            <span class="ladder-node"></span>
-            <div class="ladder-body">
-              <strong>餐厅经理</strong>
-              <span>档口管理、退款与评价</span>
-            </div>
-          </li>
-          <li class="ladder-step">
-            <span class="ladder-node"></span>
-            <div class="ladder-body">
-              <strong>总经理</strong>
-              <span>跨门店报表与公告</span>
-            </div>
-          </li>
-          <li class="ladder-step">
-            <span class="ladder-node ladder-node--gold"></span>
-            <div class="ladder-body">
-              <strong>系统管理员</strong>
-              <span>账号授权、范围与工单</span>
-            </div>
-          </li>
-        </ol>
-
-        <div class="flank-rule-note">
-          <span>服务端网关鉴权</span>
-          <span>数据范围实时隔离</span>
-        </div>
-      </aside>
     </div>
   </main>
 </template>
@@ -904,324 +703,86 @@ async function submitRecovery(): Promise<void> {
   display: flex;
   min-height: 100vh;
   flex-direction: column;
-  overflow-x: hidden;
   color: var(--ink-primary);
   background: var(--surface-canvas);
 }
 
 /* 背景建筑基准框架：极浅点阵只出现在左右外缘，中央保持干净纸面 */
-.canvas-backdrop {
-  position: absolute;
-  inset: 56px 0 0;
-  pointer-events: none;
-}
-
-.canvas-dots {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgb(22 43 42 / 11%) 1px, transparent 1px);
-  background-size: 20px 20px;
-  mask-image: linear-gradient(
-    90deg,
-    rgb(0 0 0 / 70%) 0%,
-    transparent 28%,
-    transparent 72%,
-    rgb(0 0 0 / 70%) 100%
-  );
-}
-
-.canvas-rails {
-  position: relative;
-  width: min(1240px, calc(100% - 48px));
-  height: calc(100% - 48px);
-  margin: 24px auto 0;
-  border-right: 1px solid rgb(22 43 42 / 7%);
-  border-left: 1px solid rgb(22 43 42 / 7%);
-}
-
-.rail-mark {
-  position: absolute;
-  color: rgb(22 43 42 / 26%);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  line-height: 1;
-  user-select: none;
-}
-
-.rail-mark--tl {
-  top: -7px;
-  left: -4px;
-}
-
-.rail-mark--tr {
-  top: -7px;
-  right: -4px;
-}
-
-.rail-mark--bl {
-  bottom: -6px;
-  left: -4px;
-}
-
-.rail-mark--br {
-  right: -4px;
-  bottom: -6px;
-}
-
 /* 顶部安静导航栏 */
-.top-bar {
+
+
+
+
+
+
+
+/* 登录舞台：品牌块与表单同列居中，页面只有这一列内容 */
+.login-stage {
   position: relative;
-  z-index: 2;
+  z-index: 1;
   display: flex;
-  height: 56px;
+  width: 100%;
+  flex: 1 1 auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--hairline);
-  background: var(--surface-card);
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  padding: 48px 24px 64px;
 }
 
-.brand-lockup {
+/* 品牌块：字标加一行范围说明，是页面上唯一的非表单内容 */
+.login-intro {
   display: flex;
+  width: 100%;
+  max-width: 400px;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: 10px;
 }
 
-.brand-mark {
+.login-intro__mark {
   display: inline-flex;
   width: 28px;
   height: 28px;
   align-items: center;
   justify-content: center;
-  gap: 2px;
   flex: 0 0 auto;
   border-radius: 6px;
   background: var(--ink-primary);
 }
 
-.brand-mark i {
-  width: 3px;
-  height: 10px;
-  border-radius: 2px;
-  background: #fffdfa;
+.login-intro__mark svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #fffdfa;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.4;
 }
 
-.brand-mark i:nth-child(2) {
-  height: 14px;
-}
-
-.brand-mark i:nth-child(3) {
-  height: 7px;
-  background: #d3a447;
-}
-
-.brand-title {
+.login-intro__name {
   color: var(--ink-primary);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
-  white-space: nowrap;
+  letter-spacing: 0;
 }
 
-.brand-sep {
-  color: var(--hairline-strong);
-  font-size: 13px;
-}
-
-.brand-sub {
+.login-intro__scope {
   color: var(--ink-muted);
   font-size: 13px;
-  font-weight: 400;
-  white-space: nowrap;
-}
-
-.top-status {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--ink-muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.status-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-/* 三栏建筑舞台 */
-.login-stage {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  width: min(1160px, 100%);
-  flex: 1 1 auto;
-  margin: 0 auto;
-  grid-template-columns: minmax(220px, 1fr) minmax(0, 420px) minmax(220px, 1fr);
-  align-items: center;
-  gap: 40px;
-  padding: 32px 24px 48px;
 }
 
 /* 左右两侧低对比业务区：退后一阶，与中央高对比卡片拉开主次 */
-.flank-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  padding: 20px;
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  background: rgb(255 253 250 / 56%);
-}
-
-.flank-kicker {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--hairline);
-  color: var(--ink-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-}
-
-.flank-tick {
-  width: 8px;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--marker);
-}
-
-.flank-tick--teal {
-  background: var(--accent);
-}
-
-.blueprint-figure {
-  margin: 0;
-}
-
-.blueprint-svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  color: var(--ink-primary);
-}
-
-.flank-specs {
-  display: grid;
-  gap: 12px;
-  margin: 0;
-}
-
-.spec-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.spec-row dt {
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-}
-
-.spec-row dd {
-  margin: 0;
-  color: var(--ink-secondary);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
 /* 右侧权限层级索引 */
-.scope-ladder {
-  position: relative;
-  display: grid;
-  gap: 16px;
-  margin: 0;
-  padding: 4px 0 4px 4px;
-  list-style: none;
-}
-
-.scope-ladder::before {
-  position: absolute;
-  top: 12px;
-  bottom: 12px;
-  left: 7px;
-  width: 1px;
-  background: var(--hairline-strong);
-  content: '';
-}
-
-.ladder-step {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.ladder-node {
-  position: relative;
-  z-index: 1;
-  width: 7px;
-  height: 7px;
-  margin-top: 5px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px #f6f6f2;
-}
-
-.ladder-node--gold {
-  background: var(--marker);
-}
-
-.ladder-body {
-  display: grid;
-  gap: 2px;
-}
-
-.ladder-body strong {
-  color: var(--ink-primary);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.35;
-}
-
-.ladder-body span {
-  color: var(--ink-muted);
-  font-size: 12px;
-  line-height: 1.4;
-}
-
-.flank-rule-note {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 12px;
-  border-top: 1px solid var(--hairline);
-  color: var(--ink-muted);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
 /* 中央认证主卡片 */
 .auth-card {
   width: 100%;
-  max-width: 420px;
+  max-width: 400px;
   padding: 32px;
   border: 1px solid var(--hairline);
-  border-radius: 16px;
+  border-radius: 12px;
   background: var(--surface-card);
-  box-shadow:
-    0 1px 2px rgb(22 43 42 / 5%),
-    0 12px 32px rgb(22 43 42 / 5%);
-  animation: card-rise 320ms var(--ease-out) both;
+  box-shadow: 0 1px 2px rgb(22 43 42 / 4%);
 }
 
 .card-header {
@@ -1250,13 +811,6 @@ async function submitRecovery(): Promise<void> {
   font-size: 24px;
   font-weight: 600;
   line-height: 1.25;
-}
-
-.card-subtitle {
-  margin: 8px 0 0 15px;
-  color: var(--ink-secondary);
-  font-size: 13px;
-  line-height: 1.55;
 }
 
 .login-form {
@@ -1554,41 +1108,6 @@ async function submitRecovery(): Promise<void> {
 }
 
 /* 卡片底部 */
-.card-footer {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px solid var(--hairline);
-}
-
-.scope-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-  line-height: 16px;
-}
-
-.scope-label {
-  color: var(--ink-muted);
-}
-
-.scope-list {
-  color: var(--ink-secondary);
-  font-weight: 500;
-}
-
-.footer-note {
-  margin: 0;
-  color: var(--ink-muted);
-  font-size: 12px;
-  line-height: 16px;
-}
-
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -1609,8 +1128,14 @@ async function submitRecovery(): Promise<void> {
 
 @media (prefers-reduced-motion: reduce) {
   .auth-card {
-    animation: none;
-  }
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-card);
+  box-shadow: 0 1px 2px rgb(22 43 42 / 4%);
+}
 
   .primary-button:active:not(:disabled) {
     transform: none;
@@ -1623,45 +1148,27 @@ async function submitRecovery(): Promise<void> {
     gap: 24px;
   }
 
-  .flank-panel {
-    padding: 16px;
-  }
 }
 
 /* 平板与移动端：隐藏两侧伴随区，保留背景基准线框并确保首屏直达登录表单 */
 @media (max-width: 960px) {
-  .login-stage {
-    grid-template-columns: minmax(0, 420px);
-    justify-content: center;
-  }
-
-  .flank-panel {
-    display: none;
-  }
 }
 
 @media (max-width: 560px) {
-  .canvas-backdrop {
-    display: none;
-  }
-
-  .top-bar {
-    padding: 0 16px;
-  }
-
-  .top-status {
-    display: none;
-  }
-
   .login-stage {
-    align-items: flex-start;
+    justify-content: flex-start;
     padding: 24px 16px 32px;
   }
 
   .auth-card {
-    padding: 24px 20px;
-    border-radius: 14px;
-  }
+  width: 100%;
+  max-width: 400px;
+  padding: 32px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--surface-card);
+  box-shadow: 0 1px 2px rgb(22 43 42 / 4%);
+}
 
   .captcha-frame {
     width: 108px;

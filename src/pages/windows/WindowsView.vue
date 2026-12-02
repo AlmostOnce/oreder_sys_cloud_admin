@@ -2,9 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">档口资料与营业状态</p>
         <h1 id="page-title">档口管理</h1>
-        <p class="ops-page-lead">启停状态与营业状态分别维护；管理范围由后端按当前身份过滤。</p>
       </div>
       <BaseButton v-if="canCreate" @click="openForm()">新建档口</BaseButton>
     </section>
@@ -130,9 +128,7 @@
     <dialog ref="formDialog" class="ops-dialog" @cancel="onFormCancel">
       <form class="ops-dialog__form" novalidate @submit.prevent="saveWindow">
         <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">档口档案</span>
           <h2>{{ editingWindow ? '编辑档口资料' : '新建档口' }}</h2>
-          <p>“启停状态”决定档口是否启用，“营业状态”表示当前是否营业，两者互不替代。</p>
         </div>
         <p v-if="formError" class="ops-alert ops-alert--error" role="alert">{{ formError }}</p>
         <div class="ops-form-grid">

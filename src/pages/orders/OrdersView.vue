@@ -2,11 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">履约与出餐</p>
         <h1 id="page-title">订单工作台</h1>
-        <p class="ops-page-lead">
-          按档口查看已支付订单，推进制作与出餐。取餐完成必须回到取餐核销页，用学生出示的取餐码确认，工作台不能代替核销。
-        </p>
       </div>
       <BaseButton
         variant="neutral"
@@ -146,14 +142,10 @@
       <div v-else class="ops-table-state" role="status">
         <span class="ops-state-rule" aria-hidden="true"></span>
         <h2>先选择档口</h2>
-        <p>订单队列按档口隔离，选择上方档口后才会读取数据。</p>
+        <p>选择上方档口查看队列。</p>
       </div>
     </section>
 
-    <p class="order-footnote">
-      状态只能按“已支付 → 制作中 → 待取货 →
-      已完成”推进；已完成必须通过取餐核销完成，取消与退款由学生侧或退款审批处理。
-    </p>
   </main>
 </template>
 
@@ -351,6 +343,12 @@ function formatTime(value: string | null): string {
   gap: 8px;
   color: var(--ops-muted);
   font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 标签列不参与收缩：窄容器下曾把“档口”压成两行。 */
+.order-filter > span {
+  flex: 0 0 auto;
 }
 
 .order-filter .ops-input {
@@ -390,11 +388,4 @@ function formatTime(value: string | null): string {
   padding: 16px 0 4px;
 }
 
-.order-footnote {
-  max-width: 760px;
-  margin: 14px 0 0;
-  color: var(--ops-muted);
-  font-size: 12px;
-  line-height: 1.7;
-}
 </style>

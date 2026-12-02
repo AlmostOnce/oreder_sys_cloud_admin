@@ -2,17 +2,13 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">取餐履约</p>
         <h1 id="page-title">取餐核销</h1>
-        <p class="ops-page-lead">输入学生出示的六位取餐码。核销后订单立即变为已完成，不能撤销。</p>
       </div>
     </section>
 
     <section class="ops-panel pickup-panel" aria-labelledby="pickup-form-title">
       <div class="pickup-panel__intro">
-        <p class="ops-kicker">窗口操作</p>
         <h2 id="pickup-form-title">核对取餐码</h2>
-        <p>仅可核销当前账号管理范围内的待取货订单，其他窗口的订单会提示取餐码无效。</p>
       </div>
 
       <form class="pickup-form" novalidate @submit.prevent="askVerify">
@@ -46,9 +42,8 @@
 
       <div v-if="result" class="pickup-result" role="status">
         <div>
-          <p class="ops-kicker">核销完成</p>
           <h2>订单 {{ result.orderId }} 已更新为{{ result.status }}</h2>
-          <p>请将餐品交付学生；如需继续核销，输入下一个取餐码。</p>
+          <p>交付餐品后可继续核销下一单。</p>
         </div>
         <BaseButton variant="neutral" @click="startNext">继续核销</BaseButton>
       </div>

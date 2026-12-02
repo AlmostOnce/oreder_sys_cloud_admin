@@ -2,9 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">口碑与互动</p>
         <h1 id="page-title">评价管理</h1>
-        <p class="ops-page-lead">{{ scopeLead }}</p>
       </div>
       <BaseButton
         variant="neutral"
@@ -21,7 +19,6 @@
         <FormField
           id="review-window"
           label="档口"
-          :description="windowFieldHint"
           :error="windowsError ? '' : undefined"
         >
           <select
@@ -77,7 +74,6 @@
         <span class="reviews-summary__unit">分</span>
       </div>
       <div class="reviews-summary__body">
-        <p class="ops-kicker">当前档口</p>
         <h2>{{ selectedWindowName }}</h2>
         <p class="reviews-summary__meta">
           共 {{ rating.reviewCount }} 条评价；一星与五星可单独筛选，筛选后旧游标会失效并回到第一页。
@@ -381,21 +377,6 @@ let discussionLoadToken = 0
 
 const isGeneralManager = computed(() => auth.profile?.roleCode === 'GENERAL_MANAGER')
 
-/** 页面导语按角色说明可见范围与操作边界。 */
-const scopeLead = computed(() => {
-  if (isGeneralManager.value) return '查看全平台启用档口的评价，回复学生反馈并隐藏违规讨论。'
-  if (auth.profile?.roleCode === 'RESTAURANT_MANAGER')
-    return '查看本餐厅范围内档口的评价与讨论，回复或隐藏违规内容。'
-  return '查看当前档口的评价与讨论，回复学生反馈并隐藏违规内容。'
-})
-
-/** 档口字段说明：总经理入口只能列出启用档口，需要在界面上如实说明。 */
-const windowFieldHint = computed(() =>
-  isGeneralManager.value
-    ? '总经理入口列出全平台启用中的档口；已停用档口的评价暂不在管理端展示。'
-    : '列表只包含当前账号管理范围内的档口，越权档口由评论服务拒绝操作。',
-)
-
 const selectedWindowName = computed(
   () =>
     windows.value.find((window) => window.windowId === selectedWindowId.value)?.windowName ??
@@ -406,8 +387,8 @@ const emptyTitle = computed(() => (selectedWindowId.value ? '当前筛选下没�
 
 const emptyDescription = computed(() =>
   selectedWindowId.value
-    ? '可以切换评分或带图筛选，或稍后刷新再看。'
-    : '评价按档口组织，选择档口后会加载该档口的学生评价。',
+    ? '换个筛选条件再试。'
+    : '选择档口后加载评价。',
 )
 
 const hideDescription = computed(() => {

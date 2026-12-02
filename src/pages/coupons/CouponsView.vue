@@ -2,11 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">平台营销</p>
         <h1 id="page-title">优惠券模板</h1>
-        <p class="ops-page-lead">
-          平台满减券由平台预算承担。先创建草稿，发布后学生才可领取；停止领取不影响已领券，停止使用会撤销未锁定的用户券。
-        </p>
       </div>
       <div class="coupon-heading-actions">
         <BaseButton
@@ -26,7 +22,6 @@
     <section class="ops-panel ops-list-panel" aria-label="优惠券模板列表">
       <div class="ops-list-toolbar">
         <span class="ops-list-count">{{ templates.length }} 个模板</span>
-        <span class="coupon-toolbar-hint">接口返回全量数组，本页只在已加载数据上展示</span>
       </div>
 
       <TableState
@@ -34,7 +29,7 @@
         :error="loadError"
         :empty="templates.length === 0"
         empty-title="还没有优惠券模板"
-        empty-description="创建草稿并发布后，学生端才能看到并领取这张券。"
+
         @retry="reloadTemplates"
       >
         <div class="ops-table-scroll" tabindex="0" aria-label="优惠券模板列表，可横向滚动">
@@ -117,9 +112,7 @@
     <dialog ref="createDialog" class="ops-dialog coupon-create" @cancel="onCreateCancel">
       <form class="ops-dialog__form" novalidate @submit.prevent="submitCreate">
         <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">平台满减券</span>
           <h2>新建优惠券草稿</h2>
-          <p>创建后为草稿，学生不可见；在列表中发布后才会按领取时间与库存开放。</p>
         </div>
 
         <p v-if="createError" class="ops-alert ops-alert--error" role="alert">{{ createError }}</p>
@@ -675,10 +668,6 @@ function isMoneyInput(value: string): boolean {
   gap: 10px;
 }
 
-.coupon-toolbar-hint {
-  color: var(--ops-muted);
-  font-size: 12px;
-}
 
 .coupon-discount .ops-table__primary {
   font-variant-numeric: tabular-nums;

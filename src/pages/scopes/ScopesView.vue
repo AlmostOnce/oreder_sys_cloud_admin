@@ -2,9 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">授权与边界</p>
         <h1 id="page-title">管理范围</h1>
-        <p class="ops-page-lead">{{ scopeLead }}</p>
       </div>
       <BaseButton
         variant="neutral"
@@ -98,13 +96,12 @@
       <section class="ops-panel scope-editor" aria-label="管理范围编辑">
         <div v-if="!selectedUuid" class="scope-state scope-state--empty">
           <h2>先选择一个账号</h2>
-          <p>从左侧检索结果选择，或直接输入用户 UUID。选中后可查看、覆盖或撤销其管理范围。</p>
+          <p>从左侧选择账号，或输入用户 UUID。</p>
         </div>
 
         <template v-else>
           <header class="scope-editor__head">
             <div>
-              <p class="ops-kicker">当前账号</p>
               <h2>{{ selectedLabel }}</h2>
               <p class="scope-editor__meta">{{ selectedMeta }}</p>
             </div>
@@ -291,12 +288,6 @@ import FormField from '../../components/FormField.vue'
 const auth = useAuthStore()
 /** 总经理可使用全平台范围；经理只能使用餐厅与档口范围。 */
 const isGeneralManager = computed(() => auth.profile?.roleCode === 'GENERAL_MANAGER')
-
-const scopeLead = computed(() =>
-  isGeneralManager.value
-    ? '总经理可授予全平台、任意餐厅或档口的管理范围。保存是覆盖式写入，请先确认账号当前范围。'
-    : '餐厅经理只能授予本餐厅及其下属档口的管理范围。保存是覆盖式写入，超出自身范围的条目会被服务端拒绝。',
-)
 
 const keyword = ref('')
 const candidates = ref<AdminUserSummary[]>([])

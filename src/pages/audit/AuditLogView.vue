@@ -2,11 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">账号治理</p>
         <h1 id="page-title">系统日志</h1>
-        <p class="ops-page-lead">
-          全平台管理操作的审计流水：谁、在什么时候、对什么对象做了什么，结果如何。记录由各业务服务在服务端写入，管理端只负责查看。
-        </p>
       </div>
       <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
         刷新

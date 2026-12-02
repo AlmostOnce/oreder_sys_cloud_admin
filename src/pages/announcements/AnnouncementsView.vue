@@ -2,11 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">学生端首页内容</p>
         <h1 id="page-title">公告管理</h1>
-        <p class="ops-page-lead">
-          公告展示在学生端首页搜索框下方；开始时间必填，结束时间留空表示长期有效，直到下线或被新公告取代。
-        </p>
       </div>
       <BaseButton @click="openForm()">新建公告</BaseButton>
     </section>
@@ -32,7 +28,7 @@
         <template #empty>
           <span class="ops-state-rule" aria-hidden="true"></span>
           <h2>还没有公告</h2>
-          <p>创建草稿并发布后，学生端首页会显示最新生效的一条。</p>
+          <p>新建公告后会出现在这个列表里。</p>
         </template>
         <div class="ops-table-scroll" tabindex="0" aria-label="公告列表，可横向滚动">
           <table class="ops-table">
@@ -91,9 +87,7 @@
     <dialog ref="formDialog" class="ops-dialog" @cancel="onFormCancel">
       <form class="ops-dialog__form" novalidate @submit.prevent="saveForm">
         <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">首页公告</span>
           <h2>{{ formTitle }}</h2>
-          <p>新建后为草稿；保存不会自动发布，需要在列表中点击“发布”。</p>
         </div>
         <p v-if="formError" class="ops-alert ops-alert--error" role="alert">{{ formError }}</p>
 

@@ -3,26 +3,26 @@ version: alpha
 name: 点滴食光管理端
 description: 以食堂运营工作台为参照的中文桌面管理系统
 colors:
-  primary: '#C2410C'
-  brand: '#E4572E'
-  ink: '#252B29'
-  muted: '#64716B'
-  surface: '#FFFFFF'
-  background: '#F5F7F5'
-  border: '#D6DDD7'
-  danger: '#B42318'
-  success: '#23704D'
-  panel: '#243E35'
+  primary: '#0B6B63'
+  brand: '#0B6B63'
+  ink: '#1E2B28'
+  muted: '#6F7C77'
+  surface: '#FFFDFA'
+  background: '#F4F4EF'
+  border: '#DEDFD5'
+  danger: '#A83A32'
+  success: '#2C6B4F'
+  panel: '#1B322C'
 typography:
   sans:
     fontFamily: 'system-ui, -apple-system, "Noto Sans CJK SC", "Microsoft YaHei", sans-serif'
   mono:
     fontFamily: 'ui-monospace, "SFMono-Regular", Consolas, monospace'
 rounded:
-  DEFAULT: '10px'
-  lg: '20px'
+  DEFAULT: '8px'
+  lg: '12px'
 spacing:
-  page-max: '1200px'
+  page-max: '1440px'
   section-gap: '32px'
 components:
   button: {}
@@ -34,23 +34,23 @@ components:
 
 ## Overview
 
-面向国内校园食堂的档口负责人、餐厅经理、总经理和系统管理员。中文产品型界面，以桌面日常运营为主，窄屏可用；非营销页、不做大屏炫技。登录页唯一视觉重点是“食堂运营公告板”式深绿面板与橙色餐盘线形标志。表单保持熟悉、清晰。
+面向国内校园食堂的档口负责人、餐厅经理、总经理和系统管理员。中文产品型界面，以桌面日常运营为主，窄屏可用；非营销页、不做大屏炫技。登录页只有一列内容：品牌字标与表单卡，卡片是页面上唯一的高对比容器。表单保持熟悉、清晰。
 
-避免 Vue 模板、渐变玻璃卡、虚假统计、未实现菜单和伪造在线状态。与用户端共用橙色品牌，但使用更收敛的操作色。
+避免 Vue 模板、渐变玻璃卡、虚假统计、未实现菜单和伪造在线状态。运营工作区统一使用墨绿主色与暖白纸面，不再使用橙色操作色。
 
 ## Colors
 
 运行时 `src/assets/tokens.css` 为唯一 CSS 值所有者，本文件镜像已接受的值。primary 映射 `--color-primary`（按钮、链接），brand 映射 `--color-brand`（装饰标识），其余 colors 依同名映射 `--color-*`。所有页面与共享组件只消费语义变量。白字主要按钮用深橙保障对比，品牌亮橙不作白底小字。
 
-第一版仅浅色；强制高对比模式保留系统焦点和边框。滚动条使用 muted/border，hover 使用 ink，不隐藏。
+第一版仅浅色；强制高对比模式保留系统焦点和边框。滚动条使用 muted/border，hover 使用 ink，不隐藏。页面不写解释性语句：规则、边界和实现原因只出现在代码注释与文档里。
 
 ## Typography
 
-sans 映射 `--font-body`，mono 映射 `--font-mono`。不下载网络字体。正文 15px/1.65，字段 16px，标题 28–40px；数字与公开用户编号用等宽字。长中文允许换行。
+sans 映射 `--font-body`，mono 映射 `--font-mono`。不下载网络字体。正文 14px/1.6，字段 13–14px，页面标题 24px，区块标题 15px；数字与公开用户编号用等宽字。长中文允许换行。
 
 ## Layout
 
-登录页桌面双栏：品牌信息与表单各自有明确区域；860px 以下切换单列表单与紧凑页头。工作台最大 1200px，页面留白 24–40px，窄屏 20px。表单宽 400px；控件至少 44px 高；验证码预留固定尺寸。错误区域与按钮忙碌状态保持布局稳定。
+登录页桌面双栏：品牌信息与表单各自有明确区域；860px 以下切换单列表单与紧凑页头。工作台最大 1440px，页面留白 20–40px，窄屏 20px。表单宽 400px；控件至少 44px 高；验证码预留固定尺寸。错误区域与按钮忙碌状态保持布局稳定。
 
 ## Elevation & Depth
 

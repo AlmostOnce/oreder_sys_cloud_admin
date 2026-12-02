@@ -17,7 +17,7 @@
   --font-body: system-ui, -apple-system, 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Consolas, monospace;
   --radius-control: 8px;
-  --radius-panel: 16px;
+  --radius-panel: 12px;
   --space-section: 32px;
   --page-max: 1440px;
   font-synthesis: none;
@@ -53,8 +53,8 @@
   --ops-warning-soft: #f7f0df;
   --ops-info-soft: #eef1ed;
   --ops-radius-control: 8px;
-  --ops-radius-card: 12px;
-  --ops-radius-panel: 16px;
+  --ops-radius-card: 10px;
+  --ops-radius-panel: 12px;
   --ops-shadow-panel: 0 1px 2px rgb(28 40 36 / 4%), 0 10px 24px rgb(28 40 36 / 4%);
   --ops-focus-ring: 0 0 0 3px rgb(11 107 99 / 16%);
   min-height: 100vh;

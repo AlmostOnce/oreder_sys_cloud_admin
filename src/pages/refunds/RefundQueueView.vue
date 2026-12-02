@@ -2,9 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">售后与资金</p>
         <h1 id="page-title">退款审批</h1>
-        <p class="ops-page-lead">{{ scopeLead }}</p>
       </div>
       <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
         刷新队列
@@ -83,9 +81,8 @@
     <dialog ref="decisionDialog" class="ops-dialog" @cancel="onDecisionCancel">
       <form class="ops-dialog__form" novalidate @submit.prevent="submitDecision">
         <div class="ops-dialog__header">
-          <span class="ops-dialog__eyebrow">退款审批</span>
           <h2>{{ selected?.productName }} · {{ selected?.quantity }} 份</h2>
-          <p>退款金额 ¥ {{ money(selected?.amount) }}。审批说明会写入轨迹，学生可以看到。</p>
+          <p>退款金额 ¥ {{ money(selected?.amount) }}，学生可见审批说明。</p>
         </div>
 
         <p v-if="decisionError" class="ops-alert ops-alert--error" role="alert">
@@ -187,14 +184,6 @@ const reasonError = ref('')
 const decisionError = ref('')
 const busy = ref(false)
 const decisionDialog = ref<HTMLDialogElement | null>(null)
-
-/** 页面导语按角色说明当前队列口径。 */
-const scopeLead = computed(() => {
-  const role = auth.profile?.roleCode
-  if (role === 'GENERAL_MANAGER') return '查看并处理全平台学生升级的退款争议。'
-  if (role === 'RESTAURANT_MANAGER') return '处理本餐厅范围内学生升级的退款争议。'
-  return '处理当前档口待审批的退款申请，超过处理时限后系统会自动同意。'
-})
 
 const emptyTitle = computed(() =>
   auth.profile?.roleCode === 'STALL_MANAGER' ? '当前没有待审批的退款' : '当前没有待处理的争议退款',

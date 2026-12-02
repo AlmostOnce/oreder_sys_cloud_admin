@@ -16,7 +16,12 @@
       aria-label="主导航"
     >
       <RouterLink class="ops-brand" :to="{ name: 'home' }">
-        <span class="ops-brand__mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="ops-brand__mark" aria-hidden="true">
+          <svg viewBox="0 0 20 20">
+            <path d="M3.6 9h12.8a6.4 6.4 0 0 1-12.8 0Z" />
+            <path d="M7.4 3.4c-.9 1-.9 1.9 0 2.9M12.6 3.4c-.9 1-.9 1.9 0 2.9" />
+          </svg>
+        </span>
         <span class="ops-brand__copy">点滴食光<small>运营管理端</small></span>
       </RouterLink>
 
@@ -43,9 +48,7 @@
       </nav>
 
       <div class="ops-sidebar__bottom">
-        <span class="ops-sidebar__rule"></span>
-        <p>角色和管理范围由业务服务校验。</p>
-        <span class="ops-sidebar__edition">运营管理端 <i>·</i> 内部系统</span>
+        <span class="ops-sidebar__edition">内部系统</span>
       </div>
     </aside>
 
@@ -63,8 +66,6 @@
           <span class="ops-visually-hidden">{{ navigationOpen ? '关闭导航' : '打开导航' }}</span>
         </button>
         <div class="ops-topbar__context">
-          <span class="ops-topbar__crumb">运营管理</span>
-          <span class="ops-topbar__separator" aria-hidden="true">/</span>
           <span class="ops-topbar__title">{{ title }}</span>
         </div>
         <div class="ops-account">

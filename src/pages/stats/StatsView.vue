@@ -2,11 +2,7 @@
   <main class="ops-page stats-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <p class="ops-kicker">经营统计</p>
         <h1 id="page-title">流水统计</h1>
-        <p class="ops-page-lead">
-          按日、周、月、季度、年切换周期，选定具体日期与食堂后查看各档口流水；每项指标同时给出环比与同比。
-        </p>
       </div>
       <div class="stats-head-actions">
         <span class="stats-stamp"><i aria-hidden="true"></i>{{ loadedAtText }}</span>
@@ -90,11 +86,8 @@
     <p v-if="loadError" class="ops-inline-note" role="alert">{{ loadError }}</p>
 
     <section class="stats-kpi" :class="{ 'is-loading': loading }" aria-label="本期指标">
-      <article v-for="cell in kpiCells" :key="cell.key" class="ops-panel stats-kpi__cell">
-        <header class="stats-kpi__head">
-          <span class="stats-kpi__label">{{ cell.label }}</span>
-          <span class="stats-kpi__cap">{{ cell.caption }}</span>
-        </header>
+      <article v-for="cell in kpiCells" :key="cell.key" class="stats-kpi__cell">
+        <span class="stats-kpi__label">{{ cell.label }}</span>
         <p class="stats-kpi__value">
           <em v-if="cell.unit">{{ cell.unit }}</em><b>{{ cell.value }}</b>
         </p>
@@ -115,7 +108,6 @@
           >
             {{ cell.lastYear.label }}<b>{{ cell.lastYear.text }}</b>
           </span>
-          <span v-if="!cell.previous && !cell.lastYear" class="stats-kpi__note">{{ cell.note }}</span>
         </div>
       </article>
     </section>
@@ -125,8 +117,14 @@
         {{ cardTitle }}
         <span class="stats-section-head__sub">{{ cardCaption }}</span>
       </h2>
-      <p v-if="scopeRestaurantId === 0" class="stats-section-hint">点卡片可只看该食堂的档口</p>
-      <button v-else type="button" class="stats-jump" @click="backToAll">查看全部食堂</button>
+      <button
+        v-if="scopeRestaurantId !== 0"
+        type="button"
+        class="stats-jump"
+        @click="backToAll"
+      >
+        查看全部食堂
+      </button>
     </div>
 
     <TableState
@@ -1668,11 +1666,14 @@ function pad(value: number): string {
   outline: none;
 }
 
-/* ---- 指标带 ---- */
+/* ---- 指标带：一条横向账目，四个数共用一块面板与发丝分隔线 ---- */
 .stats-kpi {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  overflow: hidden;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-panel);
+  background: var(--ops-surface);
   transition: opacity 160ms ease;
 }
 
@@ -1681,33 +1682,25 @@ function pad(value: number): string {
 }
 
 .stats-kpi__cell {
-  padding: 15px 18px 16px;
+  padding: 16px 20px 18px;
+  border-left: 1px solid var(--ops-border-soft);
 }
 
-.stats-kpi__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+.stats-kpi__cell:first-child {
+  border-left: 0;
 }
 
 .stats-kpi__label {
-  color: var(--ops-ink-secondary);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.stats-kpi__cap {
   color: var(--ops-muted);
-  font-size: 10.5px;
-  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .stats-kpi__value {
   display: flex;
   align-items: baseline;
   gap: 3px;
-  margin: 11px 0 0;
+  margin: 10px 0 0;
   color: var(--ops-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -1719,7 +1712,8 @@ function pad(value: number): string {
 }
 
 .stats-kpi__value b {
-  font-size: clamp(22px, 2vw, 29px);
+  font-family: var(--font-mono);
+  font-size: 24px;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.1;
@@ -1727,16 +1721,18 @@ function pad(value: number): string {
 
 .stats-kpi__delta {
   display: flex;
-  min-height: 20px;
+  min-height: 18px;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 10px;
+  margin-top: 8px;
 }
 
-.stats-kpi__note {
-  color: var(--ops-muted);
-  font-size: 11px;
+/* 指标带里的涨跌只作为带色文字，不再用胶囊底衬抢视觉。 */
+.stats-kpi .stats-delta {
+  padding: 0;
+  background: none;
+  font-size: 11.5px;
 }
 
 /* ---- 涨跌标记 ---- */
@@ -1793,11 +1789,6 @@ function pad(value: number): string {
   font-weight: 400;
 }
 
-.stats-section-hint {
-  margin: 0 0 0 auto;
-  color: var(--ops-muted);
-  font-size: 11.5px;
-}
 
 .stats-section-head .stats-jump {
   margin-left: auto;
