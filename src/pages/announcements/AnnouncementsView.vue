@@ -157,7 +157,7 @@
           <FormField
             id="announcement-endAt"
             label="生效结束时间"
-            description="留空表示长期有效，直到手动下线或被下一条公告取代。"
+            description="留空表示长期有效。"
             :error="formErrors.endAt"
           >
             <input

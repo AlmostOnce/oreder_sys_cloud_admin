@@ -876,7 +876,7 @@ function formatTime(value: string | null): string {
 }
 
 .ticket-timeline li.is-internal {
-  border: 1px solid #e6d9bb;
+  border: 1px solid var(--ops-border);
   background: var(--ops-warning-soft);
 }
 

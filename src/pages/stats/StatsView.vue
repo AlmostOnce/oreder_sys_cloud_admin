@@ -201,8 +201,8 @@
             >
               <defs>
                 <linearGradient id="stats-area-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#0b6b63" stop-opacity=".2" />
-                  <stop offset="100%" stop-color="#0b6b63" stop-opacity="0" />
+                  <stop offset="0%" stop-color="#1e293b" stop-opacity=".16" />
+                  <stop offset="100%" stop-color="#1e293b" stop-opacity="0" />
                 </linearGradient>
               </defs>
               <line
@@ -303,14 +303,6 @@
       </div>
       <p v-else class="stats-panel__empty">该周期内没有成交的档口。</p>
     </article>
-
-    <p class="stats-footnote">
-      口径：以订单首次支付时间落入所选周期为准，按应付金额与原始购买份数计算，退款不冲减；
-      已支付、制作中、待取货与已完成的订单均计入。环比对比上一个同等长度的周期（如月视图为上月同一进度段），
-      同比对比去年同期相同进度；当期未结束时，两个对比区间都会截到今日，保证可比。
-      趋势粒度由统计服务按视图选择（日按时段、周与月按日、季度按周、年度按月），区间上限按粒度分级；
-      环比与同比基期由服务端随同一次请求返回，口径与本期一致，页面不再单独查询。
-    </p>
   </main>
 </template>
 
@@ -447,8 +439,8 @@ interface TrendSeries {
 }
 
 /** 构成条配色：青绿色阶为主，琥珀用于「其他」，灰色兜底。 */
-const MIX_COLORS = ['#0b6b63', '#2f8478', '#57a094', '#7fbab0', '#a8cfc8']
-const MIX_REST_COLOR = '#b57f24'
+const MIX_COLORS = ['#1e293b', '#475569', '#64748b', '#94a3b8', '#cbd5e1']
+const MIX_REST_COLOR = '#e2e5e9'
 
 /** 今天的零点，作为「本期」与截断基准；刷新时更新。 */
 const today = ref(startOfDay(new Date()))
@@ -1232,7 +1224,7 @@ const composition = computed<{ items: MixItem[]; caption: string }>(() => {
     name: item.name,
     amount: item.amount,
     percent: (item.amount / total) * 100,
-    color: MIX_COLORS[index] ?? '#c9cec6',
+    color: MIX_COLORS[index] ?? '#cbd5e1',
   }))
 
   if (rest.length > 0) {
@@ -1557,12 +1549,12 @@ function pad(value: number): string {
 }
 
 .stats-nav:hover:not(:disabled) {
-  border-color: #c6d2ca;
+  border-color: #cbd5e1;
   color: var(--ops-primary);
 }
 
 .stats-nav:disabled {
-  color: #c2c9c3;
+  color: #94a3b8;
   cursor: not-allowed;
 }
 
@@ -1811,16 +1803,12 @@ function pad(value: number): string {
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    transform 140ms ease;
+  transition: border-color 140ms ease;
 }
 
+/* 悬停只换边框颜色：卡片不位移、不浮起，避免表格旁出现跳动的块。 */
 .stats-card:not(:disabled):hover {
-  border-color: #c6d2ca;
-  box-shadow: 0 10px 22px rgb(28 40 36 / 7%);
-  transform: translateY(-1px);
+  border-color: var(--ops-muted);
 }
 
 /* 下钻后卡片只承担展示，禁用态要保持和正常卡片一致的观感。 */
@@ -1856,7 +1844,7 @@ function pad(value: number): string {
 
 .stats-card__open {
   flex: 0 0 auto;
-  color: #b9c6bd;
+  color: #94a3b8;
   transition:
     color 140ms ease,
     transform 140ms ease;
@@ -2153,7 +2141,7 @@ function pad(value: number): string {
 }
 
 .stats-rank__index {
-  color: #b3bdb6;
+  color: #94a3b8;
   font-family: var(--font-mono);
   font-size: 10px;
 }
@@ -2190,14 +2178,6 @@ function pad(value: number): string {
 .stats-rank__delta {
   color: var(--ops-muted);
   font-size: 10.5px;
-}
-
-.stats-footnote {
-  max-width: 980px;
-  margin: 18px 0 0;
-  color: var(--ops-muted);
-  font-size: 11.5px;
-  line-height: 1.85;
 }
 
 @media (max-width: 1240px) {

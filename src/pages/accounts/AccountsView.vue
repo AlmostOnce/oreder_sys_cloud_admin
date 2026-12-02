@@ -1043,7 +1043,7 @@ function formatTime(value: string): string {
 }
 
 .ban-preset {
-  border: 1px solid var(--ops-border, #d4d4d8);
+  border: 1px solid var(--ops-border);
   background: transparent;
   border-radius: 999px;
   padding: 6px 14px;
@@ -1053,13 +1053,13 @@ function formatTime(value: string): string {
 }
 
 .ban-preset:hover {
-  border-color: var(--ops-primary, #2563eb);
+  border-color: var(--ops-primary);
 }
 
 .ban-preset--active {
-  border-color: var(--ops-primary, #2563eb);
-  background: color-mix(in srgb, var(--ops-primary, #2563eb) 10%, transparent);
-  color: var(--ops-primary, #2563eb);
+  border-color: var(--ops-primary);
+  background: color-mix(in srgb, var(--ops-primary) 10%, transparent);
+  color: var(--ops-primary);
   font-weight: 600;
 }
 
@@ -1101,7 +1101,7 @@ function formatTime(value: string): string {
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-control);
   background: var(--ops-surface);
-  box-shadow: 0 12px 28px rgb(28 40 36 / 14%);
+  box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
   animation: account-menu-in 120ms ease-out;
 }
 

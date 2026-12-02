@@ -676,27 +676,24 @@ async function submitRecovery(): Promise<void> {
 
 <style scoped>
 /*
- * 基于 unslop 规范重构并加入克制的背景基准线与两侧业务索引：
- * - 单一暖调墨绿中性色阶（#f3f4ef 画布 -> #fffdfa 卡片 -> #f7f7f2 输入井）
- * - 背景采用建筑基准轨线 + 仅限左右外缘的微点底纹（无模糊光斑、无毛玻璃、无渐变发光）
- * - 左右两侧分别呈现餐饮履约线稿与四级岗位层级，低对比退居背景配角，中央登录卡保持唯一焦点
- * - 严格 4px 间距网格与嵌套圆角数学（卡片 16px，输入与主按钮 8px，小图标按钮 6px）
+ * 登录页：单列、居中的表单卡，冷灰画布 + 白卡 + 石墨主按钮。
+ * 页面只有一个视觉焦点，不铺装饰线、点阵或两侧业务索引。
+ * 字号与控件尺寸沿用运营端密度：正文 13px，输入与按钮 42px，圆角 6/8px。
  */
 .login-page {
-  --ink-primary: #162b2a;
-  --ink-secondary: #4a5854;
-  --ink-muted: #73807b;
-  --surface-canvas: #f3f4ef;
-  --surface-card: #fffdfa;
-  --surface-well: #f7f7f2;
-  --hairline: rgb(22 43 42 / 9%);
-  --hairline-strong: rgb(22 43 42 / 14%);
-  --accent: #0b6b63;
-  --accent-hover: #085750;
-  --marker: #b57f24;
-  --danger: #a83a32;
-  --danger-bg: #f9efee;
-  --danger-line: rgb(168 58 50 / 24%);
+  --ink-primary: #111827;
+  --ink-secondary: #334155;
+  --ink-muted: #64748b;
+  --surface-canvas: #f6f7f8;
+  --surface-card: #ffffff;
+  --surface-well: #f8fafc;
+  --hairline: #e2e5e9;
+  --hairline-strong: #cbd5e1;
+  --accent: #1e293b;
+  --accent-hover: #0f172a;
+  --danger: #b42318;
+  --danger-bg: #fef3f2;
+  --danger-line: #fecdca;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   position: relative;
@@ -718,23 +715,21 @@ async function submitRecovery(): Promise<void> {
 
 /* 登录舞台：品牌块与表单同列居中，页面只有这一列内容 */
 .login-stage {
-  position: relative;
-  z-index: 1;
   display: flex;
   width: 100%;
   flex: 1 1 auto;
   align-items: center;
   flex-direction: column;
   justify-content: center;
-  gap: 24px;
-  padding: 48px 24px 64px;
+  gap: 20px;
+  padding: 40px 20px 56px;
 }
 
 /* 品牌块：字标加一行范围说明，是页面上唯一的非表单内容 */
 .login-intro {
   display: flex;
   width: 100%;
-  max-width: 400px;
+  max-width: 384px;
   align-items: center;
   gap: 10px;
 }
@@ -754,15 +749,15 @@ async function submitRecovery(): Promise<void> {
   width: 18px;
   height: 18px;
   fill: none;
-  stroke: #fffdfa;
+  stroke: #fff;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.4;
+  stroke-width: 1.5;
 }
 
 .login-intro__name {
   color: var(--ink-primary);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: 0;
 }
@@ -777,16 +772,16 @@ async function submitRecovery(): Promise<void> {
 /* 中央认证主卡片 */
 .auth-card {
   width: 100%;
-  max-width: 400px;
-  padding: 32px;
+  max-width: 384px;
+  padding: 28px;
   border: 1px solid var(--hairline);
-  border-radius: 12px;
+  border-radius: 8px;
   background: var(--surface-card);
-  box-shadow: 0 1px 2px rgb(22 43 42 / 4%);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
 }
 
 .card-header {
-  padding-bottom: 20px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -796,28 +791,24 @@ async function submitRecovery(): Promise<void> {
   gap: 12px;
 }
 
-/* 麦芽金竖向标记：管理端唯一的签名细节 */
+/* 旧版麦芽金挂牌已随色系移除，标题单独承担卡片头部。 */
 .pass-marker {
-  width: 3px;
-  height: 20px;
-  flex: 0 0 auto;
-  border-radius: 2px;
-  background: var(--marker);
+  display: none;
 }
 
 .card-header h1 {
   margin: 0;
   color: var(--ink-primary);
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .login-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  margin-top: 24px;
+  gap: 18px;
+  margin-top: 20px;
 }
 
 .field-group {
@@ -835,42 +826,40 @@ async function submitRecovery(): Promise<void> {
 }
 
 .field-group label {
-  color: var(--ink-primary);
-  font-size: 13px;
+  color: var(--ink-secondary);
+  font-size: 12px;
   font-weight: 500;
   line-height: 16px;
 }
 
 .field-meta {
   color: var(--ink-muted);
-  font-size: 12px;
+  font-size: 11px;
   line-height: 16px;
 }
 
-/* 凹陷输入框：#f7f7f2 表面阶梯 + 1px 细线，聚焦时抬升至卡片白面 */
+/* 输入框：白底 + 1px 边，聚焦时边框加深并加一圈低透明度焦点环 */
 .control-box {
   display: flex;
-  height: 44px;
+  height: 42px;
   align-items: center;
   gap: 10px;
   padding: 0 12px;
   border: 1px solid var(--hairline-strong);
-  border-radius: 8px;
-  background: var(--surface-well);
+  border-radius: 6px;
+  background: var(--surface-card);
   transition:
     border-color 140ms var(--ease-out),
-    background-color 140ms var(--ease-out),
     box-shadow 140ms var(--ease-out);
 }
 
 .control-box:hover:not(:focus-within) {
-  border-color: rgb(22 43 42 / 24%);
+  border-color: var(--ink-muted);
 }
 
 .control-box:focus-within {
   border-color: var(--accent);
-  background: var(--surface-card);
-  box-shadow: 0 0 0 3px rgb(11 107 99 / 12%);
+  box-shadow: 0 0 0 3px rgb(30 41 59 / 12%);
 }
 
 .control-box.is-invalid {
@@ -879,7 +868,7 @@ async function submitRecovery(): Promise<void> {
 }
 
 .control-box.is-invalid:focus-within {
-  box-shadow: 0 0 0 3px rgb(168 58 50 / 12%);
+  box-shadow: 0 0 0 3px rgb(180 35 24 / 12%);
 }
 
 .control-icon {
@@ -947,7 +936,7 @@ async function submitRecovery(): Promise<void> {
 
 .icon-action:hover:not(:disabled) {
   color: var(--ink-primary);
-  background: rgb(22 43 42 / 6%);
+  background: #eef1f4;
 }
 
 .icon-action:disabled {
@@ -999,13 +988,13 @@ async function submitRecovery(): Promise<void> {
 .captcha-frame {
   display: grid;
   width: 120px;
-  height: 44px;
+  height: 42px;
   flex: 0 0 120px;
   place-items: center;
   overflow: hidden;
   padding: 0;
   border: 1px solid var(--hairline-strong);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--surface-well);
   cursor: pointer;
   transition: border-color 140ms var(--ease-out);
@@ -1063,34 +1052,27 @@ async function submitRecovery(): Promise<void> {
   stroke-width: 1.5;
 }
 
-/* 主按钮：克制实心色 + 顶部 1px 细高光，零渐变、零彩色阴影 */
+/* 主按钮：实心石墨，无渐变、无彩色阴影、无按压缩放 */
 .primary-button {
   display: flex;
-  height: 44px;
+  height: 42px;
   align-items: center;
   justify-content: center;
   gap: 8px;
   margin-top: 4px;
   padding: 0 20px;
   border: 1px solid var(--accent-hover);
-  border-radius: 8px;
-  color: #fffdfa;
+  border-radius: 6px;
+  color: #fff;
   background: var(--accent);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%);
-  transition:
-    background-color 140ms var(--ease-out),
-    transform 120ms var(--ease-out);
+  transition: background-color 140ms var(--ease-out);
 }
 
 .primary-button:hover:not(:disabled) {
   background: var(--accent-hover);
-}
-
-.primary-button:active:not(:disabled) {
-  transform: scale(0.985);
 }
 
 .primary-button:disabled {
@@ -1101,78 +1083,39 @@ async function submitRecovery(): Promise<void> {
 .button-spinner {
   width: 16px;
   height: 16px;
-  border: 2px solid rgb(255 253 250 / 35%);
-  border-top-color: #fffdfa;
+  border: 2px solid rgb(255 255 255 / 35%);
+  border-top-color: #fff;
   border-radius: 50%;
   animation: spin 720ms linear infinite;
 }
 
-/* 卡片底部 */
 @keyframes spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-@keyframes card-rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-card {
-  width: 100%;
-  max-width: 400px;
-  padding: 32px;
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  background: var(--surface-card);
-  box-shadow: 0 1px 2px rgb(22 43 42 / 4%);
-}
-
-  .primary-button:active:not(:disabled) {
-    transform: none;
-  }
-}
-
-/* 中等宽度：收窄左右伴随区并保持居中主卡舒适呼吸 */
-@media (max-width: 1120px) {
-  .login-stage {
-    gap: 24px;
-  }
-
-}
-
-/* 平板与移动端：隐藏两侧伴随区，保留背景基准线框并确保首屏直达登录表单 */
-@media (max-width: 960px) {
-}
-
+/* 窄屏：舞台改为顶部对齐，验证码缩窄以免挤掉输入框。 */
 @media (max-width: 560px) {
   .login-stage {
     justify-content: flex-start;
     padding: 24px 16px 32px;
   }
 
-  .auth-card {
-  width: 100%;
-  max-width: 400px;
-  padding: 32px;
-  border: 1px solid var(--hairline);
-  border-radius: 12px;
-  background: var(--surface-card);
-  box-shadow: 0 1px 2px rgb(22 43 42 / 4%);
-}
-
   .captcha-frame {
     width: 108px;
     flex-basis: 108px;
+  }
+}
+
+/* 减少动态：只保留加载指示，其余过渡退化为瞬时切换。 */
+@media (prefers-reduced-motion: reduce) {
+  .control-box,
+  .primary-button,
+  .icon-action,
+  .text-action,
+  .captcha-frame {
+    transition: none;
   }
 }
 </style>

@@ -31,22 +31,18 @@
       <article class="report-card">
         <span class="report-card__label">销售额</span>
         <strong class="report-card__value">¥ {{ money(report?.grossAmount) }}</strong>
-        <span class="report-card__hint">应付金额合计，退款不冲减</span>
       </article>
       <article class="report-card">
         <span class="report-card__label">已支付订单</span>
         <strong class="report-card__value">{{ report?.orderCount ?? 0 }}</strong>
-        <span class="report-card__hint">按首次支付时间落入区间统计</span>
       </article>
       <article class="report-card">
         <span class="report-card__label">客单价</span>
         <strong class="report-card__value">¥ {{ money(report?.averageOrderAmount) }}</strong>
-        <span class="report-card__hint">销售额 ÷ 订单数，服务端计算</span>
       </article>
       <article class="report-card">
         <span class="report-card__label">菜品份数</span>
         <strong class="report-card__value">{{ report?.paidQuantity ?? 0 }}</strong>
-        <span class="report-card__hint">原始购买份数，退款不冲减</span>
       </article>
     </section>
 
@@ -63,7 +59,7 @@
         :error="''"
         :empty="(report?.windows.length ?? 0) === 0"
         empty-title="区间内没有成交"
-        empty-description="可以扩大日期范围或确认学生支付后订单是否已进入统计服务。"
+        empty-description="可以扩大日期范围再查。"
         @retry="loadReport"
       >
         <div class="ops-table-scroll" tabindex="0" aria-label="分档口经营明细，可横向滚动">
@@ -97,11 +93,6 @@
         </div>
       </TableState>
     </section>
-
-    <p class="report-footnote">
-      统计口径：以订单首次支付时间落入所选区间为准，按应付金额与原始购买份数计算，退款不冲减历史数据；
-      已完成、待取货、制作中与已支付的订单均计入。档口名称暂时不可用时显示编号，不影响金额数据。
-    </p>
   </main>
 </template>
 

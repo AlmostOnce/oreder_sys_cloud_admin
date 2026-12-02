@@ -86,7 +86,7 @@
         <span class="ops-list-count">
           {{ selectedWindowId ? `已加载 ${reviews.length} 条评价` : '请选择档口后查看评价' }}
         </span>
-        <span class="reviews-toolbar-hint">按发布时间倒序，每页最多 20 条</span>
+        <span class="reviews-toolbar-hint">每页 20 条</span>
       </div>
 
       <TableState
@@ -680,14 +680,19 @@ function formatTime(value: string): string {
  * 比表格更适合长文本与图片，同时保持与现有运营端的边框、圆角和字色一致。
  */
 .reviews-filter-panel {
-  padding: 18px 20px;
+  padding: 16px 18px;
+}
+
+/* 面板内的提示条紧跟在筛选行之后，负外边距会让它贴到控件上。 */
+.reviews-filter-panel .ops-inline-note {
+  margin: 12px 0 0;
 }
 
 .reviews-filter {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 20px 28px;
+  gap: 16px 20px;
 }
 
 .review-window-select {
@@ -703,11 +708,14 @@ function formatTime(value: string): string {
   border: 0;
 }
 
+/* legend 与 FormField 的 label 保持同一行高，否则两个筛选条件会差半个字的高度。 */
 .reviews-filter__group legend {
   margin-bottom: 8px;
-  color: var(--ops-ink);
+  padding: 0;
+  color: var(--ops-ink-secondary);
   font-size: 12px;
   font-weight: 500;
+  line-height: 16px;
 }
 
 .reviews-filter__radio,

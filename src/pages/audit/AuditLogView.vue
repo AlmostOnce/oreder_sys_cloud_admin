@@ -39,9 +39,6 @@
         </label>
         <BaseButton type="submit" :disabled="loading">查询</BaseButton>
       </form>
-      <p class="audit-hint">
-        结束时间为开区间：留空表示不限。审计表只追加，服务端没有修改与删除接口，数据库账号也没有对应权限。
-      </p>
     </section>
 
     <section class="ops-panel ops-list-panel" aria-label="审计流水列表">
@@ -307,14 +304,6 @@ function formatJson(value: string | null): string {
 
 .audit-filter .ops-input {
   min-width: 160px;
-}
-
-.audit-hint {
-  margin: 0;
-  padding: 0 20px 18px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ops-muted);
 }
 
 .audit-code {
