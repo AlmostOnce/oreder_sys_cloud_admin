@@ -66,6 +66,7 @@
           <span class="ops-visually-hidden">{{ navigationOpen ? '关闭导航' : '打开导航' }}</span>
         </button>
         <div class="ops-topbar__context">
+          <span v-if="breadcrumbGroup" class="ops-topbar__group">{{ breadcrumbGroup }}</span>
           <span class="ops-topbar__title">{{ title }}</span>
         </div>
         <div class="ops-account">
@@ -133,6 +134,17 @@ const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
 const navigationGroups = computed(() => navigationGroupsForRole(auth.profile?.roleCode))
 /** 顶栏标题；未匹配到业务页面时回退为“运营概览”。 */
 const title = computed(() => pageTitle(route.name))
+/** 当前页所属的侧栏分组，作为顶栏面包屑的上层；首页等无分组页面不显示。 */
+const breadcrumbGroup = computed(() => {
+  const current = navigationGroups.value.find((group) =>
+    group.items.some(
+      (item) =>
+        item.name === route.name ||
+        (route.name === 'window-catalog' && item.name === 'windows'),
+    ),
+  )
+  return current?.label ?? ''
+})
 /** 账号头像占位字符：取用户名首字母，取不到时用“管”兜底。 */
 const avatarInitial = computed(() => auth.profile?.username.trim().charAt(0).toUpperCase() || '管')
 

@@ -1,7 +1,7 @@
 /*
  * Element Plus 主题桥接层。
  *
- * 目的：组件库默认主色是蓝色 #409eff，与运营端既有的墨绿主色割裂。
+ * 目的：组件库默认主色是蓝色 #409eff，与运营端石墨主色割裂。
  * 这里只覆盖 CSS 变量，把主色、派生色、圆角和字体映射到现有设计令牌，
  * 不重写组件结构，也不推翻已有自研控件的视觉。
  *
@@ -11,17 +11,17 @@
  * 而弹窗、消息会 teleport 到 body，因此这里使用与令牌相同的字面值。
  */
 :root:root {
-  /* 主色取 --ops-primary(#087a78)；派生色按 Element Plus 与白/黑混合比例推算 */
-  --el-color-primary: #087a78;
-  --el-color-primary-light-3: #52a2a1;
-  --el-color-primary-light-5: #84bdbc;
-  --el-color-primary-light-7: #b5d7d7;
-  --el-color-primary-light-8: #cee4e4;
-  --el-color-primary-light-9: #e6f2f2;
-  --el-color-primary-dark-2: #066866;
+  /* 主色取 --ops-primary(#1e293b)；派生色按 Element Plus 与白/黑混合比例推算 */
+  --el-color-primary: #1e293b;
+  --el-color-primary-light-3: #626976;
+  --el-color-primary-light-5: #8f949d;
+  --el-color-primary-light-7: #bcbfc4;
+  --el-color-primary-light-8: #d2d4d8;
+  --el-color-primary-light-9: #e9eaeb;
+  --el-color-primary-dark-2: #0f172a;
 
-  /* 圆角与字体对齐既有令牌（--ops-radius-control 为 9px），避免控件风格割裂 */
-  --el-border-radius-base: 9px;
-  --el-border-radius-small: 7px;
+  /* 圆角与字体对齐既有令牌（--ops-radius-control 为 6px），避免控件风格割裂 */
+  --el-border-radius-base: 6px;
+  --el-border-radius-small: 4px;
   --el-font-family: var(--font-body);
 }

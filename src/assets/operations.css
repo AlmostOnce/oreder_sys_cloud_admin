@@ -33,9 +33,9 @@
   z-index: 30;
   inset: 0 auto 0 0;
   display: flex;
-  width: 248px;
+  width: 240px;
   flex-direction: column;
-  padding: 20px 12px 16px;
+  padding: 16px 10px 12px;
   color: var(--ops-nav-text);
   background: var(--ops-nav);
 }
@@ -52,24 +52,23 @@
 
 .ops-brand__mark {
   display: inline-flex;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  border: 1px solid var(--ops-nav-line);
-  border-radius: 8px;
-  background: var(--ops-primary);
+  border-radius: 6px;
+  background: #fff;
 }
 
 .ops-brand__mark svg {
-  width: 20px;
-  height: 20px;
+  width: 19px;
+  height: 19px;
   fill: none;
-  stroke: #fff;
+  stroke: #0f172a;
   stroke-linecap: round;
   stroke-linejoin: round;
-  stroke-width: 1.4;
+  stroke-width: 1.5;
 }
 
 .ops-brand__copy {
@@ -125,14 +124,14 @@
 .ops-nav-link {
   position: relative;
   display: flex;
-  min-height: 36px;
+  min-height: 34px;
   align-items: center;
   gap: 10px;
   padding: 0 10px;
   border-radius: var(--ops-radius-control);
   color: var(--ops-nav-text);
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 450;
   text-decoration: none;
   transition:
     color 140ms ease,
@@ -144,22 +143,11 @@
   background: rgb(255 255 255 / 6%);
 }
 
-/* 当前工作区用一面提亮 + 一条琥珀短标记，这是全站唯一的装饰性强调。 */
+/* 当前项只靠底色与字重区分，不加装饰条：导航是工具，不是品牌展示位。 */
 .ops-nav-link.is-active {
   color: #fff;
   background: var(--ops-nav-raised);
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
-}
-
-.ops-nav-link.is-active::before {
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: -12px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--ops-accent);
-  content: '';
+  font-weight: 550;
 }
 
 .ops-nav-link--subtle {
@@ -185,7 +173,7 @@
 
 .ops-shell {
   min-height: 100vh;
-  margin-left: 248px;
+  margin-left: 240px;
 }
 
 .ops-topbar {
@@ -193,11 +181,11 @@
   z-index: 20;
   top: 0;
   display: flex;
-  min-height: 64px;
+  min-height: 56px;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 0 clamp(24px, 4vw, 48px);
+  padding: 0 clamp(20px, 3vw, 32px);
   border-bottom: 1px solid var(--ops-border);
   background: var(--ops-surface);
 }
@@ -205,19 +193,31 @@
 .ops-topbar__context {
   display: flex;
   min-width: 0;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
   margin-right: auto;
-  color: var(--ops-muted);
   font-size: 12px;
   font-weight: 500;
+}
+
+/* 面包屑上层用弱色并在尾部补一个分隔符，层级靠颜色而不是额外的块级元素。 */
+.ops-topbar__group {
+  flex: 0 0 auto;
+  color: var(--ops-muted);
+  font-weight: 400;
+}
+
+.ops-topbar__group::after {
+  margin-left: 8px;
+  color: var(--ops-border);
+  content: '/';
 }
 
 .ops-topbar__title {
   overflow: hidden;
   color: var(--ops-ink);
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -332,24 +332,35 @@
 .ops-page {
   width: min(100%, var(--page-max));
   margin: 0 auto;
-  padding: 28px clamp(20px, 3vw, 40px) 48px;
+  padding: 20px clamp(20px, 3vw, 32px) 40px;
 }
 
+/*
+ * 页面标题只在顶栏出现一次。内容区的 h1 保留在 DOM 里供 aria-labelledby 引用，
+ * 视觉上隐藏，避免同一页面名在顶栏和页头重复占两行高度。
+ */
 .ops-page-heading {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 20px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-height: 32px;
+  margin-bottom: 12px;
+}
+
+/* 页头只有页面级操作，按钮压到 32px，避免一行操作按钮比表格工具栏还高。 */
+.ops-page-heading .ops-button:not(.ops-button--quiet) {
+  min-height: 32px;
+  padding: 0 12px;
 }
 
 .ops-page-heading h1 {
-  margin: 0;
-  color: var(--ops-ink);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  line-height: 1.3;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .ops-loading-mark {
@@ -371,7 +382,7 @@
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-panel);
   background: var(--ops-surface);
-  box-shadow: 0 1px 2px rgb(28 40 36 / 3%);
+  box-shadow: 0 1px 1px rgb(28 40 36 / 3%);
 }
 
 .ops-list-panel {
@@ -380,11 +391,11 @@
 
 .ops-list-toolbar {
   display: flex;
-  min-height: 64px;
+  min-height: 56px;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 16px;
+  gap: 12px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--ops-border-soft);
 }
 
@@ -398,8 +409,10 @@
 
 .ops-search {
   display: flex;
-  width: min(100%, 380px);
+  min-width: 180px;
+  max-width: 520px;
   min-height: 36px;
+  flex: 1 1 240px;
   align-items: center;
   gap: 8px;
   padding: 0 10px;
@@ -477,13 +490,17 @@
 
 .ops-table th,
 .ops-table td {
-  padding: 12px 16px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--ops-border-soft);
   font-size: 13px;
+  line-height: 1.45;
   vertical-align: middle;
 }
 
 .ops-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   color: var(--ops-muted);
   background: var(--ops-surface-sunken);
   font-size: 12px;
@@ -539,26 +556,27 @@
 
 .ops-status {
   display: inline-flex;
-  min-height: 22px;
+  min-height: 20px;
   align-items: center;
-  gap: 6px;
-  padding: 0 8px;
+  gap: 5px;
+  padding: 0 7px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 4px;
   font-size: 11px;
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
 }
 
 .ops-status i {
-  width: 5px;
-  height: 5px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
   background: currentcolor;
 }
 
 .ops-status--active {
-  border-color: #cfe0d6;
+  border-color: #bbf7d0;
   color: var(--ops-success);
   background: var(--ops-success-soft);
 }
@@ -570,7 +588,7 @@
 }
 
 .ops-status--open {
-  border-color: #e6d9bb;
+  border-color: #fde68a;
   color: var(--ops-warning);
   background: var(--ops-warning-soft);
 }
@@ -583,11 +601,11 @@
 
 .ops-table-state {
   display: grid;
-  min-height: 240px;
+  min-height: 200px;
   align-content: center;
   justify-items: center;
-  gap: 8px;
-  padding: 32px;
+  gap: 6px;
+  padding: 28px;
   color: var(--ops-muted);
   text-align: center;
 }
@@ -616,10 +634,10 @@
 }
 
 .ops-state-rule {
-  width: 24px;
-  height: 3px;
-  border-radius: 2px;
-  background: var(--ops-accent);
+  width: 20px;
+  height: 2px;
+  border-radius: 1px;
+  background: #cbd5e1;
 }
 
 .ops-loading-mark {
@@ -629,9 +647,10 @@
 }
 
 .ops-field__label {
-  color: var(--ops-ink);
+  color: var(--ops-ink-secondary);
   font-size: 12px;
   font-weight: 500;
+  line-height: 16px;
 }
 
 .ops-field__label span {
@@ -652,8 +671,8 @@
 
 .ops-input {
   width: 100%;
-  min-height: 38px;
-  padding: 8px 10px;
+  min-height: 36px;
+  padding: 7px 10px;
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-control);
   outline: none;
@@ -695,13 +714,13 @@
   margin: 0;
   padding: 10px 12px;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--ops-radius-control);
   font-size: 12px;
   line-height: 1.7;
 }
 
 .ops-alert--error {
-  border-color: #ecd5d2;
+  border-color: #fecdca;
   color: var(--ops-danger);
   background: var(--ops-danger-soft);
 }
@@ -715,11 +734,11 @@
   border-radius: var(--ops-radius-panel);
   color: var(--ops-ink);
   background: var(--ops-surface);
-  box-shadow: 0 24px 64px rgb(20 32 28 / 20%);
+  box-shadow: 0 20px 48px rgb(15 23 42 / 18%);
 }
 
 .ops-dialog::backdrop {
-  background: rgb(18 28 25 / 40%);
+  background: rgb(15 23 42 / 40%);
 }
 
 .ops-dialog__form {
@@ -744,7 +763,7 @@
 .ops-dialog__header h2 {
   margin: 0;
   color: var(--ops-ink);
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -772,12 +791,13 @@
   border-radius: 50%;
 }
 
+/* 提示条用左侧竖线代替整块描边：颜色只标严重程度，正文仍按普通文字排版。 */
 .ops-inline-note,
 .ops-form-note {
-  margin: -8px 0 20px;
-  padding: 10px 12px;
-  border-left: 3px solid var(--ops-accent);
-  color: var(--ops-warning);
+  margin: 0 0 16px;
+  padding: 8px 12px;
+  border-left: 2px solid var(--ops-warning);
+  color: var(--ops-ink-secondary);
   background: var(--ops-warning-soft);
   font-size: 12px;
   line-height: 1.7;
@@ -861,7 +881,7 @@
     padding: 0 16px;
   }
 
-  .ops-topbar__crumb,
+  .ops-topbar__group,
   .ops-account__identity,
   .ops-account__chevron {
     display: none;
@@ -877,19 +897,13 @@
   }
 
   .ops-page {
-    padding: 24px 16px 48px;
+    padding: 16px 16px 40px;
   }
 
+  /* 标题已收进顶栏，页头只剩操作按钮，窄屏继续右对齐。 */
   .ops-page-heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 16px;
-    margin-bottom: 20px;
-  }
-
-  /* 窄屏下标题区改为纵向排列，页头主操作按钮靠左显示。 */
-  .ops-page-heading > .ops-button {
-    align-self: flex-start;
+    min-height: 0;
+    margin-bottom: 12px;
   }
 
   .ops-list-toolbar {
