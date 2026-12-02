@@ -5,7 +5,8 @@
 > 依据：`common-core` 的 `RoleCode`、各服务 Controller 的 `@PreAuthorize`、Service 层硬约束、
 > 管理端 `src/admin/permissions.ts` 与 `AccountsView.vue` / `AnnouncementsView.vue` / `TicketsView.vue` /
 > `AuditLogView.vue` / `LoginView.vue` 的实现
-> 定位：本文件只描述系统管理员一个角色。其余三个业务角色见《管理端角色化功能页面实施计划》（`ADMIN_ROLE_PAGE_PLAN.md`）。
+> 定位：本文件只描述系统管理员一个角色。其余三个业务角色见《管理端角色化功能页面实施计划》（`ADMIN_ROLE_PAGE_PLAN.md`），
+> 总经理与餐厅经理的完整边界见 `ADMIN_ROLE_GENERAL_MANAGER.md`。
 
 ---
 
