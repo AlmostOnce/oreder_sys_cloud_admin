@@ -18,6 +18,16 @@
   outline-offset: 2px;
 }
 
+/*
+ * 搜索框的焦点轮廓由外层容器用内描边绘制，内层 input 不再另画外轮廓。
+ * 否则键盘聚焦时主题的 :focus-visible 会在容器内再套一圈偏移 2px 的细框，
+ * 看起来就是一粗一细两道边框，且内框与外框的圆角对不上。
+ */
+.operations-theme .ops-search input:focus-visible,
+.operations-theme .ops-global-search input:focus-visible {
+  outline: none;
+}
+
 .ops-visually-hidden {
   position: absolute;
   width: 1px;
@@ -29,29 +39,31 @@
 }
 
 /*
- * 侧栏是索引栏，不是品牌展台：文字左对齐到同一条竖线，分组之间用留白断开，
- * 当前项用左侧一条实色标记，代替圆角药丸背景。
+ * 侧栏是页面的左边界，不再是浮在工作面上的玻璃板：
+ * 整高、贴边、只有右侧一条分隔线，米色底与顶栏的纯白形成清楚的前后关系。
+ * 这与效果图一致，也去掉了上一版残留的卡片式导航观感。
  */
 .ops-sidebar {
   position: fixed;
   z-index: 30;
   inset: 0 auto 0 0;
   display: flex;
-  width: 208px;
+  width: var(--ops-sidebar-width);
   flex-direction: column;
-  padding: 6px 0 10px;
+  padding: 18px 12px 14px;
   border-right: 1px solid var(--ops-nav-line);
   color: var(--ops-nav-text);
-  background: var(--ops-nav);
+  background: var(--ops-sidebar-bg);
+  box-shadow: none;
 }
 
 .ops-brand {
   display: flex;
-  min-height: 36px;
+  min-height: 44px;
   align-items: center;
-  gap: 9px;
-  margin: 0 16px;
-  padding: 0 0 14px;
+  gap: 11px;
+  margin: 0 6px 18px;
+  padding: 0 4px 18px;
   border-bottom: 1px solid var(--ops-nav-line);
   color: inherit;
   text-decoration: none;
@@ -59,20 +71,23 @@
 
 .ops-brand__mark {
   display: inline-flex;
-  width: 22px;
-  height: 22px;
+  width: 34px;
+  height: 34px;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  border-radius: 2px;
-  background: var(--ops-accent-strong);
+  border-radius: 10px;
+  background: linear-gradient(150deg, #e8b95d, var(--ops-honey-strong));
+  box-shadow:
+    0 4px 12px -5px rgb(161 98 7 / 55%),
+    inset 0 1px 0 rgb(255 255 255 / 55%);
 }
 
 .ops-brand__mark svg {
-  width: 14px;
-  height: 14px;
+  width: 19px;
+  height: 19px;
   fill: none;
-  stroke: #2a2521;
+  stroke: #4a3512;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
@@ -80,9 +95,9 @@
 
 .ops-brand__copy {
   display: grid;
-  gap: 1px;
-  font-size: 13px;
-  font-weight: 600;
+  gap: 2px;
+  font-size: 15px;
+  font-weight: 700;
   letter-spacing: 0.01em;
 }
 
@@ -90,17 +105,7 @@
   color: var(--ops-nav-muted);
   font-size: 10.5px;
   font-weight: 400;
-  letter-spacing: 0.06em;
-}
-
-/* 分组标题是全站唯一使用字距的位置：中文加字距后读成「分区标签」而不是「可点条目」。 */
-.ops-sidebar__caption {
-  margin: 22px 16px 6px;
-  color: var(--ops-nav-muted);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: none;
+  letter-spacing: 0.08em;
 }
 
 .ops-navigation {
@@ -108,16 +113,10 @@
   min-height: 0;
   flex: 1 1 auto;
   align-content: start;
-  gap: 2px;
+  gap: 3px;
   overflow-y: auto;
   scrollbar-color: var(--ops-nav-line) transparent;
   scrollbar-width: thin;
-}
-
-/* 分组把同一职责的入口收在一起；组间距大于组内行距，让侧栏读成几块而不是一条长清单。 */
-.ops-nav-group {
-  display: grid;
-  gap: 2px;
 }
 
 .ops-navigation::-webkit-scrollbar {
@@ -130,93 +129,155 @@
 }
 
 /*
- * 导航行与品牌字标共用 20px 左边距，形成一条竖向基准线；
- * 当前项在这条线上向左顶出一段实色短条，像目录里的书签，而不是一块药丸底色。
+ * 导航行：42px 高的圆角条目，悬停只抬一层底色，选中项换成暖米胶囊。
+ * 不再做横向位移与缩放——那会让整列在鼠标扫过时持续抖动，
+ * 效果图里的导航是安静的，选中信号只靠底色与图标色。
  */
 .ops-nav-link {
   position: relative;
   display: flex;
-  min-height: 34px;
+  min-height: 42px;
   align-items: center;
-  gap: 9px;
-  padding: 0 16px;
-  border-radius: 0;
+  gap: 11px;
+  margin: 0 2px;
+  padding: 0 12px;
+  border-radius: 10px;
   color: var(--ops-nav-text);
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 400;
   text-decoration: none;
   transition:
-    color 140ms ease,
-    background-color 140ms ease;
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-nav-link__icon {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+  opacity: 0.7;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    opacity var(--ops-dur-fast) var(--ops-ease);
 }
 
 .ops-nav-link:hover {
   color: var(--ops-ink);
-  background: var(--ops-nav-raised);
+  background: rgb(255 255 255 / 62%);
+}
+
+.ops-nav-link:hover .ops-nav-link__icon {
+  opacity: 0.95;
+}
+
+.ops-nav-link:active {
+  background: rgb(255 255 255 / 78%);
 }
 
 .ops-nav-link.is-active {
-  color: var(--ops-primary);
-  background: var(--ops-primary-soft);
+  color: #6b4a12;
+  background: #f3e8d5;
+  box-shadow: inset 0 0 0 1px rgb(236 217 177 / 62%);
   font-weight: 600;
 }
 
-.ops-nav-link.is-active::before {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 2px;
-  background: var(--ops-accent-strong);
-  content: '';
+.ops-nav-link.is-active .ops-nav-link__icon {
+  color: var(--ops-honey-strong);
+  opacity: 1;
 }
 
-.ops-nav-link--subtle {
-  padding-left: 32px;
-  font-size: 12px;
-}
-
-.ops-sidebar__bottom {
+/* 侧栏底部账号卡：与导航保持同一条内边距，顶部用分隔线收住。 */
+.ops-sidebar-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin-top: auto;
-  padding: 0 16px;
+  padding: 16px 8px 2px;
+  border-top: 1px solid var(--ops-nav-line);
 }
 
-.ops-sidebar__edition {
+.ops-sidebar-account__copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.ops-sidebar-account__copy strong {
+  overflow: hidden;
+  color: var(--ops-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-sidebar-account__copy small {
   color: var(--ops-nav-muted);
   font-size: 11px;
-  letter-spacing: 0;
 }
 
-.ops-sidebar__edition i {
-  color: var(--ops-accent-strong);
-  font-style: normal;
+.ops-sidebar-account__edition {
+  margin-left: auto;
+  color: var(--ops-nav-muted);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* 通用首字头像：顶栏、侧栏与账号表格共用一个圆形容器，尺寸由场景覆盖。 */
+.ops-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 72%);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(42 37 33 / 8%);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ops-avatar--honey {
+  color: var(--ops-avatar-1-ink);
+  background: var(--ops-avatar-1);
 }
 
 .ops-shell {
   min-height: 100vh;
-  margin-left: 208px;
+  margin-left: var(--ops-shell-offset);
 }
 
+/*
+ * 顶栏：左侧页面位置、中间全局搜索、右侧待办与账号。
+ * 用三列网格而不是 space-between，搜索框才能在内容区里稳定居中，
+ * 不会因为右侧账号名字变长而左右漂移。底部一条细线把顶栏与页面分开。
+ */
 .ops-topbar {
   position: sticky;
   z-index: 20;
   top: 0;
-  display: flex;
-  min-height: 48px;
+  display: grid;
+  min-height: var(--ops-topbar-height);
   align-items: center;
-  justify-content: space-between;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 460px) minmax(0, 1fr);
   gap: 20px;
-  padding: 0 16px;
-  border-bottom: 1px solid var(--ops-border);
-  background: var(--ops-surface);
+  padding: 0 24px;
+  border-bottom: 1px solid var(--ops-border-soft);
+  background: rgb(255 255 255 / 92%);
 }
 
 .ops-topbar__context {
   display: flex;
   min-width: 0;
   align-items: baseline;
-  gap: 8px;
-  margin-right: auto;
+  gap: 7px;
   font-size: 12px;
   font-weight: 500;
 }
@@ -229,7 +290,7 @@
 }
 
 .ops-topbar__group::after {
-  margin-left: 8px;
+  margin-left: 7px;
   color: var(--ops-border);
   content: '/';
 }
@@ -237,10 +298,292 @@
 .ops-topbar__title {
   overflow: hidden;
   color: var(--ops-ink);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * 全局搜索：浅米底、无重边框，聚焦时提亮为白底并出现金色焦点环。
+ * 结果浮层从搜索框下沿展开，宽度与输入框一致，不遮挡右侧账号。
+ */
+.ops-global-search {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 40px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #f7f4ee;
+  transition:
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-global-search:hover {
+  background: #f4f0e8;
+}
+
+.ops-global-search:focus-within {
+  border-color: var(--ops-honey-line);
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
+}
+
+.ops-global-search__icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: var(--ops-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.ops-global-search input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  color: var(--ops-ink);
+  background: transparent;
+  font-size: 13px;
+}
+
+.ops-global-search input::placeholder {
+  color: var(--ops-muted);
+}
+
+.ops-global-search__hint {
+  flex: 0 0 auto;
+  color: var(--ops-nav-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.ops-search-results {
+  position: absolute;
+  z-index: 46;
+  top: calc(100% + 8px);
+  left: 0;
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-card);
+  background: var(--ops-glass-strong);
+  box-shadow: var(--ops-shadow-float);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  animation: ops-popover-enter var(--ops-dur-base) var(--ops-ease) both;
+  transform-origin: top center;
+}
+
+.ops-search-result {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--ops-ink);
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-search-result:hover,
+.ops-search-result:focus-visible {
+  outline: none;
+  background: var(--ops-primary-soft);
+}
+
+.ops-search-result__icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--ops-honey-strong);
+  background: var(--ops-honey-soft);
+}
+
+.ops-search-result__icon svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.ops-search-result__copy {
+  display: grid;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 1px;
+}
+
+.ops-search-result__copy strong {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.ops-search-result__copy small {
+  overflow: hidden;
+  color: var(--ops-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-search-result__arrow {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 auto;
+  fill: none;
+  opacity: 0;
+  stroke: var(--ops-honey-strong);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+  transform: translateX(-3px);
+  transition:
+    opacity var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-search-result:hover .ops-search-result__arrow,
+.ops-search-result:focus-visible .ops-search-result__arrow {
+  opacity: 1;
+  transform: none;
+}
+
+.ops-search-results__empty {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--ops-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.ops-topbar__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ops-notice {
+  position: relative;
+}
+
+.ops-icon-button {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--ops-ink-secondary);
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-icon-button:hover,
+.ops-icon-button[aria-expanded='true'] {
+  border-color: var(--ops-border);
+  color: var(--ops-ink);
+  background: var(--ops-surface);
+}
+
+.ops-icon-button svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.ops-notice-panel {
+  position: absolute;
+  z-index: 45;
+  top: calc(100% + 10px);
+  right: 0;
+  display: grid;
+  width: min(240px, calc(100vw - 24px));
+  gap: 2px;
+  padding: 10px;
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-card);
+  background: var(--ops-glass-strong);
+  box-shadow: var(--ops-shadow-float);
+  backdrop-filter: saturate(180%) blur(22px);
+  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  animation: ops-popover-enter var(--ops-dur-base) var(--ops-ease) both;
+  transform-origin: top right;
+}
+
+.ops-notice-panel__title {
+  padding: 4px 8px 7px;
+  color: var(--ops-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.ops-notice-item {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 9px;
+  border-radius: 8px;
+  color: var(--ops-ink);
+  font-size: 12.5px;
+  text-decoration: none;
+  transition: background-color var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-notice-item:hover {
+  background: var(--ops-primary-soft);
+}
+
+.ops-notice-item svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: var(--ops-honey-strong);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.ops-notice-panel__empty {
+  margin: 0;
+  padding: 12px 8px;
+  color: var(--ops-muted);
+  font-size: 12px;
+  text-align: center;
 }
 
 .ops-account {
@@ -249,33 +592,23 @@
 
 .ops-account__trigger {
   display: flex;
-  min-height: 40px;
+  min-height: 42px;
   align-items: center;
-  gap: 8px;
-  padding: 4px 6px 4px 4px;
-  border: 0;
-  border-radius: var(--ops-radius-control);
+  gap: 9px;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 10px;
   background: transparent;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease);
 }
 
 .ops-account__trigger:hover,
 .ops-account__trigger[aria-expanded='true'] {
-  background: var(--ops-surface-sunken);
-}
-
-.ops-account__avatar {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-control);
-  color: var(--ops-primary);
-  background: var(--ops-surface-sunken);
-  font-size: 13px;
-  font-weight: 500;
+  border-color: var(--ops-border);
+  background: var(--ops-surface);
 }
 
 .ops-account__identity {
@@ -288,8 +621,8 @@
   max-width: 160px;
   overflow: hidden;
   color: var(--ops-ink);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -307,6 +640,11 @@
   border-right: 1.5px solid var(--ops-muted);
   border-bottom: 1.5px solid var(--ops-muted);
   transform: rotate(45deg);
+  transition: transform var(--ops-dur-base) var(--ops-ease);
+}
+
+.ops-account__trigger[aria-expanded='true'] .ops-account__chevron {
+  transform: translateY(2px) rotate(225deg);
 }
 
 .ops-account-menu {
@@ -318,10 +656,10 @@
   width: min(270px, calc(100vw - 24px));
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-card);
-  background: var(--ops-surface);
-  box-shadow: 0 1px 2px rgb(28 40 36 / 3%);
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-popover);
+  background: var(--ops-glass-strong);
+  box-shadow: var(--ops-shadow-float);
 }
 
 .ops-account-menu__identity {
@@ -353,35 +691,49 @@
 .ops-page {
   width: min(100%, var(--page-max));
   margin: 0 auto;
-  padding: 14px 16px 32px;
+  padding: 22px 24px 48px;
 }
 
 /*
- * 页面标题只在顶栏出现一次。内容区的 h1 保留在 DOM 里供 aria-labelledby 引用，
- * 视觉上隐藏，避免同一页面名在顶栏和页头重复占两行高度。
+ * 页头改为「大标题 + 右侧操作」：标题重新回到内容区，
+ * 顶栏标题退为位置提示（面包屑），两者字号与颜色拉开，不会读成重复两遍。
+ * 标题只做信息锚点，不附加说明文案。
  */
 .ops-page-heading {
   display: flex;
+  min-height: 44px;
   align-items: center;
-  justify-content: flex-end;
-  gap: 12px;
-  min-height: 32px;
-  margin-bottom: 12px;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
 }
 
-/* 页头只有页面级操作，按钮压到 32px，避免一行操作按钮比表格工具栏还高。 */
+.ops-page-heading > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+}
+
+/* 页头只有页面级操作，按钮保持 34px，避免一行操作按钮比表格工具栏还高。 */
 .ops-page-heading .ops-button:not(.ops-button--quiet) {
-  min-height: 32px;
-  padding: 0 12px;
+  min-height: 34px;
+  padding: 0 14px;
 }
 
 .ops-page-heading h1 {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0;
+  overflow: visible;
+  clip-path: none;
+  color: var(--ops-ink);
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  white-space: normal;
 }
 
 .ops-loading-mark {
@@ -400,14 +752,17 @@
 }
 
 /*
- * 面板是直角纸面，不做悬浮：圆角加投影会让一页里出现七八个"浮起来的盒子"，
- * 每个都在抢注意力。列表页在顶部压一条深线，把「标题栏 / 数据」分成上下两段，
- * 读起来像一张报表而不是一堆卡片。
+ * 面板是「磨砂白纸」：半透明白 + 背景模糊，让页面底部的暖金晕染透上来，
+ * 卡片才不像贴上去的实心色块。阴影只用最低一档，靠深浅分层而不是加深边框。
+ * 圆角 12px 与控件 8px 形成两级；列表页仍不带投影，避免一屏堆起七八个浮盒。
  */
 .ops-panel {
-  border: 1px solid var(--ops-border);
+  border: 1px solid var(--ops-glass-border);
   border-radius: var(--ops-radius-panel);
-  background: var(--ops-surface);
+  background: linear-gradient(170deg, rgb(255 255 255 / 96%), var(--ops-glass));
+  box-shadow: var(--ops-shadow-panel);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
 }
 
 .ops-list-panel {
@@ -416,12 +771,12 @@
 
 .ops-list-toolbar {
   display: flex;
-  min-height: 48px;
+  min-height: 56px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 14px;
-  border-bottom: 1px solid var(--ops-border);
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--ops-border-soft);
 }
 
 /* 筛选标签不参与收缩：容器变窄时中文标签会被压成竖排，读起来像乱码。 */
@@ -434,21 +789,30 @@
 
 .ops-search {
   display: flex;
-  min-width: 180px;
-  max-width: 520px;
-  min-height: 36px;
-  flex: 1 1 240px;
+  min-width: 200px;
+  max-width: 560px;
+  min-height: 38px;
+  flex: 1 1 260px;
   align-items: center;
   gap: 8px;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-control);
-  background: var(--ops-surface);
+  background: rgb(255 255 255 / 78%);
+  transition:
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-search:hover {
+  border-color: var(--ops-border-strong);
+  background: rgb(255 255 255 / 92%);
 }
 
 .ops-search:focus-within {
   border-color: var(--ops-primary);
-  box-shadow: var(--ops-focus-ring);
+  box-shadow: var(--ops-focus-ring-inset);
 }
 
 .ops-search__mark {
@@ -502,6 +866,197 @@
   white-space: nowrap;
 }
 
+/*
+ * ---------- 工作台共用构件 ----------
+ *
+ * 问候区、指标卡、分节标题由工作台与业务页共用，保证「一屏多块」的版面
+ * 用同一套圆角、阴影与留白。蜂蜜金只出现在问候区底色、图标底和趋势线，
+ * 数值与标题仍是深墨色，避免整屏发黄导致正文对比度下降。
+ */
+.ops-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  overflow: hidden;
+  padding: 26px 30px;
+  border: 1px solid rgb(236 217 177 / 72%);
+  border-radius: var(--ops-radius-card);
+  background:
+    radial-gradient(380px 220px at 92% 16%, rgb(255 255 255 / 62%), transparent 72%),
+    linear-gradient(120deg, #fdf5e2, #f8e9c8 58%, #f3dcae);
+  box-shadow: var(--ops-shadow-panel);
+}
+
+/* 右侧一枚极淡的同心圆，只做暖金的延伸，不承载信息。 */
+.ops-hero::after {
+  position: absolute;
+  top: 50%;
+  right: 42px;
+  width: 132px;
+  height: 132px;
+  border: 1px solid rgb(192 138 46 / 22%);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 18px rgb(192 138 46 / 6%),
+    0 0 0 40px rgb(192 138 46 / 3%);
+  content: '';
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.ops-hero__copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.ops-hero__eyebrow {
+  color: var(--ops-accent);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+}
+
+.ops-hero__title {
+  margin: 0;
+  color: var(--ops-ink);
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.ops-hero__meta {
+  color: var(--ops-ink-secondary);
+  font-size: 12.5px;
+}
+
+.ops-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ops-stat-card {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-card);
+  background: linear-gradient(165deg, rgb(255 255 255 / 96%), rgb(255 251 244 / 84%));
+  box-shadow: var(--ops-shadow-panel);
+  transition:
+    box-shadow var(--ops-dur-base) var(--ops-ease),
+    transform var(--ops-dur-base) var(--ops-ease);
+}
+
+.ops-stat-card:hover {
+  box-shadow: var(--ops-shadow-hover);
+  transform: translateY(-2px);
+}
+
+.ops-stat-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ops-stat-card__label {
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+.ops-stat-card__icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--ops-honey-strong);
+  background: linear-gradient(150deg, #fdf6e6, var(--ops-honey-soft));
+  box-shadow: inset 0 0 0 1px rgb(236 217 177 / 62%);
+}
+
+.ops-stat-card__icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.ops-stat-card__value {
+  color: var(--ops-ink);
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.ops-stat-card__hint {
+  color: var(--ops-muted);
+  font-size: 11.5px;
+}
+
+.ops-stat-card__hint strong {
+  color: var(--ops-success);
+  font-weight: 500;
+}
+
+.ops-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 2px 12px;
+}
+
+.ops-section-heading h2 {
+  margin: 0;
+  color: var(--ops-ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ops-section-heading span {
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1120px) {
+  .ops-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .ops-hero {
+    align-items: flex-start;
+    padding: 22px 20px;
+  }
+
+  .ops-hero::after {
+    display: none;
+  }
+
+  .ops-hero__title {
+    font-size: 22px;
+  }
+
+  .ops-stat-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .ops-table-scroll {
   overflow: auto;
   outline-offset: -3px;
@@ -515,7 +1070,7 @@
 
 .ops-table th,
 .ops-table td {
-  padding: 10px 14px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--ops-border-soft);
   font-size: 13px;
   line-height: 1.45;
@@ -528,21 +1083,21 @@
 }
 
 /*
- * 表头不做灰底：灰底加边框会让表格自带三层灰阶（底、头、线）。
- * 这里只留一条比行线更深的横线，字距拉开到 0.06em，读成"列标签"而非"内容"。
+ * 表头是一条更深的「区段线」而不是灰块：底色只比卡片深半度，
+ * 字距轻微拉开，读成列标签而非内容。粘性表头保留，横向滚动时列名不丢。
  */
 .ops-table thead th {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding-top: 9px;
-  padding-bottom: 9px;
+  padding-top: 11px;
+  padding-bottom: 11px;
   border-bottom: 1px solid var(--ops-border-strong);
-  color: var(--ops-muted);
-  background: var(--ops-surface-sunken);
-  font-size: 11px;
+  color: var(--ops-ink-secondary);
+  background: linear-gradient(180deg, #faf6ee, #f7f2e9);
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 
@@ -551,7 +1106,7 @@
 }
 
 .ops-table tbody tr:hover {
-  background: var(--ops-surface-sunken);
+  background: rgb(251 240 214 / 46%);
 }
 
 .ops-table tbody th {
@@ -573,9 +1128,8 @@
 
 .ops-table__secondary {
   margin-top: 2px;
-  color: var(--ops-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
+  color: var(--ops-ink-secondary);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   font-weight: 400;
 }
@@ -593,13 +1147,13 @@
 
 .ops-status {
   display: inline-flex;
-  min-height: 20px;
+  min-height: 22px;
   align-items: center;
   gap: 5px;
-  padding: 0 7px;
+  padding: 0 10px;
   border: 1px solid transparent;
-  border-radius: 4px;
-  font-size: 11px;
+  border-radius: var(--ops-radius-pill);
+  font-size: 12px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -613,7 +1167,7 @@
 }
 
 .ops-status--active {
-  border-color: #d9e6bd;
+  border-color: var(--ops-success-line);
   color: var(--ops-success);
   background: var(--ops-success-soft);
 }
@@ -624,8 +1178,15 @@
   background: var(--ops-surface-sunken);
 }
 
+/* 封禁等不可用状态：红色只出现在状态胶囊上，不扩散到整行。 */
+.ops-status--danger {
+  border-color: var(--ops-danger-line);
+  color: var(--ops-danger);
+  background: var(--ops-danger-soft);
+}
+
 .ops-status--open {
-  border-color: #f0dfb8;
+  border-color: var(--ops-warning-line);
   color: var(--ops-warning);
   background: var(--ops-warning-soft);
 }
@@ -708,23 +1269,31 @@
 
 .ops-input {
   width: 100%;
-  min-height: 36px;
-  padding: 7px 10px;
+  min-height: 38px;
+  padding: 8px 11px;
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-control);
   outline: none;
   color: var(--ops-ink);
-  background: var(--ops-surface);
+  background: rgb(255 255 255 / 88%);
   font: inherit;
   font-size: 13px;
   transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-input:hover:not(:focus) {
+  border-color: var(--ops-border-strong);
+  background: var(--ops-surface);
 }
 
 .ops-input:focus {
   border-color: var(--ops-primary);
-  box-shadow: var(--ops-focus-ring);
+  box-shadow: var(--ops-focus-ring-inset);
+  /* 内描边已经承担焦点提示，压掉全局输入框 outline，避免两圈线叠在控件外。 */
+  outline: none;
 }
 
 .ops-input[aria-invalid='true'] {
@@ -757,7 +1326,7 @@
 }
 
 .ops-alert--error {
-  border-color: #fecdca;
+  border-color: var(--ops-danger-line);
   color: var(--ops-danger);
   background: var(--ops-danger-soft);
 }
@@ -767,11 +1336,11 @@
   max-height: min(90vh, 840px);
   overflow: auto;
   padding: 0;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-panel);
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-popover);
   color: var(--ops-ink);
-  background: var(--ops-surface);
-  box-shadow: 0 20px 48px rgb(42 37 33 / 18%);
+  background: var(--ops-glass-strong);
+  box-shadow: var(--ops-shadow-float);
 }
 
 .ops-dialog::backdrop {
@@ -845,22 +1414,29 @@
 }
 
 @media (max-width: 1000px) {
-  .ops-sidebar {
-    width: 200px;
+  .operations-theme {
+    --ops-sidebar-width: 216px;
+  }
+}
+
+/* 中等宽度先隐藏全局搜索：顶栏空间不足时，页面位置与账号优先级更高。 */
+@media (max-width: 980px) {
+  .ops-topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .ops-shell {
-    margin-left: 200px;
+  .ops-global-search {
+    display: none;
   }
 }
 
 @media (max-width: 760px) {
   .ops-sidebar {
     z-index: 55;
-    width: min(280px, calc(100vw - 48px));
+    width: min(280px, calc(100vw - 40px));
     visibility: hidden;
     box-shadow: 0 0 0 rgb(8 24 30 / 0%);
-    transform: translateX(-105%);
+    transform: translateX(calc(-100% - 20px));
     transition:
       transform 180ms ease,
       visibility 180ms ease,
@@ -869,7 +1445,7 @@
 
   .ops-sidebar.is-open {
     visibility: visible;
-    box-shadow: 0 0 48px rgb(42 37 33 / 22%);
+    box-shadow: 0 24px 64px -12px rgb(42 37 33 / 28%);
     transform: translateX(0);
   }
 
@@ -914,7 +1490,8 @@
 
   .ops-topbar {
     min-height: 56px;
-    gap: 12px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 10px;
     padding: 0 16px;
   }
 
@@ -928,13 +1505,13 @@
     padding: 4px;
   }
 
-  .ops-account__avatar {
+  .ops-avatar {
     width: 32px;
     height: 32px;
   }
 
   .ops-page {
-    padding: 16px 16px 40px;
+    padding: 18px 18px 40px;
   }
 
   /* 标题已收进顶栏，页头只剩操作按钮，窄屏继续右对齐。 */
@@ -1003,155 +1580,63 @@
 }
 
 /*
- * 页签栏：贴在顶栏下方，记住本次会话打开过的页面。
- * 只做前端会话记忆，不参与判权，也不改变路由行为；
- * 首页固定在最左且不可关闭，避免用户把导航根节点关掉后无处可回。
- */
-.ops-tabs {
-  position: sticky;
-  z-index: 19;
-  top: 48px;
-  display: flex;
-  height: 36px;
-  align-items: stretch;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--ops-border);
-  background: var(--ops-surface);
-  scrollbar-width: none;
-}
-
-.ops-tabs::-webkit-scrollbar {
-  display: none;
-}
-
-.ops-tab {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  gap: 7px;
-  padding: 0 12px;
-  border-right: 1px solid var(--ops-border-soft);
-  color: var(--ops-muted);
-  font-size: 12.5px;
-  text-decoration: none;
-  white-space: nowrap;
-  transition:
-    color 140ms ease,
-    background-color 140ms ease;
-}
-
-.ops-tab:first-child {
-  border-left: 1px solid var(--ops-border-soft);
-}
-
-.ops-tab:hover {
-  color: var(--ops-ink);
-  background: #fdfaf5;
-}
-
-.ops-tab.is-active {
-  color: var(--ops-ink);
-  background: #fdfaf5;
-  font-weight: 500;
-}
-
-.ops-tab.is-active::before {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: var(--ops-accent-strong);
-  content: '';
-}
-
-.ops-tab__dot {
-  width: 5px;
-  height: 5px;
-  flex: 0 0 auto;
-  background: var(--ops-muted);
-}
-
-.ops-tab.is-active .ops-tab__dot {
-  background: var(--ops-accent-strong);
-}
-
-.ops-tab__close {
-  display: grid;
-  width: 15px;
-  height: 15px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 2px;
-  color: var(--ops-muted);
-  background: transparent;
-  font-size: 10px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.ops-tab__close:hover {
-  color: var(--ops-ink);
-  background: var(--ops-border-soft);
-}
-
-@media (max-width: 760px) {
-  .ops-tabs {
-    top: 56px;
-  }
-}
-
-/*
  * ---------- 毛玻璃层 ----------
- * 只用在「内容会从它下面滚过去」的三处：顶栏、页签栏、悬浮菜单。
- * 侧栏是 fixed 且内容不会穿行其下，给它加模糊只会白白消耗合成层。
- * 不支持 backdrop-filter 的浏览器保持上面的不透明底色，不做降级 hack。
+ *
+ * 只给「有东西会从它下面经过」或「浮在页面之上」的层加模糊：
+ * 顶栏、页签栏、侧栏、卡片、账号下拉、对话框遮罩、提示条。
+ * 每处都保留前面定义的不透明底色，浏览器不支持 backdrop-filter 时
+ * 自动退化成实色，不做 JS 探测也不打补丁。
  */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  /*
+   * 侧栏保持实色米底：它是结构边界而不是浮层，模糊只会让导航与页面底色混在一起。
+   * 顶栏仍保留玻璃质感，内容滚动时从它下方经过会有轻微的透出。
+   */
   .ops-topbar {
-    background: rgb(255 255 255 / 92%);
-    backdrop-filter: saturate(180%) blur(28px);
-    -webkit-backdrop-filter: saturate(180%) blur(14px);
-  }
-
-  .ops-tabs {
-    background: rgb(255 255 255 / 93%);
-    backdrop-filter: saturate(180%) blur(28px);
-    -webkit-backdrop-filter: saturate(180%) blur(14px);
+    background: rgb(255 255 255 / 88%);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
   }
 
   .ops-account-menu {
-    background: rgb(255 255 255 / 93%);
-    backdrop-filter: saturate(180%) blur(18px);
-    -webkit-backdrop-filter: saturate(180%) blur(18px);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+  }
+
+  .ops-dialog {
+    backdrop-filter: saturate(140%) blur(28px);
+    -webkit-backdrop-filter: saturate(140%) blur(28px);
   }
 
   .ops-dialog::backdrop {
-    background: rgb(42 37 33 / 28%);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    background: rgb(42 37 33 / 26%);
+    backdrop-filter: blur(8px) saturate(110%);
+    -webkit-backdrop-filter: blur(8px) saturate(110%);
   }
 
   .ops-toast {
-    background: rgb(255 255 255 / 92%);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: rgb(255 255 255 / 90%);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
   }
 }
 
 /*
  * ---------- 动效层 ----------
- * 原则：只动「刚出现」和「正在被指」的东西，静态排版一律不动。
- * 曲线统一用 0.22/0.68/0.32/1（先快后缓），比 ease 收得干净。
+ *
+ * 三条纪律：
+ * 1. 只动「刚出现」和「正被指向」的东西，静态排版一律不动；
+ * 2. 只改 transform 与 opacity，不碰宽高、外边距、定位，避免整页重排；
+ * 3. 时长只有 140 / 200 / 260 三档，曲线统一走 --ops-ease。
  */
 .ops-page {
-  animation: ops-page-enter 240ms cubic-bezier(0.22, 0.68, 0.32, 1) both;
+  animation: ops-page-enter var(--ops-dur-slow) var(--ops-ease) both;
 }
 
 @keyframes ops-page-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
 
   to {
@@ -1160,53 +1645,53 @@
   }
 }
 
-/* 侧栏悬停：左侧浮出一小段灰条作为「可点」提示，当前项已由实色条占位。 */
-.ops-nav-link::after {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 2px;
-  height: 0;
-  background: var(--ops-border-strong);
-  content: '';
-  transform: translateY(-50%);
-  transition: height 180ms cubic-bezier(0.22, 0.68, 0.32, 1);
+/*
+ * 卡片进场：向下 8px 淡入并回弹到正位，延迟按 --i 递增。
+ * 只用于首页这类「一屏多块」的版面；列表页只有一张大卡片，用 .ops-page 的整体进场就够。
+ */
+.ops-panel--rise {
+  animation: ops-panel-rise var(--ops-dur-slow) var(--ops-ease) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
 }
 
-.ops-nav-link:hover::after {
-  height: 16px;
-}
-
-.ops-nav-link.is-active::after {
-  display: none;
-}
-
-.ops-table tbody tr {
-  transition: background-color 120ms ease;
-}
-
-.ops-tab {
-  animation: ops-tab-enter 160ms ease both;
-}
-
-@keyframes ops-tab-enter {
+@keyframes ops-panel-rise {
   from {
     opacity: 0;
+    transform: translateY(8px) scale(0.995);
   }
 
   to {
     opacity: 1;
+    transform: none;
+  }
+}
+
+/* 账号下拉：从触发器下沿展开，缩放起点贴住右上角。 */
+.ops-account-menu {
+  transform-origin: top right;
+  animation: ops-popover-enter var(--ops-dur-base) var(--ops-ease) both;
+}
+
+@keyframes ops-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
 .ops-dialog[open] {
-  animation: ops-dialog-enter 200ms cubic-bezier(0.22, 0.68, 0.32, 1) both;
+  animation: ops-dialog-enter var(--ops-dur-base) var(--ops-ease) both;
 }
 
 @keyframes ops-dialog-enter {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.99);
+    transform: translateY(12px) scale(0.98);
   }
 
   to {
@@ -1215,70 +1700,57 @@
   }
 }
 
-/* 按钮与可点行的反馈统一到 140ms，避免一页里出现三四种过渡速度。 */
+/* 表格行悬停：底色 120ms 过渡，比整行高亮更轻，滚动时不会闪。 */
+.ops-table tbody tr {
+  transition: background-color 120ms var(--ops-ease);
+}
+
+/* 可点行（表格里的详情入口）按下时轻微回缩，给一次触觉式的确认。 */
+.ops-table tbody tr:has(a:active),
+.ops-table tbody tr:has(button:active) {
+  background: var(--ops-primary-soft);
+}
+
+/*
+ * 统一过渡速度：按钮、输入框、状态标签这类小控件一律 140ms。
+ * 不在这里列出的元素保持默认，避免全站每加一个组件都要补一遍 transition。
+ */
 .ops-button,
-.ops-search,
 .ops-input,
 .ops-status {
   transition:
-    color 140ms ease,
-    background-color 140ms ease,
-    border-color 140ms ease,
-    box-shadow 140ms ease;
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .ops-page,
-  .ops-tab,
+  .ops-panel--rise,
+  .ops-search-results,
+  .ops-notice-panel,
+  .ops-account-menu,
   .ops-dialog[open] {
     animation: none;
   }
 
-  .ops-nav-link::after {
-    transition: none;
+  .ops-nav-link,
+  .ops-entry {
+    transition-property: color, background-color, border-color, box-shadow;
   }
 
-  .ops-loading-mark {
+  .ops-nav-link:hover,
+  .ops-nav-link:active,
+  .ops-entry:hover,
+  .ops-entry:active,
+  .ops-stat-card:hover {
+    transform: none;
+  }
+
+  .ops-loading-mark,
+  .ops-button__spinner {
     animation-duration: 2.4s;
   }
-}
-
-/*
- * 原生表单控件兜底样式。
- *
- * 只作用于「完全没有 class」的 input/select/textarea：这类控件散落在评价筛选、
- * 统计日期选择等处，此前各自沿用浏览器默认外观，和自研 .ops-input 摆在一起像两套系统。
- * 带 class 的控件（.ops-input、Element Plus 内部元素）一律不碰，避免覆盖组件库结构。
- */
-.operations-theme :where(input, select, textarea):not([class]) {
-  min-height: 34px;
-  padding: 6px 10px;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-control);
-  outline: none;
-  color: var(--ops-ink);
-  background: var(--ops-surface);
-  font: inherit;
-  font-size: 12.5px;
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
-}
-
-.operations-theme :where(input, select, textarea):not([class]):focus {
-  border-color: var(--ops-primary);
-  box-shadow: var(--ops-focus-ring);
-}
-
-.operations-theme :where(input, select):not([class]) {
-  height: 34px;
-}
-
-.operations-theme :where(input, textarea):not([class])::placeholder {
-  color: var(--ops-muted);
-}
-
-/* 勾选框统一主色，避免浏览器默认蓝点出现在赭金界面里。 */
-.operations-theme :where(input[type='checkbox'], input[type='radio']) {
-  accent-color: var(--ops-primary);
 }

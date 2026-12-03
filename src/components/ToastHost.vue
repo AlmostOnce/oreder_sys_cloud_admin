@@ -43,14 +43,17 @@ const messages = useToasts()
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-card);
+  padding: 12px 16px;
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-popover);
   color: var(--ops-ink);
-  background: var(--ops-surface);
-  box-shadow: var(--ops-shadow-panel);
+  background: var(--ops-glass-strong);
+  box-shadow: var(--ops-shadow-float);
   font-size: 12px;
   line-height: 1.6;
+  /* 提示条压在内容之上，毛玻璃让它看起来像贴在页面前的一层薄片 */
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
 }
 
 .ops-toast--success .ops-toast__mark {
@@ -63,17 +66,30 @@ const messages = useToasts()
   background: var(--ops-primary);
 }
 
+.ops-toast--error .ops-toast__mark {
+  border-color: var(--ops-danger, #d92d20);
+  background: var(--ops-danger, #d92d20);
+}
+
+/* 进场从右上方滑入并放大到 1，离场原路退回；曲线与其它浮层保持一致。 */
 .ops-toast-enter-active,
 .ops-toast-leave-active,
 .ops-toast-move {
   transition:
-    opacity 160ms ease,
-    transform 160ms ease;
+    opacity var(--ops-dur-base) var(--ops-ease),
+    transform var(--ops-dur-base) var(--ops-ease);
 }
 
 .ops-toast-enter-from,
 .ops-toast-leave-to {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translate3d(12px, -6px, 0) scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ops-toast-enter-from,
+  .ops-toast-leave-to {
+    transform: none;
+  }
 }
 </style>

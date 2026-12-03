@@ -25,30 +25,37 @@
         <span class="ops-brand__copy">点滴食光<small>运营管理端</small></span>
       </RouterLink>
 
+      <!--
+        导航不再按「分组标题 + 子项」铺开：效果图是一列平铺入口，
+        分组顺序仍由角色矩阵决定，但标题不进入视觉界面，避免读成若依式菜单树。
+      -->
       <nav class="ops-navigation" aria-label="运营管理">
-        <RouterLink class="ops-nav-link" :to="{ name: 'home' }" exact-active-class="is-active">
-          <span>运营概览</span>
+        <RouterLink
+          v-for="item in navigationItems"
+          :key="item.name"
+          class="ops-nav-link"
+          :to="{ name: item.name }"
+          :class="{
+            'is-active':
+              item.name === route.name ||
+              (route.name === 'window-catalog' && item.name === 'windows'),
+          }"
+        >
+          <svg class="ops-nav-link__icon" viewBox="0 0 20 20" aria-hidden="true">
+            <path v-for="path in navIcon(item.name)" :key="path" :d="path" />
+          </svg>
+          <span>{{ item.label }}</span>
         </RouterLink>
-        <div v-for="group in navigationGroups" :key="group.key" class="ops-nav-group">
-          <div class="ops-sidebar__caption">{{ group.label }}</div>
-          <RouterLink
-            v-for="item in group.items"
-            :key="item.name"
-            class="ops-nav-link"
-            :to="{ name: item.name }"
-            :class="{
-              'is-active':
-                item.name === route.name ||
-                (route.name === 'window-catalog' && item.name === 'windows'),
-            }"
-          >
-            <span>{{ item.label }}</span>
-          </RouterLink>
-        </div>
       </nav>
 
-      <div class="ops-sidebar__bottom">
-        <span class="ops-sidebar__edition">内部系统</span>
+      <!-- 侧栏底部账号卡：与效果图一致，只做身份提示，注销仍走顶栏账号菜单。 -->
+      <div class="ops-sidebar-account">
+        <span class="ops-avatar ops-avatar--honey" aria-hidden="true">{{ avatarInitial }}</span>
+        <span class="ops-sidebar-account__copy">
+          <strong>{{ auth.profile?.username || '管理员' }}</strong>
+          <small>{{ roleName }}</small>
+        </span>
+        <span class="ops-sidebar-account__edition">内部系统</span>
       </div>
     </aside>
 
@@ -65,62 +72,137 @@
           <span class="ops-menu-trigger__glyph" aria-hidden="true"><i></i><i></i></span>
           <span class="ops-visually-hidden">{{ navigationOpen ? '关闭导航' : '打开导航' }}</span>
         </button>
+
         <div class="ops-topbar__context">
           <span v-if="breadcrumbGroup" class="ops-topbar__group">{{ breadcrumbGroup }}</span>
           <span class="ops-topbar__title">{{ title }}</span>
         </div>
-        <div class="ops-account">
-          <button
-            class="ops-account__trigger"
-            type="button"
-            :aria-expanded="accountMenuOpen"
-            aria-controls="account-menu"
-            @click="accountMenuOpen = !accountMenuOpen"
+
+        <!--
+          全局搜索只检索当前角色可进入的页面，不伪造后端数据检索。
+          输入时在下方浮出结果，回车打开第一条，Esc 关闭。
+        -->
+        <div class="ops-global-search" :class="{ 'is-open': searchOpen }">
+          <svg class="ops-global-search__icon" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="9" cy="9" r="5.2" />
+            <path d="m13 13 3.4 3.4" />
+          </svg>
+          <input
+            ref="searchInput"
+            v-model="searchKeyword"
+            type="search"
+            placeholder="搜索功能"
+            autocomplete="off"
+            aria-label="搜索功能"
+            :aria-expanded="searchOpen"
+            aria-controls="global-search-results"
+            @focus="searchFocused = true"
+            @blur="onSearchBlur"
+            @keydown.enter.prevent="openFirstSearchResult"
+            @keydown.down.prevent="focusFirstSearchResult"
+            @keydown.esc.prevent="closeSearch"
+          />
+          <span v-if="searchKeyword" class="ops-global-search__hint">回车打开</span>
+
+          <div
+            v-if="searchOpen"
+            id="global-search-results"
+            class="ops-search-results"
+            role="listbox"
+            aria-label="功能搜索结果"
           >
-            <span class="ops-account__avatar" aria-hidden="true">{{ avatarInitial }}</span>
-            <span class="ops-account__identity">
-              <strong>{{ auth.profile?.username }}</strong>
-              <small>{{ roleName }}</small>
-            </span>
-            <span class="ops-account__chevron" aria-hidden="true"></span>
-          </button>
-          <div v-if="accountMenuOpen" id="account-menu" class="ops-account-menu">
-            <div class="ops-account-menu__identity">
-              <strong>{{ auth.profile?.username }}</strong>
-              <span>{{ roleName }}</span>
-            </div>
-            <p v-if="auth.errorMessage" class="ops-account-menu__error" role="alert">
-              {{ auth.errorMessage }}
+            <button
+              v-for="item in searchResults"
+              :key="item.name"
+              type="button"
+              role="option"
+              class="ops-search-result"
+              @mousedown.prevent="openSearchResult(item)"
+            >
+              <span class="ops-search-result__icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20">
+                  <path v-for="path in navIcon(item.name)" :key="path" :d="path" />
+                </svg>
+              </span>
+              <span class="ops-search-result__copy">
+                <strong>{{ item.label }}</strong>
+                <small>{{ item.description }}</small>
+              </span>
+              <svg class="ops-search-result__arrow" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
+              </svg>
+            </button>
+            <p v-if="searchResults.length === 0" class="ops-search-results__empty">
+              没有匹配的功能
             </p>
-            <BaseButton variant="quiet" :loading="auth.busy" @click="logout"> 退出登录 </BaseButton>
+          </div>
+        </div>
+
+        <div class="ops-topbar__actions">
+          <div class="ops-notice">
+            <button
+              class="ops-icon-button"
+              type="button"
+              aria-label="待办入口"
+              :aria-expanded="noticeOpen"
+              aria-controls="notice-panel"
+              @click="noticeOpen = !noticeOpen"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M5.5 8a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1H4.2L5.5 11.2Z" />
+                <path d="M8.4 16a1.7 1.7 0 0 0 3.2 0" />
+              </svg>
+            </button>
+            <div v-if="noticeOpen" id="notice-panel" class="ops-notice-panel">
+              <span class="ops-notice-panel__title">待办入口</span>
+              <RouterLink
+                v-for="item in noticeEntries"
+                :key="item.name"
+                class="ops-notice-item"
+                :to="{ name: item.name }"
+                @click="noticeOpen = false"
+              >
+                <span>{{ item.label }}</span>
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
+                </svg>
+              </RouterLink>
+              <p v-if="noticeEntries.length === 0" class="ops-notice-panel__empty">暂无可用入口</p>
+            </div>
+          </div>
+
+          <div class="ops-account">
+            <button
+              class="ops-account__trigger"
+              type="button"
+              :aria-expanded="accountMenuOpen"
+              aria-controls="account-menu"
+              @click="accountMenuOpen = !accountMenuOpen"
+            >
+              <span class="ops-avatar ops-avatar--honey" aria-hidden="true">{{
+                avatarInitial
+              }}</span>
+              <span class="ops-account__identity">
+                <strong>{{ auth.profile?.username || '管理员' }}</strong>
+                <small>{{ roleName }}</small>
+              </span>
+              <span class="ops-account__chevron" aria-hidden="true"></span>
+            </button>
+            <div v-if="accountMenuOpen" id="account-menu" class="ops-account-menu">
+              <div class="ops-account-menu__identity">
+                <strong>{{ auth.profile?.username || '管理员' }}</strong>
+                <span>{{ roleName }} · {{ auth.profile?.userNo || '—' }}</span>
+              </div>
+              <p v-if="auth.errorMessage" class="ops-account-menu__error" role="alert">
+                {{ auth.errorMessage }}
+              </p>
+              <BaseButton variant="quiet" :loading="auth.busy" @click="logout">
+                退出登录
+              </BaseButton>
+            </div>
           </div>
         </div>
       </header>
-
-      <nav class="ops-tabs" aria-label="已打开的页面">
-        <a
-          v-for="tab in openTabs"
-          :key="tab.name"
-          class="ops-tab"
-          :class="{ 'is-active': tab.name === route.name }"
-          :href="tab.path"
-          @click.prevent="void router.push(tab.path)"
-        >
-          <span class="ops-tab__dot" aria-hidden="true"></span>
-          <span>{{ tab.title }}</span>
-          <span
-            v-if="tab.closable"
-            class="ops-tab__close"
-            role="button"
-            tabindex="0"
-            :aria-label="`关闭 ${tab.title}`"
-            @click.prevent.stop="closeTab(tab)"
-            @keydown.enter.prevent.stop="closeTab(tab)"
-            @keydown.space.prevent.stop="closeTab(tab)"
-            >✕</span
-          >
-        </a>
-      </nav>
 
       <RouterView />
     </div>
@@ -130,17 +212,22 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
-import { navigationGroupsForRole, pageTitle } from '../admin/permissions.ts'
+import {
+  navigationGroupsForRole,
+  pageTitle,
+  type AdminNavigationItem,
+} from '../admin/permissions.ts'
 import { roleLabel } from '../auth/policy.ts'
 import { useAuthStore } from '../stores/auth.ts'
 import BaseButton from '../components/BaseButton.vue'
 
 /**
- * 管理端布局壳：侧栏导航 + 顶栏账号菜单 + 子路由出口。
+ * 管理端布局壳：整高米色侧栏 + 顶部搜索/待办/账号。
  *
- * 职责：只负责导航展示与移动端开合交互，不做判权；
- * 侧栏条目由 permissions.ts 的角色矩阵派生，管理范围仍由服务端逐个接口校验。
- * 输入：登录资料来自 Pinia，路由名称决定高亮项与顶栏标题。
+ * 职责：只负责导航展示、全局功能搜索与移动端开合，不做判权；
+ * 入口由 permissions.ts 的角色矩阵派生，服务端仍逐接口校验数据范围。
+ * 与上一版的关键差异：不再渲染横向页签栏，侧栏也不按分组标题展开，
+ * 结构对齐效果图的「一列导航 + 单一顶栏 + 内容区」。
  */
 const auth = useAuthStore()
 const route = useRoute()
@@ -149,131 +236,155 @@ const router = useRouter()
 const navigationOpen = ref(false)
 /** 顶栏账号下拉是否展开，切换路由时自动收起。 */
 const accountMenuOpen = ref(false)
-/** 打开导航的按钮引用，关闭侧栏后把焦点交还给它，避免键盘用户丢失位置。 */
+/** 待办入口浮层是否展开，与账号菜单互不联动。 */
+const noticeOpen = ref(false)
+/** 全局搜索输入值；空值时结果浮层收起。 */
+const searchKeyword = ref('')
+/** 搜索框是否持有焦点；失焦后稍作延迟再收起，保证结果按钮可点。 */
+const searchFocused = ref(false)
+const searchInput = ref<HTMLInputElement | null>(null)
+/** 打开导航的按钮引用，关闭侧栏后把焦点交还给它。 */
 const navigationButton = ref<HTMLButtonElement | null>(null)
 /** 侧栏容器引用，展开后用于定位第一个可聚焦链接。 */
 const sidebarElement = ref<HTMLElement | null>(null)
 /** 当前角色中文名，仅用于展示，不参与判权。 */
 const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
-/** 当前角色可见的导航分组；空数组表示该角色没有任何业务入口。 */
+
+/**
+ * 侧栏线条图标：统一 20 栅格、1.6 描边，路径只用于装饰。
+ *
+ * 图标按路由名称索引，与 permissions.ts 的页面名一一对应；
+ * 新增页面若忘了补图标，navIcon 回退到一个中性方框，导航仍可正常使用。
+ */
+const NAV_ICONS: Record<string, string[]> = {
+  home: ['M3.5 9.5 10 4l6.5 5.5V17h-13Z', 'M8 17v-4h4v4'],
+  restaurants: ['M3 8.5 10 3l7 5.5V17H3Z', 'M8 17v-5h4v5'],
+  windows: ['M3 5.5h14v9H3Z', 'M7.5 5.5v9M12.5 5.5v9'],
+  orders: ['M3.5 5.5h13v9h-13Z', 'M6.5 10h7'],
+  pickup: ['M4 10.5 8 14.5 16 6'],
+  refunds: ['M4 4h12v12H4Z', 'M7.5 8h5M7.5 12h3'],
+  reviews: ['M10 3.2 12 8l5 .4-3.8 3.3 1.2 4.9L10 13.9 5.6 16.6l1.2-4.9L3 8.4 8 8Z'],
+  tickets: ['M3.5 5.5h13v9h-13Z', 'M3.5 5.5 10 10l6.5-4.5'],
+  coupons: ['M3 8h11l3-3v10l-3-3H3Z'],
+  announcements: ['M4 8v4h3l4 3V5L7 8H4Z', 'M14 7.5a3 3 0 0 1 0 5'],
+  accounts: ['M10 9.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z', 'M4.5 17c0-3 2.5-4.5 5.5-4.5s5.5 1.5 5.5 4.5'],
+  audit: ['M4 3.5h12v13H4Z', 'M7 8h6M7 11h6M7 14h3'],
+  scopes: [
+    'M10 3.5 15.5 5.5v4c0 3.4-2.3 5.9-5.5 7-3.2-1.1-5.5-3.6-5.5-7v-4L10 3.5Z',
+    'M8 9.8l1.4 1.4 2.8-2.8',
+  ],
+  stats: ['M3.5 16.5h13', 'M6 16.5V9M10 16.5V4.5M14 16.5v-5'],
+  reports: ['M4 3.5h12v13H4Z', 'M7 8h6M7 11h6M7 14h3'],
+}
+
+/** 未知页面返回中性方框图标，避免导航行出现空缺。 */
+const FALLBACK_NAV_ICON = ['M4 4h12v12H4Z', 'M8 8h4v4H8Z']
+
+/** 按路由名称取图标路径；未配置的页面使用兜底图标。 */
+function navIcon(name: string): string[] {
+  return NAV_ICONS[name] ?? FALLBACK_NAV_ICON
+}
+
+/** 首页不在业务页面矩阵里，单独定义并固定在侧栏首位。 */
+const HOME_NAV_ITEM: AdminNavigationItem = {
+  name: 'home',
+  label: '运营概览',
+  description: '查看看板与常用功能入口。',
+  allowedRoles: ['STALL_MANAGER', 'RESTAURANT_MANAGER', 'GENERAL_MANAGER', 'SYSTEM_ADMIN'],
+}
+
+/** 当前角色可见的导航分组；仍用于取出顺序与面包屑分组名。 */
 const navigationGroups = computed(() => navigationGroupsForRole(auth.profile?.roleCode))
+/** 平铺后的侧栏入口：首页固定在首位，其余按角色布局顺序展开，不再显示分组标题。 */
+const navigationItems = computed<AdminNavigationItem[]>(() => [
+  HOME_NAV_ITEM,
+  ...navigationGroups.value.flatMap((group) => group.items),
+])
 /** 顶栏标题；未匹配到业务页面时回退为“运营概览”。 */
 const title = computed(() => pageTitle(route.name))
-
-/** 页签栏条目；只描述「本次会话打开过哪些页面」，不参与判权。 */
-interface NavigationTab {
-  name: string
-  path: string
-  title: string
-  closable: boolean
-}
-
-/** 首页固定在页签最左且不可关闭，保证任何时候都有回到导航根的入口。 */
-const HOME_TAB: NavigationTab = { name: 'home', path: '/', title: '运营概览', closable: false }
-const TAB_STORAGE_KEY = 'admin:open-tabs'
-/** 最多保留 8 个页签，超出时先挤掉最早打开的那个，避免页签栏无限增长。 */
-const MAX_TABS = 8
-const openTabs = ref<NavigationTab[]>([HOME_TAB])
-
-/** 从会话存储恢复页签；数据损坏或不可用时静默回退到只有首页。 */
-function restoreOpenTabs(): void {
-  try {
-    const raw = sessionStorage.getItem(TAB_STORAGE_KEY)
-    if (!raw) return
-    const parsed: unknown = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return
-    const restored = parsed.filter((item): item is NavigationTab => {
-      if (typeof item !== 'object' || item === null) return false
-      const candidate = item as Partial<NavigationTab>
-      return (
-        typeof candidate.name === 'string' &&
-        candidate.name !== HOME_TAB.name &&
-        typeof candidate.path === 'string' &&
-        typeof candidate.title === 'string'
-      )
-    })
-    if (restored.length) {
-      openTabs.value = [
-        HOME_TAB,
-        ...restored.slice(0, MAX_TABS - 1).map((tab) => ({ ...tab, closable: true })),
-      ]
-    }
-  } catch {
-    // 会话数据不可解析时保持默认首页页签。
-  }
-}
-
-/** 页签变化后写回会话存储；隐私模式下写入失败不影响导航。 */
-function persistOpenTabs(): void {
-  try {
-    sessionStorage.setItem(TAB_STORAGE_KEY, JSON.stringify(openTabs.value))
-  } catch {
-    // 存储不可用时仅丢失刷新后的页签记忆。
-  }
-}
-
-restoreOpenTabs()
-
-/** 进入新页面时追加页签；同页面换查询参数只更新路径，不新增页签。 */
-watch(
-  () => route.name,
-  () => {
-    if (!route.name || route.name === 'login') return
-    const name = String(route.name)
-    const existing = openTabs.value.find((tab) => tab.name === name)
-    if (existing) {
-      existing.path = route.fullPath
-      return
-    }
-    const next = [
-      ...openTabs.value,
-      { name, path: route.fullPath, title: pageTitle(route.name), closable: true },
-    ]
-    while (next.length > MAX_TABS) {
-      const removable = next.findIndex((tab) => tab.closable)
-      if (removable < 0) break
-      next.splice(removable, 1)
-    }
-    openTabs.value = next
-  },
-  { immediate: true },
-)
-
-watch(openTabs, persistOpenTabs, { deep: true })
-
-/** 关闭页签；关掉当前页时先跳右邻再跳左邻，都没有则回首页。 */
-function closeTab(tab: NavigationTab): void {
-  if (!tab.closable) return
-  const index = openTabs.value.findIndex((item) => item.name === tab.name)
-  if (index < 0) return
-  const next = openTabs.value.filter((item) => item.name !== tab.name)
-  openTabs.value = next
-  if (tab.name !== route.name) return
-  const fallback = next[Math.min(index, next.length - 1)] ?? HOME_TAB
-  void router.push(fallback.path)
-}
 
 /** 当前页所属的侧栏分组，作为顶栏面包屑的上层；首页等无分组页面不显示。 */
 const breadcrumbGroup = computed(() => {
   const current = navigationGroups.value.find((group) =>
     group.items.some(
       (item) =>
-        item.name === route.name ||
-        (route.name === 'window-catalog' && item.name === 'windows'),
+        item.name === route.name || (route.name === 'window-catalog' && item.name === 'windows'),
     ),
   )
   return current?.label ?? ''
 })
+
 /** 账号头像占位字符：取用户名首字母，取不到时用“管”兜底。 */
 const avatarInitial = computed(() => auth.profile?.username.trim().charAt(0).toUpperCase() || '管')
 
-/** 切换页面后收起移动端导航和账号菜单，避免遮挡新页面内容。 */
+/** 搜索浮层只在有焦点且有输入时展开，空输入不遮挡页面。 */
+const searchOpen = computed(() => searchFocused.value && searchKeyword.value.trim().length > 0)
+
+/** 搜索命中项：只检索当前角色可进入的页面，最多展示 6 条。 */
+const searchResults = computed(() => {
+  const keyword = searchKeyword.value.trim().toLowerCase()
+  if (!keyword) return []
+  return navigationItems.value
+    .filter(
+      (item) =>
+        item.label.toLowerCase().includes(keyword) ||
+        item.description.toLowerCase().includes(keyword),
+    )
+    .slice(0, 6)
+})
+
+/** 待办入口只列真实可进入的高频处理页面，不伪造未读数。 */
+const noticeEntries = computed(() => {
+  const priority = ['refunds', 'tickets', 'accounts', 'announcements']
+  const allowed = new Map(navigationItems.value.map((item) => [item.name, item]))
+  return priority
+    .map((name) => allowed.get(name))
+    .filter((item): item is AdminNavigationItem => Boolean(item))
+    .slice(0, 3)
+})
+
+/** 收起搜索：清空输入并释放焦点，避免结果浮层在切页后残留。 */
+function closeSearch(): void {
+  searchKeyword.value = ''
+  searchFocused.value = false
+  searchInput.value?.blur()
+}
+
+/** 输入框失焦时延迟收起，让结果按钮的 mousedown 先完成跳转。 */
+function onSearchBlur(): void {
+  window.setTimeout(() => {
+    searchFocused.value = false
+  }, 120)
+}
+
+/** 打开指定搜索结果；跳转后收起浮层。 */
+function openSearchResult(item: AdminNavigationItem): void {
+  void router.push({ name: item.name })
+  closeSearch()
+}
+
+/** 回车打开第一条命中项；没有结果时保持当前页。 */
+function openFirstSearchResult(): void {
+  const first = searchResults.value[0]
+  if (first) openSearchResult(first)
+}
+
+/** 下方向键把焦点移到第一条结果，键盘用户不必再按 Tab。 */
+function focusFirstSearchResult(): void {
+  const first = document.querySelector<HTMLButtonElement>('.ops-search-result')
+  first?.focus()
+}
+
+/** 切换页面后收起移动端导航、账号菜单、待办浮层与搜索结果。 */
 watch(
   () => route.fullPath,
   () => {
     const shouldReturnFocus = navigationOpen.value
     navigationOpen.value = false
     accountMenuOpen.value = false
+    noticeOpen.value = false
+    searchKeyword.value = ''
+    searchFocused.value = false
     if (shouldReturnFocus) {
       void nextTick(() => navigationButton.value?.focus())
     }

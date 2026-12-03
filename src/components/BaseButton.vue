@@ -38,6 +38,10 @@ withDefaults(
 
 <style scoped>
 /* 组件私有样式：仅作用于本组件，公共样式保留在 src/assets 中。 */
+/*
+ * 按钮动效：悬停时整颗上浮 1px 并浮出投影，按下回缩到 0.97。
+ * 只动 transform 与阴影，不动宽高，所以同一行的按钮不会互相推挤。
+ */
 .ops-button {
   display: inline-flex;
   min-height: 36px;
@@ -52,9 +56,11 @@ withDefaults(
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease),
+    color var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
 }
 
 .ops-button:disabled {
@@ -62,27 +68,48 @@ withDefaults(
   opacity: 0.62;
 }
 
+/* 悬停统一上浮；禁用态不响应，避免看起来还能点。 */
+.ops-button:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.ops-button:not(:disabled):active {
+  box-shadow: none;
+  transform: translateY(0) scale(0.97);
+}
+
+/* 主按钮：赭金渐变 + 顶部内高光，像一颗有厚度的键，而不是一块平色。 */
 .ops-button--primary {
+  border-color: rgb(116 74 10 / 55%);
   color: #fff;
-  background: var(--ops-primary);
+  background: linear-gradient(180deg, #9a6710, var(--ops-primary));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 18%),
+    0 1px 2px rgb(42 37 33 / 12%);
 }
 
 .ops-button--primary:not(:disabled):hover {
-  background: var(--ops-primary-hover);
+  background: linear-gradient(180deg, var(--ops-primary), var(--ops-primary-hover));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 22%),
+    0 8px 20px -8px rgb(192 138 46 / 58%);
 }
 
+/* 次按钮：半透明白，悬停时透出底色，与卡片的磨砂质感保持一致。 */
 .ops-button--neutral {
   border-color: var(--ops-border);
   color: var(--ops-ink);
-  background: var(--ops-surface);
+  background: rgb(255 255 255 / 82%);
 }
 
 .ops-button--neutral:not(:disabled):hover {
-  border-color: var(--ops-muted);
-  background: var(--ops-surface-sunken);
+  border-color: var(--ops-border-strong);
+  background: var(--ops-surface);
+  box-shadow: 0 4px 12px -6px rgb(42 37 33 / 30%);
 }
 
 .ops-button--danger {
+  border-color: rgb(180 35 24 / 12%);
   color: var(--ops-danger);
   background: var(--ops-danger-soft);
 }
@@ -90,6 +117,7 @@ withDefaults(
 .ops-button--danger:not(:disabled):hover {
   color: #fff;
   background: var(--ops-danger);
+  box-shadow: 0 6px 16px -6px rgb(180 35 24 / 45%);
 }
 
 .ops-button--quiet {
@@ -100,7 +128,7 @@ withDefaults(
 }
 
 .ops-button--quiet:not(:disabled):hover {
-  background: var(--ops-surface-sunken);
+  background: var(--ops-primary-soft);
 }
 
 .ops-button__spinner {

@@ -4,13 +4,13 @@ import { readonly, ref } from 'vue'
 export interface ToastMessage {
   id: number
   message: string
-  kind: 'success' | 'info'
+  kind: 'success' | 'info' | 'error'
 }
 
 const messages = ref<ToastMessage[]>([])
 let nextId = 1
 
-/** 推送短暂的成功或信息提示，并在数秒后自动移除。 */
+/** 推送短暂的成功、信息或错误提示，并在数秒后自动移除。 */
 export function notify(message: string, kind: ToastMessage['kind'] = 'success'): void {
   const id = nextId++
   messages.value = [...messages.value, { id, message, kind }]

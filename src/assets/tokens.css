@@ -4,25 +4,38 @@
    * 暖米体系：浅米侧栏 + 暖白工作面 + 赭金主操作。
    * 主色不再用石墨黑（压得整站过重），改用深赭 #8a5a0b——白字对比度 6.2:1，
    * 既保留「金」的品牌感，又不至于在浅底上糊掉。登录页与运营区共用同一套值。
+   *
+   * 蜂蜜金双层：深赭 #8a5a0b 只承担「可操作」语义（按钮、链接、选中文字），
+   * 亮蜂蜜金 #d4a24c 只承担「装饰与数据」语义（图表、胶囊、图标底、进度环）。
+   * 两档分开后，界面可以更亮，但正文与按钮的对比度不受影响；
+   * 不要把亮蜂蜜金直接用于小字号文字，它在白底上达不到 4.5:1。
    */
   --color-primary: #8a5a0b;
   --color-primary-hover: #744a0a;
-  --color-brand: #a16207;
+  --color-brand: #b07d1f;
   --color-accent: #a16207;
+  --color-honey: #d4a24c;
   --color-ink: #2a2521;
-  --color-muted: #857c72;
+  --color-muted: #8a8177;
   --color-surface: #ffffff;
   --color-background: #fbf9f6;
-  --color-border: #e9e3db;
+  --color-border: #ece5da;
   --color-danger: #b42318;
-  --color-success: #4d7c0f;
-  --color-panel: #efeade;
-  --color-panel-soft: #f4f0e9;
-  /* 不引入网络字体：中文与拉丁都走系统栈，数字另用等宽栈。 */
-  --font-body: system-ui, -apple-system, 'Segoe UI', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+  --color-success: #5d7d52;
+  --color-panel: #f4eee3;
+  --color-panel-soft: #f8f4ed;
+  /*
+   * 正文字体回到系统栈优先：Windows 使用 Segoe UI + 微软雅黑，macOS 使用
+   * SF + 苹方。这两套字体在本机有完整的 ClearType / 次像素渲染调优，小字号
+   * 比网络风格的黑体更清晰。Noto 等开源黑体仅在系统栈缺失时兜底，不再抢在
+   * 微软雅黑之前接管中文表格。数字继续使用等宽栈，保证金额与单号纵向对齐。
+   */
+  --font-body:
+    system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC',
+    'Noto Sans CJK SC', 'Source Han Sans SC', sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  --radius-control: 3px;
-  --radius-panel: 4px;
+  --radius-control: 8px;
+  --radius-panel: 12px;
   --space-section: 28px;
   --page-max: 1440px;
   font-synthesis: none;
@@ -35,39 +48,116 @@
  * 侧栏比工作面深一档而不是黑一档——整屏一半面积是导航，它一旦发黑就会压住内容。
  */
 .operations-theme {
-  --ops-nav: #efeade;
-  --ops-nav-raised: #e3dccf;
+  --ops-nav: #f6f0e5;
+  --ops-nav-raised: #ebe3d4;
   --ops-nav-text: #6e6459;
-  --ops-nav-muted: #a79e93;
-  --ops-nav-line: #e2dbcd;
+  --ops-nav-muted: #a49a8d;
+  --ops-nav-line: #e7dfd1;
   --ops-primary: #8a5a0b;
   --ops-primary-hover: #744a0a;
-  --ops-primary-soft: #fbf3e2;
+  --ops-primary-soft: #fbf2df;
+  /* 蜂蜜金装饰层：只用于图表、选中态、图标底与进度环，不用于小字号正文。 */
+  --ops-honey: #d4a24c;
+  --ops-honey-strong: #c08a2e;
+  --ops-honey-soft: #fbf0d6;
+  --ops-honey-line: #ecd9b1;
   --ops-accent: #a16207;
   --ops-accent-strong: #ca8a04;
   --ops-background: #fbf9f6;
   --ops-surface: #ffffff;
-  --ops-surface-sunken: #f7f3ed;
-  --ops-border: #e9e3db;
-  --ops-border-soft: #f2ece4;
+  --ops-surface-sunken: #f8f4ed;
+  --ops-border: #ece5da;
+  --ops-border-soft: #f4eee5;
   /* 比分隔线更深一档，只用于表头下沿与工具条下沿，形成「区段结束」的视觉信号。 */
-  --ops-border-strong: #dcd4ca;
+  --ops-border-strong: #ded5c6;
   --ops-ink: #2a2521;
   --ops-ink-secondary: #57504a;
-  --ops-muted: #857c72;
+  --ops-muted: #8a8177;
   --ops-danger: #b42318;
   --ops-danger-soft: #fdf2f0;
-  --ops-success: #4d7c0f;
-  --ops-success-soft: #f4f7ec;
+  --ops-danger-line: #f5d0c9;
+  /*
+   * 成功色从偏冷的橄榄绿换成暖茶青：与暖米底同属一个色温区间，
+   * 「启用」胶囊不会在整屏暖色里跳成一块冷绿；对比度仍满足小字号可读。
+   */
+  --ops-success: #5d7d52;
+  --ops-success-soft: #eef4ea;
+  --ops-success-line: #d3e0cb;
   --ops-warning: #b45309;
-  --ops-warning-soft: #fdf6e8;
-  --ops-info-soft: #f5f1ea;
-  --ops-radius-control: 3px;
-  --ops-radius-card: 4px;
-  --ops-radius-panel: 4px;
-  --ops-shadow-panel: 0 1px 2px rgb(42 37 33 / 4%);
-  --ops-focus-ring: 0 0 0 3px rgb(161 98 7 / 14%);
+  --ops-warning-soft: #fdf4e4;
+  --ops-warning-line: #f3ddb8;
+  --ops-info-soft: #f6f1e8;
+  --ops-radius-control: 8px;
+  --ops-radius-card: 12px;
+  --ops-radius-panel: 12px;
+  /* 浮层比卡片再圆一档：下拉、对话框在视觉上离用户更近，直角的近感会显得硬。 */
+  --ops-radius-popover: 16px;
+  --ops-radius-pill: 999px;
+
+  /*
+   * 玻璃与阴影：卡片是「磨砂白纸」，不是实心白块。
+   * 半透明底 + 模糊让页面底部的暖金晕染透出来，卡片才不像贴上去的色块；
+   * 阴影分三档（贴地/悬停/浮层），层级靠阴影深浅区分，而不是靠加深边框。
+   * 阴影色相带一点赭棕，不用纯黑，避免暖底上出现一圈发灰的脏边。
+   */
+  --ops-glass: rgb(255 255 255 / 80%);
+  --ops-glass-strong: rgb(255 255 255 / 94%);
+  --ops-glass-border: rgb(255 255 255 / 62%);
+  --ops-shadow-panel: 0 1px 2px rgb(42 37 33 / 4%), 0 14px 40px -28px rgb(90 68 35 / 24%);
+  --ops-shadow-hover: 0 2px 6px rgb(42 37 33 / 5%), 0 22px 48px -28px rgb(90 68 35 / 32%);
+  --ops-shadow-float: 0 18px 48px -12px rgb(42 37 33 / 22%), 0 2px 8px rgb(42 37 33 / 6%);
+  /*
+   * 全站统一曲线：起步快、收尾慢，落位时没有回弹感。
+   * 动效时长只有三档——140ms 交互反馈、200ms 浮层进出、260ms 页面进场。
+   */
+  --ops-ease: cubic-bezier(0.22, 0.68, 0.32, 1);
+  --ops-dur-fast: 140ms;
+  --ops-dur-base: 200ms;
+  --ops-dur-slow: 260ms;
+  /*
+   * 控件焦点统一用内描边，不向外发光：外发光会向控件外部多扩几像素，视觉上
+   * 变成一圈比控件本身更大的粗边框，圆角也对不上。内描边叠在 1px 真实边框
+   * 内侧，总厚度 2px，轮廓始终与控件自身尺寸重合。
+   */
+  --ops-focus-ring-inset: inset 0 0 0 1px var(--ops-primary);
+  /*
+   * 侧栏改为整高贴边结构：不再留四周浮动间隙，米色导航直接作为页面左边界。
+   * 外壳左偏移只由侧栏宽度决定，少一个需要同步的数值。
+   */
+  --ops-sidebar-width: 232px;
+  --ops-sidebar-gap: 0px;
+  --ops-sidebar-bg: #fbf7f0;
+  --ops-shell-offset: var(--ops-sidebar-width);
+  --ops-topbar-height: 64px;
+  /*
+   * 图表与头像粉彩：只用于数据可视化与身份标识，不承担正文或操作语义。
+   * 五个色相都压低了饱和度，放在暖米底上不会跳成糖果色。
+   */
+  --ops-chart-1: #d4a24c;
+  --ops-chart-2: #7c9a6d;
+  --ops-chart-3: #6e8fb3;
+  --ops-chart-4: #c08a8a;
+  --ops-chart-5: #9488b8;
+  --ops-avatar-1: #f6e7cf;
+  --ops-avatar-1-ink: #8a5a0b;
+  --ops-avatar-2: #e6efe0;
+  --ops-avatar-2-ink: #4f6b45;
+  --ops-avatar-3: #e4ecf5;
+  --ops-avatar-3-ink: #4a6584;
+  --ops-avatar-4: #f6e4e0;
+  --ops-avatar-4-ink: #93534d;
+  --ops-avatar-5: #ece7f5;
+  --ops-avatar-5-ink: #66578a;
   min-height: 100vh;
   color: var(--ops-ink);
-  background: var(--ops-background);
+  /*
+   * 背景不是纯色：三团极淡的暖金晕分别落在左上、右上与底部，
+   * 卡片半透明后能透出这层色，玻璃才有「有东西被它挡住」的实感。
+   * 浓度控制在 12% 以内，不影响正文对比度。
+   */
+  background:
+    radial-gradient(1120px 560px at 6% -10%, rgb(212 162 76 / 12%), transparent 60%),
+    radial-gradient(920px 500px at 100% -4%, rgb(161 98 7 / 7%), transparent 58%),
+    radial-gradient(720px 420px at 50% 112%, rgb(212 162 76 / 5%), transparent 62%),
+    var(--ops-background);
 }

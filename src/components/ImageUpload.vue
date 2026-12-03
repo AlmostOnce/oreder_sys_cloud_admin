@@ -151,7 +151,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   place-items: center;
   border: 1px solid var(--ops-border);
-  border-radius: 8px;
+  border-radius: var(--ops-radius-control);
   background: var(--ops-surface-sunken);
 }
 
