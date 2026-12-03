@@ -50,10 +50,7 @@ export const REPORT_ALLOWED_ROLES: readonly AdminRole[] = [
  * 该页面以食堂为维度汇总流水，需要读取食堂与档口目录；档口负责人没有食堂管理范围，
  * 继续使用按档口的经营报表。具体可见食堂仍由统计服务按数据范围收敛。
  */
-export const STATS_ALLOWED_ROLES: readonly AdminRole[] = [
-  'RESTAURANT_MANAGER',
-  'GENERAL_MANAGER',
-]
+export const STATS_ALLOWED_ROLES: readonly AdminRole[] = ['RESTAURANT_MANAGER', 'GENERAL_MANAGER']
 
 /** 退款审批允许档口负责人、餐厅经理与总经理，总经理查看全平台争议。 */
 export const REFUND_ALLOWED_ROLES: readonly AdminRole[] = [
@@ -103,13 +100,22 @@ export const TICKET_ALLOWED_ROLES: readonly AdminRole[] = [
 export const COUPON_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGER']
 
 /**
- * 账号管理仅系统管理员可访问。
+ * 账号治理仅系统管理员可访问。
  *
  * 角色与账号启停属于技术职责，不涉及餐厅、档口等业务数据；
  * 后端 UserRoleAdministrationController 与 UserStatusAdministrationController 同样限定
  * {@code SYSTEM_ADMIN}，前端隐藏入口不是安全边界。
  */
 export const ACCOUNT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
+
+/**
+ * 昵称黑名单仅系统管理员可访问。
+ *
+ * 词库决定所有用户能否使用某个昵称，属于平台级内容治理；后端
+ * NicknameBlacklistAdministrationController 使用 {@code hasRole('SYSTEM_ADMIN')}，
+ * 前端隐藏入口不是安全边界。
+ */
+export const NICKNAME_BLACKLIST_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
 
 /**
  * 系统日志（审计流水）仅系统管理员可访问。
@@ -180,9 +186,15 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   },
   {
     name: 'accounts',
-    label: '账号管理',
+    label: '账号治理',
     description: '检索账号，分配角色并启用或禁用账号；重新分配角色会使旧登录令牌立即失效。',
     allowedRoles: ACCOUNT_ALLOWED_ROLES,
+  },
+  {
+    name: 'nickname-blacklist',
+    label: '昵称黑名单',
+    description: '维护违规昵称词条，处置时自动收录的原昵称也在这里补录或纠正。',
+    allowedRoles: NICKNAME_BLACKLIST_ALLOWED_ROLES,
   },
   {
     name: 'audit',
@@ -262,7 +274,7 @@ const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]
     { key: 'data', label: '数据', names: ['stats', 'reports'] },
   ],
   SYSTEM_ADMIN: [
-    { key: 'accounts', label: '账号治理', names: ['accounts', 'audit'] },
+    { key: 'accounts', label: '账号治理', names: ['accounts', 'nickname-blacklist', 'audit'] },
     { key: 'content', label: '内容与支持', names: ['announcements', 'tickets'] },
   ],
 }

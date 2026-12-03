@@ -106,10 +106,9 @@ export function listCategories(
   windowId: number,
   signal?: AbortSignal,
 ): Promise<ProductCategoryAdmin[]> {
-  return apiRequest<ProductCategoryAdmin[]>(
-    '/products/admin/windows/' + windowId + '/categories',
-    { signal },
-  )
+  return apiRequest<ProductCategoryAdmin[]>('/products/admin/windows/' + windowId + '/categories', {
+    signal,
+  })
 }
 
 /** 在指定档口内创建分类。 */
@@ -117,10 +116,10 @@ export function createCategory(
   windowId: number,
   request: CategorySaveRequest,
 ): Promise<ProductCategoryAdmin> {
-  return apiRequest<ProductCategoryAdmin>(
-    '/products/admin/windows/' + windowId + '/categories',
-    { method: 'POST', body: request },
-  )
+  return apiRequest<ProductCategoryAdmin>('/products/admin/windows/' + windowId + '/categories', {
+    method: 'POST',
+    body: request,
+  })
 }
 
 /** 更新分类展示和启用状态。 */

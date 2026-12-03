@@ -27,7 +27,9 @@ describe('describeApiError', () => {
     const error = new ApiError('该订单的这道菜已经评价', 409)
     expect(describeApiError(error, '兜底文案')).toBe('该订单的这道菜已经评价')
     // 调用方显式覆盖的优先级仍高于后端文案。
-    expect(describeApiError(error, '兜底文案', { conflict: '请勿重复评价。' })).toBe('请勿重复评价。')
+    expect(describeApiError(error, '兜底文案', { conflict: '请勿重复评价。' })).toBe(
+      '请勿重复评价。',
+    )
   })
 
   it('网络错误保留网关排查提示', () => {

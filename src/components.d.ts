@@ -13,12 +13,15 @@ declare module 'vue' {
   export interface GlobalComponents {
     BaseButton: typeof import('./components/BaseButton.vue')['default']
     ConfirmDialog: typeof import('./components/ConfirmDialog.vue')['default']
+    DonutChart: typeof import('./components/charts/DonutChart.vue')['default']
     ElConfigProvider: typeof import('element-plus/es')['ElConfigProvider']
     FormField: typeof import('./components/FormField.vue')['default']
     ImageUpload: typeof import('./components/ImageUpload.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    SparklineChart: typeof import('./components/charts/SparklineChart.vue')['default']
     TableState: typeof import('./components/TableState.vue')['default']
     ToastHost: typeof import('./components/ToastHost.vue')['default']
+    TrendAreaChart: typeof import('./components/charts/TrendAreaChart.vue')['default']
   }
 }

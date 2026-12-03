@@ -5,13 +5,18 @@ const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 vi.mock('../../auth/runtime.ts', () => ({ authSession: { request } }))
 
 import {
+  addNicknameBlacklistTerm,
+  deleteNicknameBlacklistTerm,
   listAccountDirectory,
+  listNicknameBlacklist,
   listScopeCandidates,
   listUserScopes,
   replaceUserScopes,
   resetUserAvatar,
+  resetUserNickname,
   revokeUserScope,
   revokeUserSessions,
+  setNicknameBlacklistEnabled,
   updateUserRole,
   updateUserStatus,
 } from '../accounts.ts'
@@ -89,6 +94,51 @@ describe('accounts api', () => {
     // 重置是只读语义外的处置动作：POST，无请求体（原因由服务端生成）。
     expect(request).toHaveBeenCalledWith('/users/uuid-1/avatar/reset', {
       method: 'POST',
+    })
+  })
+
+  it('昵称处置缺省不带请求体，指定名放在 replacement 字段', async () => {
+    request.mockResolvedValue({
+      nickname: '原名#0123456789abcdef',
+      blacklisted: true,
+      violation: 'WARN',
+    })
+    await resetUserNickname('uuid-1')
+    await resetUserNickname('uuid-1', '新昵称')
+
+    // 留空由服务端生成处置名；空对象让后端按「未指定」处理。
+    expect(request).toHaveBeenNthCalledWith(1, '/users/uuid-1/nickname/reset', {
+      method: 'POST',
+      body: {},
+    })
+    expect(request).toHaveBeenNthCalledWith(2, '/users/uuid-1/nickname/reset', {
+      method: 'POST',
+      body: { replacement: '新昵称' },
+    })
+  })
+
+  it('昵称黑名单保留 enabled=false 过滤条件并走独立前缀', async () => {
+    request.mockResolvedValue([])
+    await listNicknameBlacklist({ keyword: '代刷', enabled: false })
+    await addNicknameBlacklistTerm('代刷', '人工补录')
+    await setNicknameBlacklistEnabled(7, false)
+    await deleteNicknameBlacklistTerm(7)
+
+    expect(request).toHaveBeenNthCalledWith(
+      1,
+      '/moderation/nickname-blacklist?keyword=%E4%BB%A3%E5%88%B7&enabled=false',
+      { signal: undefined },
+    )
+    expect(request).toHaveBeenNthCalledWith(2, '/moderation/nickname-blacklist', {
+      method: 'POST',
+      body: { term: '代刷', note: '人工补录' },
+    })
+    expect(request).toHaveBeenNthCalledWith(3, '/moderation/nickname-blacklist/7', {
+      method: 'PATCH',
+      body: { enabled: false },
+    })
+    expect(request).toHaveBeenNthCalledWith(4, '/moderation/nickname-blacklist/7', {
+      method: 'DELETE',
     })
   })
 

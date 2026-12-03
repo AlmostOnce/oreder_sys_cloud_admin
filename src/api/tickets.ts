@@ -82,7 +82,12 @@ export function listManagementTickets(
 ): Promise<CursorPage<ManagementTicket>> {
   return fetchCursorPage<ManagementTicket>(
     '/support/management/tickets',
-    { status: query.status ?? undefined, type: query.type ?? undefined, cursor: query.cursor, limit: 20 },
+    {
+      status: query.status ?? undefined,
+      type: query.type ?? undefined,
+      cursor: query.cursor,
+      limit: 20,
+    },
     signal,
   )
 }

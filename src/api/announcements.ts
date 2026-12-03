@@ -35,9 +35,7 @@ export function listAnnouncements(signal?: AbortSignal): Promise<AnnouncementAdm
 }
 
 /** 新建公告，后端固定保存为草稿。 */
-export function createAnnouncement(
-  request: AnnouncementSaveRequest,
-): Promise<AnnouncementAdmin> {
+export function createAnnouncement(request: AnnouncementSaveRequest): Promise<AnnouncementAdmin> {
   return apiRequest<AnnouncementAdmin>('/products/admin/announcements', {
     method: 'POST',
     body: request,
@@ -49,10 +47,10 @@ export function updateAnnouncement(
   announcementId: number,
   request: AnnouncementSaveRequest,
 ): Promise<AnnouncementAdmin> {
-  return apiRequest<AnnouncementAdmin>(
-    '/products/admin/announcements/' + announcementId,
-    { method: 'PUT', body: request },
-  )
+  return apiRequest<AnnouncementAdmin>('/products/admin/announcements/' + announcementId, {
+    method: 'PUT',
+    body: request,
+  })
 }
 
 /** 发布公告；开始时间未到时首页仍不会展示，到点自动生效。 */

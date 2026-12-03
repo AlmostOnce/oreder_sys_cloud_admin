@@ -1,4 +1,4 @@
-import { apiRequest, fetchCursorPage, type CursorPage } from './http.ts'
+import { apiRequest, fetchCursorPage, toQueryString, type CursorPage } from './http.ts'
 
 /**
  * 账号管理与数据范围授予的管理端契约。
@@ -138,6 +138,88 @@ export function revokeUserSessions(userUuid: string): Promise<null> {
 export function resetUserAvatar(userUuid: string): Promise<null> {
   return apiRequest('/users/' + encodeURIComponent(userUuid) + '/avatar/reset', {
     method: 'POST',
+  })
+}
+
+/** 违规昵称处置结果，与后端 NicknameResetVO 对齐。 */
+export interface NicknameResetResult {
+  /** 处置后的昵称（原名#16位标记 或 管理员指定名）。 */
+  nickname: string
+  /** 原昵称是否已进入黑名单。 */
+  blacklisted: boolean
+  /** 实际执行的处罚：WARN / AUTO_BAN_7D。 */
+  violation: 'WARN' | 'AUTO_BAN_7D' | string
+}
+
+/**
+ * 一键重置违规昵称（台账 B5）。
+ *
+ * 缺省生成「原名#16位标记」；`replacement` 为管理员指定的新昵称（2-64 字，豁免黑名单）。
+ * 处置同时把原昵称收进黑名单并作废目标账号全部令牌（所有端需重新登录），
+ * 30 天内再次违规会由服务端自动封禁 7 天。
+ */
+export function resetUserNickname(
+  userUuid: string,
+  replacement?: string,
+): Promise<NicknameResetResult> {
+  return apiRequest('/users/' + encodeURIComponent(userUuid) + '/nickname/reset', {
+    method: 'POST',
+    body: replacement ? { replacement } : {},
+  })
+}
+
+/** 昵称黑名单词条，与后端 NicknameBlacklistDO 对齐。 */
+export interface NicknameBlacklistTerm {
+  id: number
+  term: string
+  /** 匹配键：NFKC + 去空白 + 小写，由服务端生成。 */
+  normalized: string
+  /** MANUAL 人工录入 / RESET 处置自动收录。 */
+  source: 'MANUAL' | 'RESET' | string
+  /** 1 生效，0 停用。 */
+  enabled: number
+  note: string
+  createdAt: string
+}
+
+/** 读取昵称黑名单词条列表。 */
+export function listNicknameBlacklist(
+  query: { keyword?: string; enabled?: boolean } = {},
+  signal?: AbortSignal,
+): Promise<NicknameBlacklistTerm[]> {
+  // apiRequest 不带 query 参数，条件用 toQueryString 拼进路径；
+  // enabled=false 是合法过滤值，不能用真值判断丢弃。
+  const qs = toQueryString({
+    keyword: query.keyword || undefined,
+    // enabled=false 是合法过滤值，转成字符串交给统一查询串拼接。
+    enabled: query.enabled === undefined ? undefined : String(query.enabled),
+  })
+  return apiRequest('/moderation/nickname-blacklist' + qs, { signal })
+}
+
+/** 人工录入昵称黑名单词条；重复词条（含空格/全角变体）返回 409。 */
+export function addNicknameBlacklistTerm(
+  term: string,
+  note?: string,
+): Promise<NicknameBlacklistTerm> {
+  return apiRequest('/moderation/nickname-blacklist', {
+    method: 'POST',
+    body: { term, ...(note ? { note } : {}) },
+  })
+}
+
+/** 启停昵称黑名单词条；停用后该词立即可用，已有昵称不受影响。 */
+export function setNicknameBlacklistEnabled(id: number, enabled: boolean): Promise<null> {
+  return apiRequest('/moderation/nickname-blacklist/' + id, {
+    method: 'PATCH',
+    body: { enabled },
+  })
+}
+
+/** 删除昵称黑名单词条。 */
+export function deleteNicknameBlacklistTerm(id: number): Promise<null> {
+  return apiRequest('/moderation/nickname-blacklist/' + id, {
+    method: 'DELETE',
   })
 }
 

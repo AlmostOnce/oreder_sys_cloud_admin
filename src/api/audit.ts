@@ -1,4 +1,4 @@
-import { apiRequest, toQueryString } from './http.ts'
+import { apiDownload, apiRequest, toQueryString } from './http.ts'
 
 /**
  * 系统日志（审计流水）的管理端契约。
@@ -86,6 +86,32 @@ export function listAuditLogs(
         keyword: query.keyword,
         page: query.page,
         size: query.size,
+      }),
+    { signal },
+  )
+}
+
+/**
+ * 按当前筛选条件导出审计流水 CSV。
+ *
+ * 与列表查询共用同一套条件，服务端还会再做一次脱敏并记录 AUDIT_EXPORT；
+ * 上限 5000 条，超出返回 409，调用方应提示缩小时间范围。
+ */
+export function exportAuditLogs(
+  query: AuditLogQuery = {},
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; filename: string | null }> {
+  return apiDownload(
+    '/audit/admin/logs/export' +
+      toQueryString({
+        from: query.from,
+        to: query.to,
+        actorUserId: query.actorUserId,
+        action: query.action,
+        targetType: query.targetType,
+        targetId: query.targetId,
+        outcome: query.outcome,
+        keyword: query.keyword,
       }),
     { signal },
   )

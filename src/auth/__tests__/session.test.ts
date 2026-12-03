@@ -115,7 +115,9 @@ describe('AuthSession.restore', () => {
     expect(auth.currentProfile()).toBeNull()
     expect(storage.getItem(SESSION_STORAGE_KEY)).toBeNull()
     // 只有一次刷新尝试，失败后不会继续重试消耗一次性令牌。
-    expect(fetcher.mock.calls.filter(([input]) => String(input).includes('/auth/refresh'))).toHaveLength(1)
+    expect(
+      fetcher.mock.calls.filter(([input]) => String(input).includes('/auth/refresh')),
+    ).toHaveLength(1)
   })
 
   it('非管理端角色被拒绝并清除会话', async () => {

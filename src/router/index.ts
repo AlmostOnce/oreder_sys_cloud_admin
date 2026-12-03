@@ -6,6 +6,7 @@ import {
   CATALOG_ALLOWED_ROLES,
   COUPON_ALLOWED_ROLES,
   HOME_ALLOWED_ROLES,
+  NICKNAME_BLACKLIST_ALLOWED_ROLES,
   ORDER_QUEUE_ALLOWED_ROLES,
   pageTitle,
   PICKUP_ALLOWED_ROLES,
@@ -94,6 +95,12 @@ const router = createRouter({
           name: 'accounts',
           component: () => import('../pages/accounts/AccountsView.vue'),
           meta: { allowedRoles: ACCOUNT_ALLOWED_ROLES },
+        },
+        {
+          path: 'nickname-blacklist',
+          name: 'nickname-blacklist',
+          component: () => import('../pages/accounts/NicknameBlacklistView.vue'),
+          meta: { allowedRoles: NICKNAME_BLACKLIST_ALLOWED_ROLES },
         },
         {
           path: 'audit',

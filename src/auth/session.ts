@@ -10,6 +10,8 @@ import { ApiClient } from './http.ts'
 import { ApiError, AuthenticationError } from './errors.ts'
 import { canAccessAdmin } from './policy.ts'
 import { clearSession, readSession, saveSession } from './storage.ts'
+import { notify } from '../admin/feedback.ts'
+import { describeApiError } from '../api/error-describe.ts'
 
 /** 认证状态公开快照不包含任何令牌，供 Pinia 与视图安全展示。 */
 export interface AuthSnapshot {
@@ -134,6 +136,35 @@ export class AuthSession {
     }
   }
 
+  /**
+   * 下载二进制文件（审计导出等）。
+   *
+   * 刷新逻辑与 {@link request} 完全一致：401 时先尝试复用已刷新的令牌，再刷新一次并重放。
+   * 不复用 request 是因为它固定按 JSON 解析响应，CSV 会被当成解析失败。
+   */
+  async download(
+    path: string,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<{ blob: Blob; filename: string | null }> {
+    const revision = this.revision
+    const accessToken = await this.getValidAccessToken()
+
+    try {
+      return await this.api.requestBlob(path, { ...options, accessToken })
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 401) throw error
+      if (revision !== this.revision) throw new AuthenticationError('登录状态已改变，请重试。')
+
+      const renewedToken =
+        this.session?.accessToken !== accessToken
+          ? this.session?.accessToken
+          : await this.refreshAccessToken()
+      if (!renewedToken) throw new AuthenticationError('登录已过期，请重新登录。')
+
+      return this.api.requestBlob(path, { ...options, accessToken: renewedToken })
+    }
+  }
+
   /** 撤销当前 Refresh Token，只有服务端确认后才清除本地状态。 */
   async signOut(): Promise<void> {
     const session = this.session ?? readSession(this.storage, this.now())
@@ -245,7 +276,12 @@ export class AuthSession {
     } catch (error) {
       // 只有服务端明确拒绝刷新（如 Refresh Token 已失效）才清除会话；
       // 网络中断、超时或 5xx 属于瞬时故障，保留双令牌等待下次重试，避免一次抖动就要求重新登录。
-      if (revision === this.revision && !isTransientApiFailure(error)) this.clearState(true)
+      if (revision === this.revision && !isTransientApiFailure(error)) {
+        // 被管理员强制下线时后端文案是「您的账号已被管理员强制下线，请重新登录」，
+        // 这里原样 toast 出来，避免管理员只看到页面报错却不知道登录态为什么没了。
+        notify(describeApiError(error, '登录已失效，请重新登录。'), 'error')
+        this.clearState(true)
+      }
       throw error
     }
   }
