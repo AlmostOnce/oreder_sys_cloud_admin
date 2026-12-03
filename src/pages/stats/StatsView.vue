@@ -6,7 +6,9 @@
       </div>
       <div class="stats-head-actions">
         <span class="stats-stamp"><i aria-hidden="true"></i>{{ loadedAtText }}</span>
-        <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="refresh">刷新</BaseButton>
+        <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="refresh"
+          >刷新</BaseButton
+        >
       </div>
     </section>
 
@@ -49,21 +51,47 @@
             @change="onMonthChange"
           />
           <template v-else-if="tab === 'quarter'">
-            <select class="stats-select" :value="anchor.getFullYear()" aria-label="选择年份" @change="onYearChange">
+            <select
+              class="stats-select"
+              :value="anchor.getFullYear()"
+              aria-label="选择年份"
+              @change="onYearChange"
+            >
               <option v-for="year in yearOptions" :key="year" :value="year">{{ year }} 年</option>
             </select>
-            <select class="stats-select" :value="quarterOf(anchor)" aria-label="选择季度" @change="onQuarterChange">
-              <option v-for="quarter in QUARTERS" :key="quarter" :value="quarter">第 {{ quarter }} 季度</option>
+            <select
+              class="stats-select"
+              :value="quarterOf(anchor)"
+              aria-label="选择季度"
+              @change="onQuarterChange"
+            >
+              <option v-for="quarter in QUARTERS" :key="quarter" :value="quarter">
+                第 {{ quarter }} 季度
+              </option>
             </select>
           </template>
-          <select v-else class="stats-select" :value="anchor.getFullYear()" aria-label="选择年份" @change="onYearChange">
+          <select
+            v-else
+            class="stats-select"
+            :value="anchor.getFullYear()"
+            aria-label="选择年份"
+            @change="onYearChange"
+          >
             <option v-for="year in yearOptions" :key="year" :value="year">{{ year }} 年</option>
           </select>
 
-          <button type="button" class="stats-nav" aria-label="下一期" :disabled="atLatest" @click="step(1)">
+          <button
+            type="button"
+            class="stats-nav"
+            aria-label="下一期"
+            :disabled="atLatest"
+            @click="step(1)"
+          >
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5l5 5-5 5" /></svg>
           </button>
-          <button v-if="!atLatest" type="button" class="stats-jump" @click="jumpToLatest">回到本期</button>
+          <button v-if="!atLatest" type="button" class="stats-jump" @click="jumpToLatest">
+            回到本期
+          </button>
         </div>
 
         <p class="stats-period-text">
@@ -85,13 +113,30 @@
     <p v-if="catalogError" class="ops-inline-note" role="alert">{{ catalogError }}</p>
     <p v-if="loadError" class="ops-inline-note" role="alert">{{ loadError }}</p>
 
-    <section class="stats-kpi" :class="{ 'is-loading': loading }" aria-label="本期指标">
-      <article v-for="cell in kpiCells" :key="cell.key" class="stats-kpi__cell">
-        <span class="stats-kpi__label">{{ cell.label }}</span>
-        <p class="stats-kpi__value">
-          <em v-if="cell.unit">{{ cell.unit }}</em><b>{{ cell.value }}</b>
-        </p>
-        <div class="stats-kpi__delta">
+    <!--
+      本期指标复用工作台的公共统计卡：标签 + 数值 + 两条对比。
+      四张卡都不放图标——这些指标没有现成的图标语义，硬凑一枚会让人误解口径；
+      环比 / 同比是数据本身，作为第三行保留，不做成装饰标签。
+    -->
+    <section
+      class="ops-stat-grid stats-summary"
+      :class="{ 'is-loading': loading }"
+      aria-label="本期指标"
+    >
+      <article
+        v-for="(cell, index) in kpiCells"
+        :key="cell.key"
+        class="ops-stat-card ops-panel--rise"
+        :style="{ '--i': index }"
+      >
+        <div class="ops-stat-card__head">
+          <span class="ops-stat-card__label">{{ cell.label }}</span>
+        </div>
+        <strong class="ops-stat-card__value">
+          <em v-if="cell.unit" class="stats-unit">{{ cell.unit }}</em
+          >{{ cell.value }}
+        </strong>
+        <div class="stats-delta-row">
           <span
             v-if="cell.previous"
             class="stats-delta"
@@ -112,17 +157,13 @@
       </article>
     </section>
 
-    <div class="stats-section-head">
+    <!-- 卡片区标题复用公共分节标题，右侧只在已下钻时给一个回退入口。 -->
+    <div class="ops-section-heading">
       <h2>
         {{ cardTitle }}
-        <span class="stats-section-head__sub">{{ cardCaption }}</span>
+        <span>{{ cardCaption }}</span>
       </h2>
-      <button
-        v-if="scopeRestaurantId !== 0"
-        type="button"
-        class="stats-jump"
-        @click="backToAll"
-      >
+      <button v-if="scopeRestaurantId !== 0" type="button" class="stats-jump" @click="backToAll">
         查看全部食堂
       </button>
     </div>
@@ -172,7 +213,9 @@
           </span>
 
           <span class="stats-card__foot">
-            <span>占{{ card.shareLabel }} <b>{{ card.share.toFixed(1) }}%</b></span>
+            <span
+              >占{{ card.shareLabel }} <b>{{ card.share.toFixed(1) }}%</b></span
+            >
             <span>{{ groupedNumber(card.orders) }} 单 · 客单 ¥{{ money(card.average) }}</span>
           </span>
         </button>
@@ -185,7 +228,9 @@
           <h2>{{ trendTitle }}</h2>
           <div class="stats-legend">
             <span class="stats-legend__item"><i class="stats-legend__line"></i>本期</span>
-            <span class="stats-legend__item"><i class="stats-legend__line stats-legend__line--last"></i>去年同期</span>
+            <span class="stats-legend__item"
+              ><i class="stats-legend__line stats-legend__line--last"></i>去年同期</span
+            >
             <span v-if="peakText" class="stats-panel__cap">{{ peakText }}</span>
           </div>
         </header>
@@ -200,9 +245,14 @@
               :aria-label="trendTitle"
             >
               <defs>
+                <!--
+                  面积填充取蜂蜜金：图表属于「数据」，用亮金一档；
+                  曲线本身用蜂蜜金加深版，保证在暖白底上仍有足够对比。
+                  SVG 的渐变色标无法写 var()，改为 style 内联声明。
+                -->
                 <linearGradient id="stats-area-fill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stop-color="#1e293b" stop-opacity=".16" />
-                  <stop offset="100%" stop-color="#1e293b" stop-opacity="0" />
+                  <stop offset="0%" style="stop-color: var(--ops-honey); stop-opacity: 0.28" />
+                  <stop offset="100%" style="stop-color: var(--ops-honey); stop-opacity: 0" />
                 </linearGradient>
               </defs>
               <line
@@ -222,7 +272,12 @@
                 fill="none"
                 vector-effect="non-scaling-stroke"
               />
-              <path :d="chartLine" class="stats-chart__line" fill="none" vector-effect="non-scaling-stroke" />
+              <path
+                :d="chartLine"
+                class="stats-chart__line"
+                fill="none"
+                vector-effect="non-scaling-stroke"
+              />
               <circle
                 v-if="lastPoint"
                 class="stats-chart__dot"
@@ -438,9 +493,20 @@ interface TrendSeries {
   values: number[]
 }
 
-/** 构成条配色：青绿色阶为主，琥珀用于「其他」，灰色兜底。 */
-const MIX_COLORS = ['#1e293b', '#475569', '#64748b', '#94a3b8', '#cbd5e1']
-const MIX_REST_COLOR = '#e2e5e9'
+/*
+ * 构成条配色：蜂蜜金到深赭的五档色阶，越靠前的项颜色越深，读起来与排行顺序一致。
+ * 这里存的是 CSS 变量字符串而不是十六进制——色板归 tokens.css 所有，
+ * 页面只引用语义（装饰/数据用蜂蜜金，正文与按钮用深赭），换令牌时构成条自动跟随。
+ */
+const MIX_COLORS = [
+  'var(--ops-honey-strong)',
+  'var(--ops-honey)',
+  'var(--ops-accent-strong)',
+  'var(--ops-accent)',
+  'var(--ops-honey-line)',
+]
+/** 「其他」用中性分隔色，表示它不是一个具体食堂或档口。 */
+const MIX_REST_COLOR = 'var(--ops-border-strong)'
 
 /** 今天的零点，作为「本期」与截断基准；刷新时更新。 */
 const today = ref(startOfDay(new Date()))
@@ -495,7 +561,10 @@ onMounted(async () => {
 /** 读取食堂与档口目录；两者互不阻塞，失败只影响名称与档口数量展示。 */
 async function loadCatalog(): Promise<void> {
   catalogError.value = ''
-  const [restaurantResult, windowResult] = await Promise.allSettled([listRestaurants(), listWindows()])
+  const [restaurantResult, windowResult] = await Promise.allSettled([
+    listRestaurants(),
+    listWindows(),
+  ])
 
   if (restaurantResult.status === 'fulfilled') {
     restaurants.value = restaurantResult.value
@@ -775,7 +844,11 @@ function comparisonReport(label: 'PREVIOUS' | 'YEAR'): SalesReport | null {
 
 /** 把报表的起止时间还原成区间，用于天数计算与趋势补点。 */
 function periodOf(report: SalesReport): Period {
-  return { from: parseDateTime(report.from), to: parseDateTime(report.to), bucket: period.value.bucket }
+  return {
+    from: parseDateTime(report.from),
+    to: parseDateTime(report.to),
+    bucket: period.value.bucket,
+  }
 }
 
 /** 基期文案：直接取服务端返回的基期区间，不再由前端推算。 */
@@ -824,8 +897,12 @@ const kpiCells = computed<KpiCell[]>(() => {
       caption: '已支付订单',
       unit: '',
       value: orders === null ? '—' : groupedNumber(orders),
-      previous: previous ? compare(orders, previous.orderCount, '环比', previousCaption.value) : null,
-      lastYear: lastYear ? compare(orders, lastYear.orderCount, '同比', lastYearCaption.value) : null,
+      previous: previous
+        ? compare(orders, previous.orderCount, '环比', previousCaption.value)
+        : null,
+      lastYear: lastYear
+        ? compare(orders, lastYear.orderCount, '同比', lastYearCaption.value)
+        : null,
       note: '含制作中与已完成',
     },
     {
@@ -849,10 +926,20 @@ const kpiCells = computed<KpiCell[]>(() => {
       unit: '¥',
       value: mean === null ? '—' : amountText(mean),
       previous: previous
-        ? compare(mean, (Number(previous.grossAmount) || 0) / divisorOf(previous), '环比', previousCaption.value)
+        ? compare(
+            mean,
+            (Number(previous.grossAmount) || 0) / divisorOf(previous),
+            '环比',
+            previousCaption.value,
+          )
         : null,
       lastYear: lastYear
-        ? compare(mean, (Number(lastYear.grossAmount) || 0) / divisorOf(lastYear), '同比', lastYearCaption.value)
+        ? compare(
+            mean,
+            (Number(lastYear.grossAmount) || 0) / divisorOf(lastYear),
+            '同比',
+            lastYearCaption.value,
+          )
         : null,
       note: tab.value === 'day' ? '当日流水 ÷ 24 小时' : '按已过自然日平均',
     },
@@ -941,7 +1028,9 @@ const canteenCards = computed<StatsCard[]>(() => {
         navigable: id > 0,
         restaurantId: id,
         windowId: 0,
-        delta: hasPrevious ? compare(amount, previous.get(id)?.grossAmount ?? 0, '环比', previousCaption.value) : null,
+        delta: hasPrevious
+          ? compare(amount, previous.get(id)?.grossAmount ?? 0, '环比', previousCaption.value)
+          : null,
       }
     }),
   )
@@ -952,7 +1041,9 @@ const windowCards = computed<StatsCard[]>(() => {
   const current = groupByWindow(currentData.value)
   const previous = groupByWindow(previousData.value)
   const ids = new Set<number>([
-    ...windows.value.filter((item) => item.restaurantId === scopeRestaurantId.value).map((item) => item.windowId),
+    ...windows.value
+      .filter((item) => item.restaurantId === scopeRestaurantId.value)
+      .map((item) => item.windowId),
     ...current.keys(),
     ...previous.keys(),
   ])
@@ -976,25 +1067,32 @@ const windowCards = computed<StatsCard[]>(() => {
         navigable: false,
         restaurantId: scopeRestaurantId.value,
         windowId: id,
-        delta: hasPrevious ? compare(amount, previous.get(id)?.grossAmount ?? 0, '环比', previousCaption.value) : null,
+        delta: hasPrevious
+          ? compare(amount, previous.get(id)?.grossAmount ?? 0, '环比', previousCaption.value)
+          : null,
       }
     }),
   )
 })
 
 /** 当前卡片集合。 */
-const cards = computed(() => (scopeRestaurantId.value === 0 ? canteenCards.value : windowCards.value))
+const cards = computed(() =>
+  scopeRestaurantId.value === 0 ? canteenCards.value : windowCards.value,
+)
 
 /** 流水降序，同额按名称，保证刷新前后位置稳定。 */
 function sortCards(list: StatsCard[]): StatsCard[] {
   return list.sort(
-    (left, right) => right.amount - left.amount || left.name.localeCompare(right.name, 'zh-Hans-CN'),
+    (left, right) =>
+      right.amount - left.amount || left.name.localeCompare(right.name, 'zh-Hans-CN'),
   )
 }
 
 /** 卡片区标题：全部食堂看食堂维度，选定食堂后看档口维度。 */
 const cardTitle = computed(() =>
-  scopeRestaurantId.value === 0 ? '食堂流水' : `${restaurantName(scopeRestaurantId.value)} · 档口流水`,
+  scopeRestaurantId.value === 0
+    ? '食堂流水'
+    : `${restaurantName(scopeRestaurantId.value)} · 档口流水`,
 )
 
 /** 卡片区说明：排序依据与数量。 */
@@ -1020,7 +1118,9 @@ const trendLastYear = computed<TrendSeries>(() => {
 
 /** 是否有可画的数据。 */
 const hasTrend = computed(
-  () => trendCurrent.value.values.some((value) => value > 0) || trendLastYear.value.values.some((value) => value > 0),
+  () =>
+    trendCurrent.value.values.some((value) => value > 0) ||
+    trendLastYear.value.values.some((value) => value > 0),
 )
 
 /** 全部为零时的提示文案。 */
@@ -1091,7 +1191,10 @@ function yOf(value: number): number {
 /** 生成折线路径。 */
 function linePath(values: number[]): string {
   return values
-    .map((value, index) => `${index === 0 ? 'M' : 'L'}${xOf(index, values.length).toFixed(1)} ${yOf(value).toFixed(1)}`)
+    .map(
+      (value, index) =>
+        `${index === 0 ? 'M' : 'L'}${xOf(index, values.length).toFixed(1)} ${yOf(value).toFixed(1)}`,
+    )
     .join(' ')
 }
 
@@ -1105,7 +1208,9 @@ const chartArea = computed(() => {
   const bottom = CHART.height - CHART.padBottom
   const start = xOf(0, values.length).toFixed(1)
   const end = xOf(values.length - 1, values.length).toFixed(1)
-  const line = values.map((value, index) => `L${xOf(index, values.length).toFixed(1)} ${yOf(value).toFixed(1)}`).join(' ')
+  const line = values
+    .map((value, index) => `L${xOf(index, values.length).toFixed(1)} ${yOf(value).toFixed(1)}`)
+    .join(' ')
   return `M${start} ${bottom} ${line} L${end} ${bottom} Z`
 })
 
@@ -1149,7 +1254,11 @@ const axisTicks = computed(() => {
  * 统计 SQL 只返回有成交的时间段，缺段必须补 0，否则曲线会把「没生意的一天」直接抹掉，
  * 同比两条线也会错位。
  */
-function denseSeries(base: Period, bucket: SalesTrendBucket, points: SalesTrendPoint[]): TrendSeries {
+function denseSeries(
+  base: Period,
+  bucket: SalesTrendBucket,
+  points: SalesTrendPoint[],
+): TrendSeries {
   const lookup = new Map(points.map((point) => [point.period, Number(point.grossAmount) || 0]))
   const keys = periodKeys(base, bucket)
   return { keys, values: keys.map((key) => lookup.get(key) ?? 0) }
@@ -1162,7 +1271,12 @@ function periodKeys(base: Period, bucket: SalesTrendBucket): string[] {
     let cursor = base.from
     while (cursor.getTime() < base.to.getTime()) {
       keys.push(`${dateInput(cursor)} ${pad(cursor.getHours())}`)
-      cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), cursor.getHours() + 1)
+      cursor = new Date(
+        cursor.getFullYear(),
+        cursor.getMonth(),
+        cursor.getDate(),
+        cursor.getHours() + 1,
+      )
     }
     return keys
   }
@@ -1207,7 +1321,8 @@ const composition = computed<{ items: MixItem[]; caption: string }>(() => {
 
   for (const row of rows) {
     const key = scopeRestaurantId.value === 0 ? (row.restaurantId ?? 0) : row.windowId
-    const name = scopeRestaurantId.value === 0 ? restaurantName(key) : row.windowName || windowName(key)
+    const name =
+      scopeRestaurantId.value === 0 ? restaurantName(key) : row.windowName || windowName(key)
     const bucket = buckets.get(key) ?? { name, amount: 0 }
     bucket.amount = round2(bucket.amount + (Number(row.grossAmount) || 0))
     buckets.set(key, bucket)
@@ -1224,7 +1339,7 @@ const composition = computed<{ items: MixItem[]; caption: string }>(() => {
     name: item.name,
     amount: item.amount,
     percent: (item.amount / total) * 100,
-    color: MIX_COLORS[index] ?? '#cbd5e1',
+    color: MIX_COLORS[index] ?? 'var(--ops-honey-line)',
   }))
 
   if (rest.length > 0) {
@@ -1238,7 +1353,10 @@ const composition = computed<{ items: MixItem[]; caption: string }>(() => {
     })
   }
 
-  const caption = scopeRestaurantId.value === 0 ? `按食堂拆分 · ${sorted.length} 个食堂` : `按档口拆分 · ${sorted.length} 个档口`
+  const caption =
+    scopeRestaurantId.value === 0
+      ? `按食堂拆分 · ${sorted.length} 个食堂`
+      : `按档口拆分 · ${sorted.length} 个档口`
   return { items, caption }
 })
 
@@ -1247,7 +1365,9 @@ const ranking = computed<RankRow[]>(() => {
   const rows = [...(currentData.value?.windows ?? [])]
     .sort((left, right) => Number(right.grossAmount) - Number(left.grossAmount))
     .slice(0, 10)
-  const previous = new Map((previousData.value?.windows ?? []).map((row) => [row.windowId, Number(row.grossAmount) || 0]))
+  const previous = new Map(
+    (previousData.value?.windows ?? []).map((row) => [row.windowId, Number(row.grossAmount) || 0]),
+  )
   const hasPrevious = previousData.value !== null
 
   return rows.map((row, index) => {
@@ -1256,9 +1376,16 @@ const ranking = computed<RankRow[]>(() => {
       key: `${row.windowId}`,
       index: String(index + 1).padStart(2, '0'),
       name: row.windowName || windowName(row.windowId),
-      scope: scopeRestaurantId.value === 0 ? (row.restaurantId ? restaurantName(row.restaurantId) : '未归属食堂') : '',
+      scope:
+        scopeRestaurantId.value === 0
+          ? row.restaurantId
+            ? restaurantName(row.restaurantId)
+            : '未归属食堂'
+          : '',
       amount,
-      delta: hasPrevious ? compare(amount, previous.get(row.windowId) ?? 0, '环比', previousCaption.value) : null,
+      delta: hasPrevious
+        ? compare(amount, previous.get(row.windowId) ?? 0, '环比', previousCaption.value)
+        : null,
     }
   })
 })
@@ -1446,6 +1573,10 @@ function pad(value: number): string {
 /*
  * 结构：周期控制条 → 本期指标（含环比 / 同比）→ 食堂或档口卡片
  * → 走势对照与流水构成 → 档口排行。整页以数字与图形为主，不放明细表格。
+ *
+ * 配色分工遵守全局令牌：深赭（--ops-primary）只出现在文字按钮与选中文字上，
+ * 蜂蜜金（--ops-honey*）只出现在图表、进度条、构成条这些「数据可视化」位置，
+ * 中性色一律取暖灰令牌，页面里不写死十六进制色值。
  */
 
 /* ---- 页头 ---- */
@@ -1473,7 +1604,7 @@ function pad(value: number): string {
   background: var(--ops-success);
 }
 
-/* ---- 周期控制条 ---- */
+/* ---- 周期控制条：磨砂卡内两行，上行周期胶囊，下行期间步进与食堂范围 ---- */
 .stats-controls {
   overflow: hidden;
   margin-bottom: 14px;
@@ -1481,41 +1612,47 @@ function pad(value: number): string {
 
 .stats-tabs {
   display: flex;
-  gap: 2px;
-  padding: 10px 16px 0;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--ops-border-soft);
 }
 
+/*
+ * 周期切换做成胶囊组：选中项用蜂蜜金软底 + 一道内描边浮起，
+ * 和侧栏导航的选中语言一致；不再用下划线，避免与表格分节线混淆。
+ */
 .stats-tab {
-  position: relative;
-  padding: 8px 20px 11px;
-  border: 0;
+  padding: 6px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--ops-radius-pill);
   color: var(--ops-muted);
   background: none;
   font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
 }
 
 .stats-tab:hover {
-  color: var(--ops-ink-secondary);
+  color: var(--ops-ink);
+  background: rgb(255 255 255 / 72%);
+}
+
+.stats-tab:active {
+  transform: scale(0.97);
 }
 
 .stats-tab[aria-pressed='true'] {
-  color: var(--ops-ink);
-}
-
-.stats-tab[aria-pressed='true']::after {
-  content: '';
-  position: absolute;
-  right: 12px;
-  bottom: -1px;
-  left: 12px;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
-  background: var(--ops-primary);
+  color: var(--ops-primary);
+  background: linear-gradient(135deg, var(--ops-honey-soft), var(--ops-primary-soft));
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
+  font-weight: 600;
 }
 
 .stats-filters {
@@ -1523,7 +1660,7 @@ function pad(value: number): string {
   flex-wrap: wrap;
   align-items: center;
   gap: 14px;
-  padding: 12px 16px 13px;
+  padding: 12px 14px 13px;
 }
 
 .stats-stepper {
@@ -1541,21 +1678,27 @@ function pad(value: number): string {
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-control);
   color: var(--ops-ink-secondary);
-  background: var(--ops-surface);
+  background: rgb(255 255 255 / 82%);
   cursor: pointer;
   transition:
-    border-color 140ms ease,
-    color 140ms ease;
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    color var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
 }
 
 .stats-nav:hover:not(:disabled) {
-  border-color: #cbd5e1;
+  border-color: var(--ops-border-strong);
   color: var(--ops-primary);
 }
 
+.stats-nav:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
 .stats-nav:disabled {
-  color: #94a3b8;
+  color: var(--ops-muted);
   cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .stats-nav svg {
@@ -1574,25 +1717,37 @@ function pad(value: number): string {
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * 下拉箭头用内联 SVG 画，因为 appearance: none 之后浏览器不再提供系统箭头。
+ * 这里的 %238a8177 就是 --ops-muted 的字节值：data URI 里无法读取 CSS 变量，
+ * 改令牌时需同步替换这一处。
+ */
 .stats-select {
   height: 34px;
   padding: 0 30px 0 10px;
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-control);
   color: var(--ops-ink);
-  background: var(--ops-surface)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236f7c77' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
+  background: var(--ops-glass-strong)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8177' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
     no-repeat right 10px center;
   font: inherit;
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   appearance: none;
+  transition:
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease);
   cursor: pointer;
+}
+
+.stats-select:hover {
+  border-color: var(--ops-border-strong);
 }
 
 .stats-select:focus {
   border-color: var(--ops-primary);
-  box-shadow: var(--ops-focus-ring);
+  box-shadow: var(--ops-focus-ring-inset);
   outline: none;
 }
 
@@ -1637,103 +1792,83 @@ function pad(value: number): string {
   font-size: 12px;
 }
 
+/* 食堂范围下拉与控制条同高，箭头与上面的一致，注释见 .stats-select。 */
 .stats-scope select {
   height: 34px;
   padding: 0 30px 0 10px;
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-control);
   color: var(--ops-ink);
-  background: var(--ops-surface)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236f7c77' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
+  background: var(--ops-glass-strong)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8177' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
     no-repeat right 10px center;
   font: inherit;
   font-size: 12.5px;
   appearance: none;
+  transition:
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease);
   cursor: pointer;
+}
+
+.stats-scope select:hover {
+  border-color: var(--ops-border-strong);
 }
 
 .stats-scope select:focus {
   border-color: var(--ops-primary);
-  box-shadow: var(--ops-focus-ring);
+  box-shadow: var(--ops-focus-ring-inset);
   outline: none;
 }
 
-/* ---- 指标带：一条横向账目，四个数共用一块面板与发丝分隔线 ---- */
-.stats-kpi {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  overflow: hidden;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-panel);
-  background: var(--ops-surface);
-  transition: opacity 160ms ease;
+/*
+ * 指标卡：卡面、圆角、悬停浮起全部走公共 .ops-stat-card，
+ * 这里只补三件公共类没有管的事——
+ * 1. 刷新期间整组淡出，表示数字正在被替换；
+ * 2. 「¥」单位比数值小一档，避免四张卡的数字被货币符号撑歪；
+ * 3. 环比 / 同比在卡内只作带色文字，不再加胶囊底衬抢走数值的注意力。
+ */
+.stats-summary {
+  margin-bottom: 2px;
+  transition: opacity var(--ops-dur-base) var(--ops-ease);
 }
 
-.stats-kpi.is-loading {
+.stats-summary.is-loading {
   opacity: 0.55;
 }
 
-.stats-kpi__cell {
-  padding: 16px 20px 18px;
-  border-left: 1px solid var(--ops-border-soft);
-}
-
-.stats-kpi__cell:first-child {
-  border-left: 0;
-}
-
-.stats-kpi__label {
-  color: var(--ops-muted);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.stats-kpi__value {
-  display: flex;
-  align-items: baseline;
-  gap: 3px;
-  margin: 10px 0 0;
-  color: var(--ops-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.stats-kpi__value em {
+.stats-unit {
+  margin-right: 3px;
   color: var(--ops-muted);
   font-size: 14px;
   font-style: normal;
+  font-weight: 400;
 }
 
-.stats-kpi__value b {
-  font-family: var(--font-mono);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
-.stats-kpi__delta {
+.stats-delta-row {
   display: flex;
   min-height: 18px;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-top: 8px;
 }
 
-/* 指标带里的涨跌只作为带色文字，不再用胶囊底衬抢视觉。 */
-.stats-kpi .stats-delta {
+.stats-summary .stats-delta {
   padding: 0;
   background: none;
   font-size: 11.5px;
 }
 
-/* ---- 涨跌标记 ---- */
+/*
+ * 涨跌标记：卡片与排行里的胶囊。涨用暖茶青、跌用暖红、持平用暖灰，
+ * 只标程度不抢数值；指标卡内会被改成纯色文字（见 .stats-summary .stats-delta）。
+ */
 .stats-delta {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: var(--ops-radius-pill);
   font-size: 10.5px;
   line-height: 1.6;
   white-space: nowrap;
@@ -1759,31 +1894,11 @@ function pad(value: number): string {
   background: var(--ops-info-soft);
 }
 
-/* ---- 卡片区 ---- */
-.stats-section-head {
-  display: flex;
-  align-items: baseline;
-  gap: 14px;
-  margin: 26px 0 12px;
-}
+/* ---- 卡片区：三列可点卡片，标题行复用公共分节标题 ---- */
 
-.stats-section-head h2 {
-  margin: 0;
-  color: var(--ops-ink);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.stats-section-head__sub {
-  margin-left: 10px;
-  color: var(--ops-muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-
-.stats-section-head .stats-jump {
-  margin-left: auto;
+/* 分节标题里的口径说明紧跟标题，留 8px 间距把「标题」与「口径」分开。 */
+.ops-section-heading h2 span {
+  margin-left: 8px;
 }
 
 .stats-cards {
@@ -1792,29 +1907,41 @@ function pad(value: number): string {
   gap: 12px;
 }
 
+/*
+ * 食堂 / 档口卡片：与公共统计卡同一套玻璃质感（半透明白 + 贴地阴影），
+ * 但它是可下钻的按钮，所以悬停要有「可以按」的反馈：上浮 2px、浮出悬停阴影、
+ * 描边转成蜂蜜金。到位后按下再回缩，形成按下—回弹的连续感。
+ */
 .stats-card {
   display: flex;
   flex-direction: column;
   padding: 15px 17px 14px;
-  border: 1px solid var(--ops-border);
+  border: 1px solid var(--ops-glass-border);
   border-radius: var(--ops-radius-card);
   color: inherit;
-  background: var(--ops-surface);
+  background: linear-gradient(165deg, var(--ops-glass-strong), var(--ops-glass));
+  box-shadow: var(--ops-shadow-panel);
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 140ms ease;
+  transition:
+    border-color var(--ops-dur-base) var(--ops-ease),
+    box-shadow var(--ops-dur-base) var(--ops-ease),
+    transform var(--ops-dur-base) var(--ops-ease);
 }
 
-/* 悬停只换边框颜色：卡片不位移、不浮起，避免表格旁出现跳动的块。 */
 .stats-card:not(:disabled):hover {
-  border-color: var(--ops-muted);
+  border-color: var(--ops-honey-line);
+  box-shadow: var(--ops-shadow-hover);
+  transform: translateY(-2px);
 }
 
-/* 下钻后卡片只承担展示，禁用态要保持和正常卡片一致的观感。 */
+.stats-card:not(:disabled):active {
+  transform: translateY(-1px) scale(0.995);
+}
+
+/* 下钻后卡片只承担展示，禁用态保持与正常卡片相同的观感，不与可点卡片抢注意力。 */
 .stats-card:disabled {
-  border-color: var(--ops-border);
-  box-shadow: none;
   opacity: 1;
   cursor: default;
 }
@@ -1842,16 +1969,17 @@ function pad(value: number): string {
   letter-spacing: 0.02em;
 }
 
+/* 下钻箭头默认弱色，悬停时转成蜂蜜金并向右上轻移——只作方向提示，不占布局。 */
 .stats-card__open {
   flex: 0 0 auto;
-  color: #94a3b8;
+  color: var(--ops-muted);
   transition:
-    color 140ms ease,
-    transform 140ms ease;
+    color var(--ops-dur-base) var(--ops-ease),
+    transform var(--ops-dur-base) var(--ops-ease);
 }
 
 .stats-card:not(:disabled):hover .stats-card__open {
-  color: var(--ops-primary);
+  color: var(--ops-honey-strong);
   transform: translate(1px, -1px);
 }
 
@@ -1889,12 +2017,13 @@ function pad(value: number): string {
   font-weight: 400;
 }
 
+/* 占比条是数据刻度，用蜂蜜金色阶；4px 高、胶囊圆角，与状态标签同一套形状语言。 */
 .stats-card__track {
   display: block;
-  height: 3px;
+  height: 4px;
   margin-top: 12px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--ops-radius-pill);
   background: var(--ops-border-soft);
 }
 
@@ -1902,8 +2031,7 @@ function pad(value: number): string {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--ops-primary);
-  opacity: 0.55;
+  background: linear-gradient(90deg, var(--ops-honey), var(--ops-honey-strong));
 }
 
 .stats-card__foot {
@@ -1978,10 +2106,11 @@ function pad(value: number): string {
   white-space: nowrap;
 }
 
+/* 图例：本期是蜂蜜金实线，去年同期是深赭虚线——两条线都属装饰，不承担正文可读性。 */
 .stats-legend__line {
   width: 16px;
   height: 0;
-  border-top: 2px solid var(--ops-primary);
+  border-top: 2px solid var(--ops-honey-strong);
 }
 
 .stats-legend__line--last {
@@ -2011,8 +2140,12 @@ function pad(value: number): string {
   stroke-dasharray: 3 5;
 }
 
+/*
+ * 曲线：本期取蜂蜜金加深版（#c08a2e 一档），在暖白底上比深赭更亮、比浅金更清楚；
+ * 去年同期用深赭虚线压在后面，两者靠明度与线型区分，不靠两种彩色。
+ */
 .stats-chart__line {
-  stroke: var(--ops-primary);
+  stroke: var(--ops-honey-strong);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -2022,12 +2155,13 @@ function pad(value: number): string {
   stroke: var(--ops-accent);
   stroke-width: 1.5;
   stroke-dasharray: 4 4;
-  opacity: 0.75;
+  opacity: 0.7;
 }
 
+/* 末点做成描边圆点：白色填充让圆点与曲线分段，避免在末端糊成一团。 */
 .stats-chart__dot {
   fill: var(--ops-surface);
-  stroke: var(--ops-primary);
+  stroke: var(--ops-honey-strong);
   stroke-width: 2;
 }
 
@@ -2056,17 +2190,23 @@ function pad(value: number): string {
   padding-top: 6px;
 }
 
+/* 构成条：一条堆叠细带 + 下方图例，色块颜色由脚本按令牌色阶给出。 */
 .stats-mix__bar {
   display: flex;
   height: 8px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--ops-radius-pill);
   background: var(--ops-border-soft);
 }
 
 .stats-mix__bar span {
   display: block;
   height: 100%;
+}
+
+/* 相邻色块之间留一道白缝，段多时也读得出边界。 */
+.stats-mix__bar span + span {
+  box-shadow: inset 1px 0 0 var(--ops-surface);
 }
 
 .stats-mix__list {
@@ -2140,8 +2280,9 @@ function pad(value: number): string {
   border-bottom: 0;
 }
 
+/* 排行序号是辅助刻度，取弱色等宽数字，不参与排名强调。 */
 .stats-rank__index {
-  color: #94a3b8;
+  color: var(--ops-muted);
   font-family: var(--font-mono);
   font-size: 10px;
 }
@@ -2191,10 +2332,6 @@ function pad(value: number): string {
 }
 
 @media (max-width: 1180px) {
-  .stats-kpi {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .stats-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2211,9 +2348,31 @@ function pad(value: number): string {
 }
 
 @media (max-width: 860px) {
-  .stats-cards,
-  .stats-kpi {
+  .stats-cards {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/*
+ * 减少动态：卡片悬停与胶囊按下不再位移或缩放，
+ * 只保留描边与阴影的颜色变化，让「能不能点」仍靠颜色读出来。
+ */
+@media (prefers-reduced-motion: reduce) {
+  .stats-card,
+  .stats-tab,
+  .stats-nav {
+    transition-property: border-color, color, background-color, box-shadow;
+  }
+
+  .stats-card:not(:disabled):hover,
+  .stats-card:not(:disabled):active,
+  .stats-tab:active,
+  .stats-nav:active:not(:disabled) {
+    transform: none;
+  }
+
+  .stats-summary {
+    transition: none;
   }
 }
 </style>

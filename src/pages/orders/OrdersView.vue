@@ -17,29 +17,36 @@
     <p v-if="actionError" class="ops-inline-note" role="alert">{{ actionError }}</p>
 
     <section class="ops-panel ops-list-panel" aria-label="订单队列">
+      <!--
+        筛选条沿用公共 .ops-list-toolbar：左筛选、右计数。
+        两个下拉收进 .order-toolbar__filters，档口名过长时只让这一组内部换行，
+        右侧「已加载 N 条」不会被挤到第二行。
+      -->
       <div class="ops-list-toolbar order-toolbar">
-        <label class="order-filter">
-          <span>档口</span>
-          <select
-            v-model.number="selectedWindowId"
-            class="ops-input"
-            :disabled="windowsLoading"
-            @change="reload"
-          >
-            <option :value="0">请选择档口</option>
-            <option v-for="window in windows" :key="window.windowId" :value="window.windowId">
-              {{ window.windowName }}{{ window.status === 1 ? '' : '（已停用）' }}
-            </option>
-          </select>
-        </label>
-        <label class="order-filter">
-          <span>状态</span>
-          <select v-model="statusFilter" class="ops-input" @change="reload">
-            <option v-for="option in statusOptions" :key="option.value" :value="option.value">
-              {{ option.label }}
-            </option>
-          </select>
-        </label>
+        <div class="order-toolbar__filters">
+          <label class="order-filter">
+            <span>档口</span>
+            <select
+              v-model.number="selectedWindowId"
+              class="ops-input"
+              :disabled="windowsLoading"
+              @change="reload"
+            >
+              <option :value="0">请选择档口</option>
+              <option v-for="window in windows" :key="window.windowId" :value="window.windowId">
+                {{ window.windowName }}{{ window.status === 1 ? '' : '（已停用）' }}
+              </option>
+            </select>
+          </label>
+          <label class="order-filter">
+            <span>状态</span>
+            <select v-model="statusFilter" class="ops-input" @change="reload">
+              <option v-for="option in statusOptions" :key="option.value" :value="option.value">
+                {{ option.label }}
+              </option>
+            </select>
+          </label>
+        </div>
         <span class="ops-list-count">已加载 {{ orders.length }} 条</span>
       </div>
 
@@ -72,7 +79,7 @@
             <tbody>
               <tr v-for="order in orders" :key="order.orderId">
                 <th scope="row">
-                  <span class="ops-table__primary">{{ order.orderNo }}</span>
+                  <span class="ops-table__primary order-no">{{ order.orderNo }}</span>
                   <span class="ops-table__secondary">{{
                     order.windowName || `档口 #${order.windowId}`
                   }}</span>
@@ -90,7 +97,9 @@
                     <i aria-hidden="true"></i>{{ order.status }}
                   </span>
                 </td>
-                <td class="order-remark">{{ order.remark || '—' }}</td>
+                <td class="order-remark">
+                  <span class="order-remark__text">{{ order.remark || '—' }}</span>
+                </td>
                 <td>
                   <span class="ops-table__primary">{{ formatTime(order.createdAt) }}</span>
                   <span class="ops-table__secondary">更新 {{ formatTime(order.updatedAt) }}</span>
@@ -145,7 +154,6 @@
         <p>选择上方档口查看队列。</p>
       </div>
     </section>
-
   </main>
 </template>
 
@@ -203,9 +211,7 @@ const emptyTitle = computed(() =>
   statusFilter.value === 'all' ? '该档口还没有订单' : '没有符合筛选的订单',
 )
 const emptyDescription = computed(() =>
-  statusFilter.value === 'all'
-    ? '学生支付后订单会出现在这里。'
-    : '可以切换状态查看其他订单；队列只展示当前档口的数据。',
+  statusFilter.value === 'all' ? '学生支付后订单会出现在这里。' : '可以切换状态查看其他订单。',
 )
 
 onMounted(() => {
@@ -330,11 +336,28 @@ function formatTime(value: string | null): string {
 
 <style scoped>
 /*
- * 订单工作台：档口与状态筛选放在同一工具栏，订单号与备注保持左对齐，
- * 履约按钮固定在操作列，已完结订单展示静态说明而不是禁用按钮。
+ * 订单工作台私有样式。
+ *
+ * 列表骨架（筛选条、表格、状态胶囊、空态、加载态）全部沿用 operations.css 的
+ * .ops-list-toolbar / .ops-search / .ops-table / .ops-status / .ops-table-state，
+ * 这里只补本页特有三件事：
+ * 1. 档口与状态两个筛选的排布（工具条内的空间分配）；
+ * 2. 订单号等宽字体与备注两行截断（列宽稳定，扫读不串行）；
+ * 3. 「去核销取餐」这个站内链接的按钮化外观（操作列三个入口同一基线）。
+ * 颜色、圆角、阴影、时长一律引用 --ops-* 令牌，页面内不出现新的十六进制色值。
  */
 .order-toolbar {
   flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+/* 筛选组独立成行：档口名很长时只在这一组内部换行，右侧计数仍贴在行尾。 */
+.order-toolbar__filters {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
 }
 
 .order-filter {
@@ -346,13 +369,25 @@ function formatTime(value: string | null): string {
   white-space: nowrap;
 }
 
-/* 标签列不参与收缩：窄容器下曾把“档口”压成两行。 */
+/* 标签列不参与收缩：窄容器下曾把「档口」压成两行。 */
 .order-filter > span {
   flex: 0 0 auto;
 }
 
+/* 下拉宽度交给内容决定，只给下限：状态筛选的最长选项自带换行语义，压窄会截字。 */
 .order-filter .ops-input {
   min-width: 150px;
+  max-width: 260px;
+}
+
+/*
+ * 订单号用等宽字体：同列数字宽度一致，滚动比对时不至于左右跳动。
+ * 字号比正文小半档，避免比金额更抢眼。
+ */
+.order-no {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
 }
 
 .order-amount {
@@ -360,21 +395,55 @@ function formatTime(value: string | null): string {
   font-weight: 600;
 }
 
+/*
+ * 备注截断到两行：长文本不再把整行撑高，完整内容仍在订单详情里。
+ * 截断写在单元格内的 span 上而不是 td 上——td 一旦改掉 display: table-cell，
+ * 列宽与分隔线会脱离表格布局，改用内层块级截断最稳。
+ */
 .order-remark {
   max-width: 220px;
-  color: var(--ops-muted);
-  font-size: 12px;
 }
 
-.order-pickup-link {
-  color: var(--ops-primary);
+.order-remark__text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ops-muted);
   font-size: 12px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 六列在窄屏依次压缩会挤成竖排，给一个下限让横向滚动接管。 */
+.order-table {
+  min-width: 860px;
+}
+
+/*
+ * 「去核销取餐」是站内跳转，语义必须保持链接；外观做成与安静按钮同高同圆角，
+ * 让操作列的主按钮、次按钮、链接落在同一条基线上，不会一高一低。
+ */
+.order-pickup-link {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  padding: 0 10px;
+  border-radius: var(--ops-radius-control);
+  color: var(--ops-primary);
+  font-size: 13px;
   font-weight: 500;
   text-decoration: none;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
 }
 
 .order-pickup-link:hover {
-  text-decoration: underline;
+  background: var(--ops-primary-soft);
+}
+
+.order-pickup-link:active {
+  transform: scale(0.97);
 }
 
 .order-terminal {
@@ -382,10 +451,39 @@ function formatTime(value: string | null): string {
   font-size: 12px;
 }
 
+/* 分页按钮与表格之间补一条区段线，和退款、工单队列的尾部保持一致。 */
 .order-more {
   display: flex;
   justify-content: center;
-  padding: 16px 0 4px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--ops-border-soft);
 }
 
+@media (max-width: 760px) {
+  .order-toolbar__filters {
+    width: 100%;
+  }
+
+  /* 窄屏每行一个筛选项：标签在左、下拉占满剩余宽度，避免只露出半个档口名。 */
+  .order-filter {
+    flex: 1 1 100%;
+  }
+
+  .order-filter .ops-input {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+/* 减少动态：只保留颜色与背景变化，取消按下回缩。 */
+@media (prefers-reduced-motion: reduce) {
+  .order-pickup-link {
+    transition-property: color, background-color;
+  }
+
+  .order-pickup-link:active {
+    transform: none;
+  }
+}
 </style>

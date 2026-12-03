@@ -22,9 +22,44 @@
     />
 
     <template v-else-if="windowInfo">
-      <section class="ops-panel ops-image-panel" aria-labelledby="window-image-title">
+      <!--
+        概览卡：四张玻璃卡复用公共 .ops-stat-grid / .ops-stat-card。
+        数值取自本页已加载的分类与菜品数组（两个接口都返回全量、无分页），不发额外请求；
+        放在内容分支内，加载失败时整页只留状态区，不会出现「0 个菜品」的错误读数。
+      -->
+      <section class="ops-stat-grid catalog-stats" aria-label="菜单概览">
+        <article
+          v-for="(card, index) in statCards"
+          :key="card.label"
+          class="ops-stat-card ops-panel--rise"
+          :style="{ '--i': index }"
+        >
+          <div class="ops-stat-card__head">
+            <span class="ops-stat-card__label">{{ card.label }}</span>
+            <span class="ops-stat-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 20 20">
+                <path v-for="path in card.icon" :key="path" :d="path" />
+              </svg>
+            </span>
+          </div>
+          <strong class="ops-stat-card__value">{{ card.value }}</strong>
+        </article>
+      </section>
+
+      <section
+        class="ops-panel ops-panel--rise ops-image-panel"
+        style="--i: 4"
+        aria-labelledby="window-image-title"
+      >
         <div class="ops-subsection-heading">
-          <div>
+          <div class="ops-subsection-heading__copy">
+            <span class="ops-subsection-heading__mark" aria-hidden="true">
+              <svg viewBox="0 0 20 20">
+                <path d="M3.5 5.5h13v9h-13Z" />
+                <path d="M3.5 11.5l3.6-3 3 2.6 2.2-1.8 4.2 3.4" />
+                <path d="M12.8 8.2h.01" />
+              </svg>
+            </span>
             <h2 id="window-image-title">档口图片</h2>
           </div>
           <BaseButton v-if="windowImageFile" :loading="windowImageBusy" @click="saveWindowImage">
@@ -44,9 +79,18 @@
         </p>
       </section>
 
-      <section class="ops-panel ops-list-panel ops-menu-section" aria-labelledby="categories-title">
+      <section
+        class="ops-panel ops-list-panel ops-panel--rise ops-menu-section"
+        style="--i: 5"
+        aria-labelledby="categories-title"
+      >
         <div class="ops-subsection-heading ops-subsection-heading--panel">
-          <div>
+          <div class="ops-subsection-heading__copy">
+            <span class="ops-subsection-heading__mark" aria-hidden="true">
+              <svg viewBox="0 0 20 20">
+                <path d="M3 6h5l1.6 2H17v7H3Z" />
+              </svg>
+            </span>
             <h2 id="categories-title">
               菜品分类 <span class="ops-count-mark">{{ categories.length }}</span>
             </h2>
@@ -109,9 +153,19 @@
         </TableState>
       </section>
 
-      <section class="ops-panel ops-list-panel ops-menu-section" aria-labelledby="products-title">
+      <section
+        class="ops-panel ops-list-panel ops-panel--rise ops-menu-section"
+        style="--i: 6"
+        aria-labelledby="products-title"
+      >
         <div class="ops-subsection-heading ops-subsection-heading--panel">
-          <div>
+          <div class="ops-subsection-heading__copy">
+            <span class="ops-subsection-heading__mark" aria-hidden="true">
+              <svg viewBox="0 0 20 20">
+                <path d="M3.5 10.5h13a6.5 6.5 0 0 1-13 0Z" />
+                <path d="M6.5 7.5c0-1 .8-1.2.8-2M10 7.5c0-1 .8-1.2.8-2M13.5 7.5c0-1 .8-1.2.8-2" />
+              </svg>
+            </span>
             <h2 id="products-title">
               菜品 <span class="ops-count-mark">{{ products.length }}</span>
             </h2>
@@ -542,6 +596,40 @@ const confirmDescription = computed(() => {
     pendingAction.value.name +
     '”。分类记录不会被物理删除，服务端会继续检查关联菜品约束。'
   )
+})
+
+/**
+ * 概览卡数据。
+ *
+ * 统计对象是「当前路由档口」下的分类与菜品，全部取自本页已加载的两个数组；
+ * 分类接口与菜品接口都返回全量数组，因此这里的合计与下面两张表的行数一致，不会出现
+ * 「表里有 12 行、卡片写 10」这种自相矛盾。
+ */
+const statCards = computed(() => {
+  const total = products.value.length
+  const onSale = products.value.filter((product) => product.saleStatus === 1).length
+  return [
+    {
+      label: '菜品分类',
+      value: String(categories.value.length),
+      icon: ['M3 6h5l1.6 2H17v7H3Z'],
+    },
+    {
+      label: '菜品总数',
+      value: String(total),
+      icon: ['M3.5 10.5h13a6.5 6.5 0 0 1-13 0Z', 'M10 3.5v3'],
+    },
+    {
+      label: '在售',
+      value: String(onSale),
+      icon: ['M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z', 'M6.8 10.2 9 12.4l4-4.2'],
+    },
+    {
+      label: '已下架',
+      value: String(total - onSale),
+      icon: ['M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z', 'M6.8 10h6.4'],
+    },
+  ]
 })
 
 /** 查询路由档口、分类和菜品，使用递增序号避免旧路由响应覆盖当前内容。 */
@@ -980,12 +1068,16 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 页面私有样式：仅作用于本页面，公共布局与共享元素样式保留在 src/assets 中。 */
+/*
+ * 菜单管理页私有样式：面包屑、小节标题与菜品缩略图是本页特有构件；
+ * 概览卡、面板、表格、状态胶囊、对话框全部复用 src/assets/operations.css，
+ * 颜色、圆角、阴影一律引用 --ops-* 令牌。
+ */
 .ops-breadcrumb {
   display: flex;
   align-items: center;
   gap: 9px;
-  margin: 0 0 18px;
+  margin: 0 0 10px;
   color: var(--ops-muted);
   font-size: 11px;
 }
@@ -993,13 +1085,23 @@ onBeforeUnmount(() => {
 .ops-breadcrumb a {
   color: var(--ops-primary);
   text-decoration: none;
+  transition: color var(--ops-dur-fast) var(--ops-ease);
 }
 
 .ops-breadcrumb a:hover {
+  color: var(--ops-primary-hover);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
+.catalog-stats {
+  margin-bottom: 16px;
+}
+
+/*
+ * 小节标题：左侧一枚蜂蜜金图标块，右侧操作按钮。
+ * 图标只是版式锚点（aria-hidden），标题层级仍由 h2 承担，不与页面大标题争抢。
+ */
 .ops-subsection-heading {
   display: flex;
   align-items: flex-end;
@@ -1008,15 +1110,44 @@ onBeforeUnmount(() => {
   margin-bottom: 16px;
 }
 
+.ops-subsection-heading__copy {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+}
+
+.ops-subsection-heading__mark {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--ops-honey-strong);
+  background: linear-gradient(150deg, var(--ops-surface), var(--ops-honey-soft));
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
+}
+
+.ops-subsection-heading__mark svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
 .ops-subsection-heading h2 {
   display: flex;
   align-items: center;
   gap: 8px;
   margin: 0;
   color: var(--ops-ink);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  letter-spacing: 0;
+  letter-spacing: -0.01em;
 }
 
 .ops-subsection-heading .ops-kicker {
@@ -1029,13 +1160,14 @@ onBeforeUnmount(() => {
   border-bottom: 1px solid var(--ops-border-soft);
 }
 
+/* 计数胶囊：与表格里的状态标签同一形状语言，数字走等宽字体保证两栏对齐。 */
 .ops-count-mark {
   display: inline-grid;
-  min-width: 22px;
+  min-width: 24px;
   height: 20px;
-  padding: 0 6px;
+  padding: 0 7px;
   place-items: center;
-  border-radius: 6px;
+  border-radius: var(--ops-radius-pill);
   color: var(--ops-muted);
   background: var(--ops-surface-sunken);
   font-family: var(--font-mono);
@@ -1046,7 +1178,7 @@ onBeforeUnmount(() => {
 }
 
 .ops-menu-section {
-  margin-top: 24px;
+  margin-top: 16px;
 }
 
 .ops-image-panel {
@@ -1065,6 +1197,10 @@ onBeforeUnmount(() => {
   padding-top: 2px;
 }
 
+/*
+ * 菜品缩略图：40px 圆角块，缺图时用蜂蜜金软底的「菜」字占位，
+ * 保证每一行首列宽度一致；图片只做识别辅助，不承载状态信息。
+ */
 .ops-product-cell {
   display: flex;
   align-items: center;
@@ -1080,15 +1216,22 @@ onBeforeUnmount(() => {
   overflow: hidden;
   place-items: center;
   border: 1px solid var(--ops-border);
-  border-radius: 8px;
+  border-radius: 10px;
   color: var(--ops-muted);
   background: var(--ops-surface-sunken);
   font-size: 11px;
   object-fit: cover;
 }
 
+.ops-product-cell__placeholder {
+  border-color: var(--ops-honey-line);
+  color: var(--ops-honey-strong);
+  background: linear-gradient(150deg, var(--ops-surface), var(--ops-honey-soft));
+  font-weight: 500;
+}
+
 .ops-catalog-heading {
-  margin-bottom: 25px;
+  margin-bottom: 16px;
 }
 
 @media (max-width: 760px) {

@@ -7,6 +7,30 @@
       <BaseButton v-if="canCreate" @click="openForm()">新建档口</BaseButton>
     </section>
 
+    <!--
+      概览卡：复用公共 .ops-stat-grid / .ops-stat-card。
+      四个数值都由已加载的档口数组就地统计（列表接口无分页），不发额外请求；
+      加载中或列表失败时显示占位符，避免把「尚未读到」显示成「0 个」。
+    -->
+    <section class="ops-stat-grid window-stats" aria-label="档口概览">
+      <article
+        v-for="(card, index) in statCards"
+        :key="card.label"
+        class="ops-stat-card ops-panel--rise"
+        :style="{ '--i': index }"
+      >
+        <div class="ops-stat-card__head">
+          <span class="ops-stat-card__label">{{ card.label }}</span>
+          <span class="ops-stat-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20">
+              <path v-for="path in card.icon" :key="path" :d="path" />
+            </svg>
+          </span>
+        </div>
+        <strong class="ops-stat-card__value">{{ card.value }}</strong>
+      </article>
+    </section>
+
     <p v-if="restaurantsError" class="ops-inline-note" role="alert">
       {{ restaurantsError }}；已授权档口仍可查看和编辑。
       <BaseButton variant="quiet" @click="loadRecords">重试</BaseButton>
@@ -18,7 +42,11 @@
       当前账号没有可选择的新建餐厅范围；仍可维护已授权的档口。
     </p>
 
-    <section class="ops-panel ops-list-panel" aria-label="档口列表">
+    <section
+      class="ops-panel ops-list-panel ops-panel--rise window-list"
+      style="--i: 4"
+      aria-label="档口列表"
+    >
       <div class="ops-list-toolbar">
         <label class="ops-search">
           <span class="ops-visually-hidden">筛选档口</span>
@@ -60,7 +88,6 @@
         >
           <span class="ops-state-rule" aria-hidden="true"></span>
           <h2>没有匹配的档口</h2>
-          <p>搜索只筛选已加载的档口数据。</p>
           <BaseButton variant="neutral" @click="clearSearch">清除筛选</BaseButton>
         </div>
         <div v-else class="ops-table-scroll" tabindex="0" aria-label="档口列表，可横向滚动">
@@ -136,7 +163,6 @@
             v-if="!editingWindow"
             id="window-restaurantId"
             label="所属餐厅"
-            description="只可选择当前账号可见的餐厅。"
             :error="fieldErrors.restaurantId"
             required
           >
@@ -195,7 +221,7 @@
           <FormField
             id="window-location"
             label="档口位置"
-            description="可留空，最长 255 个字符。"
+            description="最长 255 个字符。"
             :error="fieldErrors.location"
           >
             <input
@@ -232,17 +258,13 @@
               "
             />
           </FormField>
-          <FormField id="window-status" label="启停状态" description="停用后不代表数据被删除。">
+          <FormField id="window-status" label="启停状态">
             <select id="window-status" v-model.number="form.status" class="ops-input">
               <option :value="1">启用</option>
               <option :value="0">停用</option>
             </select>
           </FormField>
-          <FormField
-            id="window-isOpen"
-            label="营业状态"
-            description="营业/休息与启停状态分别存储。"
-          >
+          <FormField id="window-isOpen" label="营业状态">
             <select id="window-isOpen" v-model.number="form.isOpen" class="ops-input">
               <option :value="1">营业中</option>
               <option :value="0">休息中</option>
@@ -379,6 +401,43 @@ const disableDescription = computed(
     (pendingWindow.value?.windowName ?? '') +
     '”。这不会删除档口或菜单记录；如无法停用，请查看服务端返回的关联业务约束。',
 )
+
+/**
+ * 概览卡数据。
+ *
+ * 两个维度必须分开读：营业 / 休息来自 isOpen（当下是否接单），已停用来自 status（是否还可用），
+ * 因此「营业中 + 休息中」等于档口总数，而已停用的档口可能同时计入休息中——这不是统计错误，
+ * 把两列指标合并成一个判断反而会让运营看不出「停用但忘记改休息」这类脏数据。
+ * 数值全部取自已加载列表，与工具条计数同源；加载中或失败时显示占位符。
+ */
+const statCards = computed(() => {
+  const pending = loading.value || Boolean(loadError.value)
+  const total = windows.value.length
+  const open = windows.value.filter((item) => item.isOpen === 1).length
+  const disabled = windows.value.filter((item) => item.status === 0).length
+  return [
+    {
+      label: '档口总数',
+      value: pending ? '—' : String(total),
+      icon: ['M3 5.5h14v9H3Z', 'M7.5 5.5v9M12.5 5.5v9'],
+    },
+    {
+      label: '营业中',
+      value: pending ? '—' : String(open),
+      icon: ['M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z', 'M10 6.6V10l2.4 1.6'],
+    },
+    {
+      label: '休息中',
+      value: pending ? '—' : String(total - open),
+      icon: ['M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z', 'M8.4 7.6v4.8M11.6 7.6v4.8'],
+    },
+    {
+      label: '已停用',
+      value: pending ? '—' : String(disabled),
+      icon: ['M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z', 'M6.8 10h6.4'],
+    },
+  ]
+})
 
 /**
  * 加载档口列表与餐厅候选。
@@ -546,39 +605,70 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 页面私有样式：仅作用于本页面，公共布局与共享元素样式保留在 src/assets 中。 */
+/*
+ * 档口页私有样式：概览卡与列表沿用公共 .ops-stat-grid / .ops-panel / .ops-list-* / .ops-table，
+ * 这里只补本页特有的「管理菜单」行内跳转样式。颜色、圆角、阴影与时长全部引用 --ops-* 令牌。
+ */
+.window-stats {
+  margin-top: 0;
+  margin-bottom: 16px;
+}
+
+.window-list {
+  margin-top: 0;
+}
+
+/*
+ * 「管理菜单」是档口行的主操作：给它一层薄玻璃底与描边，和“编辑/停用”的按钮层级区分，
+ * 但不使用实心主色，避免每行都出现高饱和色块把表格压乱。
+ */
 .ops-inline-link {
   display: inline-flex;
   min-height: 32px;
   align-items: center;
   gap: 4px;
   padding: 0 8px;
+  border: 1px solid transparent;
   border-radius: var(--ops-radius-control);
   color: var(--ops-primary);
   font-size: 12px;
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
 }
 
-.ops-inline-link:hover {
-  background: var(--ops-surface-sunken);
-}
-
-/*
- * “管理菜单”是档口行的主操作：加一圈描边与箭头，和“编辑/停用”等次级按钮区分，
- * 但不使用实心主色，避免每行都出现高饱和按钮。
- */
 .ops-inline-link--primary {
   padding: 0 10px;
-  border: 1px solid var(--ops-border);
-  background: var(--ops-surface);
+  border-color: var(--ops-border);
+  background: rgb(255 255 255 / 82%);
 }
 
-.ops-inline-link--primary:hover {
+/* 悬停：底色提到蜂蜜金软底并上浮 1px，只在 transform 与阴影上变化，不挤动同列按钮。 */
+.ops-inline-link:hover {
+  border-color: var(--ops-honey-line);
+  background: var(--ops-honey-soft);
+  box-shadow: var(--ops-shadow-hover);
+  transform: translateY(-1px);
+}
+
+.ops-inline-link:active {
+  box-shadow: none;
+  transform: translateY(0) scale(0.97);
+}
+
+.ops-inline-link:focus-visible {
   border-color: var(--ops-primary);
+  box-shadow: var(--ops-focus-ring-inset);
+  outline: none;
 }
 
+/* 箭头默认不动，悬停时右移 2px 指向目标页，只动 transform。 */
 .ops-inline-link svg {
   width: 13px;
   height: 13px;
@@ -587,5 +677,22 @@ onBeforeUnmount(() => {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
+  transition: transform var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-inline-link:hover svg {
+  transform: translateX(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ops-inline-link:hover,
+  .ops-inline-link:active,
+  .ops-inline-link:hover svg {
+    transform: none;
+  }
+
+  .ops-inline-link:hover {
+    box-shadow: none;
+  }
 }
 </style>

@@ -17,9 +17,37 @@
       </div>
     </section>
 
+    <!--
+      概览卡：复用公共 .ops-stat-grid / .ops-stat-card。
+      数值由已加载的模板数组就地统计（列表接口返回全量、无分页），不发额外请求；
+      加载中或整表失败时显示占位符，避免把「尚未读到」显示成「0 个模板」。
+    -->
+    <section class="ops-stat-grid coupon-stats" aria-label="优惠券概览">
+      <article
+        v-for="(card, index) in statCards"
+        :key="card.label"
+        class="ops-stat-card ops-panel--rise"
+        :style="{ '--i': index }"
+      >
+        <div class="ops-stat-card__head">
+          <span class="ops-stat-card__label">{{ card.label }}</span>
+          <span class="ops-stat-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20">
+              <path v-for="path in card.icon" :key="path" :d="path" />
+            </svg>
+          </span>
+        </div>
+        <strong class="ops-stat-card__value">{{ card.value }}</strong>
+      </article>
+    </section>
+
     <p v-if="actionError" class="ops-inline-note" role="alert">{{ actionError }}</p>
 
-    <section class="ops-panel ops-list-panel" aria-label="优惠券模板列表">
+    <section
+      class="ops-panel ops-list-panel ops-panel--rise coupon-list"
+      style="--i: 4"
+      aria-label="优惠券模板列表"
+    >
       <div class="ops-list-toolbar">
         <span class="ops-list-count">{{ templates.length }} 个模板</span>
       </div>
@@ -29,7 +57,6 @@
         :error="loadError"
         :empty="templates.length === 0"
         empty-title="还没有优惠券模板"
-
         @retry="reloadTemplates"
       >
         <div class="ops-table-scroll" tabindex="0" aria-label="优惠券模板列表，可横向滚动">
@@ -51,11 +78,11 @@
                   <span class="ops-table__primary">{{ template.title }}</span>
                   <span class="ops-table__secondary">{{ scopeText(template) }}</span>
                 </th>
-                <td class="coupon-discount">
-                  <span class="ops-table__primary"
-                    >满 {{ money(template.minSpend) }} 减 {{ money(template.discountAmount) }}</span
+                <td>
+                  <span class="ops-table__primary coupon-discount"
+                    >减 {{ money(template.discountAmount) }}</span
                   >
-                  <span class="ops-table__secondary">固定减免</span>
+                  <span class="ops-table__secondary">满 {{ money(template.minSpend) }} 可用</span>
                 </td>
                 <td>
                   <span class="ops-table__primary">{{ formatDate(template.claimStartAt) }}</span>
@@ -68,6 +95,13 @@
                 <td>
                   <span class="ops-table__primary">{{ template.totalQuantity }} 张</span>
                   <span class="ops-table__secondary">已领取 {{ claimedCount(template) }} 张</span>
+                  <!-- 领取进度条只做视觉强化，数字已在上两行读出，因此对读屏隐藏。 -->
+                  <span class="coupon-quota" aria-hidden="true">
+                    <span
+                      class="coupon-quota__fill"
+                      :style="{ width: claimPercent(template) + '%' }"
+                    ></span>
+                  </span>
                 </td>
                 <td>
                   <span class="ops-status" :class="statusClass(template.status)">
@@ -122,7 +156,7 @@
             <FormField
               id="coupon-title"
               label="优惠券标题"
-              description="最长 120 个字符，会展示在学生领券页。"
+              description="最长 120 个字符。"
               :error="formErrors.title"
               required
             >
@@ -140,7 +174,6 @@
           <FormField
             id="coupon-min-spend"
             label="满减门槛（元）"
-            description="订单适用商品金额达到该值才可使用。"
             :error="formErrors.minSpend"
             required
           >
@@ -180,7 +213,7 @@
           <FormField
             id="coupon-total"
             label="发行数量"
-            description="总领取上限，领完即止。"
+            description="总领取上限。"
             :error="formErrors.totalQuantity"
             required
           >
@@ -272,9 +305,7 @@
           </fieldset>
 
           <div v-if="form.scope === 'WINDOWS'" class="coupon-window-picker coupon-form-grid__full">
-            <p class="coupon-window-picker__hint">
-              选择可用档口，至少选择一个；列表只包含当前启用中的档口。
-            </p>
+            <p class="coupon-window-picker__hint">至少选择一个档口。</p>
             <p v-if="formErrors.windows" class="ops-field__error" role="alert">
               {{ formErrors.windows }}
             </p>
@@ -392,6 +423,46 @@ const confirmDescription = computed(() => {
     return `将停止「${template.title}」的新锁券，并撤销尚未锁定订单的用户券。已锁定或已使用的券不受影响；停止使用后不能恢复。`
   }
   return `将停止「${template.title}」的新领取，已经领取的券仍可在有效期内使用；该操作不会撤销用户券。`
+})
+
+/**
+ * 概览卡数据。
+ *
+ * 四项指标都取自已加载的模板数组，与工具条「N 个模板」同源，因此不会与表格行数矛盾。
+ * 「草稿」「已发布」按当前状态分类计数，状态变更后随列表刷新自动同步；
+ * 「已领取」是各模板（发行量 - 剩余量）之和，属于展示性汇总，不参与任何发放判断。
+ * 加载中或整表失败时显示占位符，避免把「尚未读到」显示成 0。
+ */
+const statCards = computed(() => {
+  const pending = loading.value || Boolean(loadError.value)
+  const drafts = templates.value.filter((template) => template.status === 'DRAFT').length
+  const published = templates.value.filter((template) => template.status === 'PUBLISHED').length
+  const claimed = templates.value.reduce((sum, template) => sum + claimedCount(template), 0)
+  return [
+    {
+      label: '模板总数',
+      value: pending ? '—' : String(templates.value.length),
+      icon: ['M3 8h11l3-3v10l-3-3H3Z'],
+    },
+    {
+      label: '草稿',
+      value: pending ? '—' : String(drafts),
+      icon: ['M5 3.5h6l4 4V16.5H5Z', 'M11 3.5v4h4'],
+    },
+    {
+      label: '已发布',
+      value: pending ? '—' : String(published),
+      icon: [
+        'M10 3.5 15.5 6v4c0 3.3-2.3 5.6-5.5 6.5C6.8 15.6 4.5 13.3 4.5 10V6Z',
+        'M8 9.9l1.5 1.5 2.6-2.7',
+      ],
+    },
+    {
+      label: '已领取',
+      value: pending ? '—' : String(claimed),
+      icon: ['M6 3.5h8v13l-4-3-4 3Z'],
+    },
+  ]
 })
 
 onMounted(() => {
@@ -600,6 +671,19 @@ function claimedCount(template: CouponTemplate): number {
   return Math.max(template.totalQuantity - template.remainingQuantity, 0)
 }
 
+/**
+ * 领取进度百分比，仅用于表格里的进度条宽度。
+ *
+ * 分母为 0 或异常值时返回 0，避免出现 NaN% 让进度条整条消失或撑满；
+ * 结果截断在 0–100，防止后端数据不一致时把进度条画到格子外。
+ */
+function claimPercent(template: CouponTemplate): number {
+  const total = template.totalQuantity
+  if (!Number.isFinite(total) || total <= 0) return 0
+  const percent = Math.round((claimedCount(template) / total) * 100)
+  return Math.min(100, Math.max(0, percent))
+}
+
 /** 适用范围文案：全校或限定档口数量。 */
 function scopeText(template: CouponTemplate): string {
   if (template.scopeType === 'CAMPUS') return '全校适用'
@@ -659,8 +743,9 @@ function isMoneyInput(value: string): boolean {
 
 <style scoped>
 /*
- * 优惠券页样式：列表保持运营端表格；创建表单使用两列网格，
- * 时间与金额字段成对排列，适用范围和档口选择独占整行，避免误读。
+ * 优惠券页私有样式：概览卡、列表面板、表格、状态胶囊、对话框复用公共类；
+ * 这里只补优惠券特有的「金额列强调」「领取进度条」「适用范围胶囊」与创建表单的两列网格。
+ * 颜色、圆角、阴影与时长一律引用 --ops-* 令牌，页面不写死色值。
  */
 .coupon-heading-actions {
   display: flex;
@@ -668,9 +753,40 @@ function isMoneyInput(value: string): boolean {
   gap: 10px;
 }
 
+.coupon-stats {
+  margin-bottom: 16px;
+}
 
-.coupon-discount .ops-table__primary {
+.coupon-list {
+  margin-top: 0;
+}
+
+/* 优惠金额是这一列的主信息，加粗并用等宽数字，列内金额不会左右跳动。 */
+.coupon-discount {
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+/*
+ * 领取进度条：只做比例的可视化，读屏不读（数字已在上面两行给出）。
+ * 轨道用暖灰，填充用蜂蜜金渐变——金色在这里承担「数据」语义，而不是可点击语义。
+ * 宽度按每次渲染的实际比例写入，不做宽度过渡，避免触发布局重排。
+ */
+.coupon-quota {
+  display: block;
+  max-width: 120px;
+  height: 4px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: var(--ops-radius-pill);
+  background: var(--ops-surface-sunken);
+}
+
+.coupon-quota__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ops-honey), var(--ops-honey-strong));
 }
 
 .coupon-no-action {
@@ -678,10 +794,14 @@ function isMoneyInput(value: string): boolean {
   font-size: 12px;
 }
 
+/*
+ * 新建对话框只放宽宽度上限：内边距由 .ops-dialog__form 统一提供，
+ * 这里再写一层会叠成 48px，表单贴边距离与其他对话框不一致。
+ */
 .coupon-create {
   width: min(680px, calc(100vw - 24px));
   max-height: calc(100vh - 32px);
-  padding: 24px;
+  padding: 0;
   overflow: auto;
 }
 
@@ -699,7 +819,7 @@ function isMoneyInput(value: string): boolean {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -713,13 +833,50 @@ function isMoneyInput(value: string): boolean {
   font-weight: 500;
 }
 
+/*
+ * 适用范围是二选一，用胶囊单选而不是裸 radio：选中态靠底色与描边区分，
+ * 原生 input 仍保留（键盘方向键、读屏都依赖它），只是缩小到视觉可忽略。
+ */
 .coupon-scope__option {
   display: inline-flex;
+  min-height: 34px;
   align-items: center;
   gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-pill);
   color: var(--ops-ink-secondary);
+  background: rgb(255 255 255 / 78%);
   font-size: 13px;
   cursor: pointer;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease);
+}
+
+.coupon-scope__option:hover {
+  border-color: var(--ops-honey-line);
+  background: var(--ops-honey-soft);
+}
+
+.coupon-scope__option:has(input:checked) {
+  border-color: var(--ops-honey-line);
+  color: var(--ops-primary);
+  background: var(--ops-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
+  font-weight: 500;
+}
+
+.coupon-scope__option:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.coupon-scope__option input,
+.coupon-window-item input {
+  accent-color: var(--ops-primary);
 }
 
 .coupon-scope .ops-field__hint {
@@ -727,6 +884,7 @@ function isMoneyInput(value: string): boolean {
   margin: 0;
 }
 
+/* 档口多选区是一块下沉底：与表单白底拉开层级，仍沿用卡片圆角与软描边。 */
 .coupon-window-picker {
   padding: 12px;
   border: 1px solid var(--ops-border-soft);
@@ -745,7 +903,7 @@ function isMoneyInput(value: string): boolean {
   display: grid;
   max-height: 200px;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 12px;
+  gap: 4px 12px;
   overflow: auto;
 }
 
@@ -753,10 +911,22 @@ function isMoneyInput(value: string): boolean {
   display: flex;
   align-items: flex-start;
   gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--ops-radius-control);
   color: var(--ops-ink);
   font-size: 13px;
   line-height: 1.5;
   cursor: pointer;
+  transition: background-color var(--ops-dur-fast) var(--ops-ease);
+}
+
+.coupon-window-item:hover {
+  background: rgb(255 255 255 / 72%);
+}
+
+.coupon-window-item:has(input:checked) {
+  color: var(--ops-primary);
+  background: var(--ops-primary-soft);
 }
 
 .coupon-window-item small {

@@ -2,24 +2,55 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <h1 id="page-title">账号管理</h1>
+        <h1 id="page-title">账号治理</h1>
       </div>
-      <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
+      <BaseButton
+        variant="neutral"
+        :loading="loading || summaryLoading"
+        :disabled="loading || summaryLoading"
+        @click="refreshAll"
+      >
         刷新
       </BaseButton>
     </section>
 
     <p v-if="actionError" class="ops-inline-note" role="alert">{{ actionError }}</p>
 
-    <section class="ops-panel ops-list-panel" aria-label="账号检索">
-      <form class="ops-list-toolbar account-toolbar" @submit.prevent="applyFilters">
-        <label class="ops-search">
+    <!--
+      概览卡只展示服务端可复算的口径：全部、启用、封禁。
+      汇总需要逐页拉取账号目录，失败时保留「—」而不是拿部分数据充数。
+    -->
+    <section class="account-stats" aria-label="账号概览" :aria-busy="summaryLoading">
+      <article
+        v-for="card in summaryCards"
+        :key="card.label"
+        class="account-stat"
+        :class="`account-stat--${card.tone}`"
+      >
+        <span class="account-stat__icon" aria-hidden="true">
+          <svg viewBox="0 0 20 20">
+            <path v-for="path in card.icon" :key="path" :d="path" />
+          </svg>
+        </span>
+        <span class="account-stat__copy">
+          <span class="account-stat__label">{{ card.label }}</span>
+          <strong class="account-stat__value">{{ card.value }}</strong>
+          <span class="account-stat__hint">{{ card.hint }}</span>
+        </span>
+      </article>
+    </section>
+
+    <p v-if="summaryError" class="account-stats__error" role="alert">{{ summaryError }}</p>
+
+    <section class="ops-panel account-filters" aria-label="账号检索">
+      <form class="account-filters__form" @submit.prevent="applyFilters">
+        <label class="ops-search account-filters__search">
           <span class="ops-visually-hidden">按用户名、邮箱或用户号检索</span>
           <span class="ops-search__mark" aria-hidden="true"></span>
           <input
             v-model="filters.keyword"
             type="search"
-            placeholder="用户名、邮箱或完整用户号"
+            placeholder="搜索用户名、邮箱或用户号"
             autocomplete="off"
           />
           <button
@@ -31,28 +62,36 @@
             清除
           </button>
         </label>
-        <div class="account-toolbar__right">
-          <label class="account-filter">
-            <span>角色</span>
-            <select v-model="filters.roleCode" class="ops-input" @change="applyFilters">
-              <option value="">全部角色</option>
-              <option v-for="role in roleOptions" :key="role.value" :value="role.value">
-                {{ role.label }}
-              </option>
-            </select>
-          </label>
-          <label class="account-filter">
-            <span>状态</span>
-            <select v-model="filters.status" class="ops-input" @change="applyFilters">
-              <option value="all">全部状态</option>
-              <option value="1">启用</option>
-              <option value="0">封禁中</option>
-            </select>
-          </label>
-          <BaseButton type="submit" :disabled="loading || loadingMore">检索</BaseButton>
-        </div>
+        <select
+          v-model="filters.roleCode"
+          class="ops-input account-filters__select"
+          aria-label="按角色筛选"
+        >
+          <option value="">全部角色</option>
+          <option v-for="role in roleOptions" :key="role.value" :value="role.value">
+            {{ role.label }}
+          </option>
+        </select>
+        <select
+          v-model="filters.status"
+          class="ops-input account-filters__select"
+          aria-label="按状态筛选"
+        >
+          <option value="all">全部状态</option>
+          <option value="1">启用</option>
+          <option value="0">封禁中</option>
+        </select>
+        <BaseButton
+          class="account-filters__submit"
+          type="submit"
+          :disabled="loading || loadingMore"
+        >
+          检索
+        </BaseButton>
       </form>
+    </section>
 
+    <section class="ops-panel ops-list-panel" aria-label="账号列表">
       <TableState
         :loading="loading"
         :error="loadError"
@@ -76,21 +115,45 @@
             <tbody>
               <tr v-for="account in accounts" :key="account.userUuid">
                 <th scope="row">
-                  <span class="ops-table__primary">{{ account.username }}</span>
-                  <span class="ops-table__secondary">
-                    用户号 {{ account.userNo
-                    }}<template v-if="isSelf(account)"> · 本人</template>
+                  <span class="account-cell">
+                    <span
+                      class="account-avatar"
+                      :class="`account-avatar--tone-${avatarTone(account.username)}`"
+                      aria-hidden="true"
+                      >{{ initial(account.username) }}</span
+                    >
+                    <span class="account-cell__text">
+                      <span class="account-name-line">
+                        <span class="ops-table__primary account-name" :title="account.username">{{
+                          account.username
+                        }}</span>
+                        <!-- 处置名最长 81 字，表格只显示省略号；复制按钮用于取到完整昵称。 -->
+                        <button
+                          type="button"
+                          class="account-name-copy"
+                          aria-label="复制完整昵称"
+                          title="复制完整昵称"
+                          @click.stop="copyNickname(account.username)"
+                        >
+                          复制
+                        </button>
+                      </span>
+                      <span class="ops-table__secondary">
+                        用户号 {{ account.userNo
+                        }}<template v-if="isSelf(account)"> · 本人</template>
+                      </span>
+                    </span>
                   </span>
                 </th>
                 <td>
-                  <span class="ops-status" :class="roleClass(account.roleCode)">
-                    <i aria-hidden="true"></i>{{ roleLabel(account.roleCode) }}
+                  <span class="account-role" :class="`account-role--${roleTone(account.roleCode)}`">
+                    {{ roleLabel(account.roleCode) }}
                   </span>
                 </td>
                 <td>
                   <span
                     class="ops-status"
-                    :class="account.status === 1 ? 'ops-status--active' : 'ops-status--inactive'"
+                    :class="account.status === 1 ? 'ops-status--active' : 'ops-status--danger'"
                   >
                     <i aria-hidden="true"></i>{{ statusLabel(account) }}
                   </span>
@@ -120,10 +183,15 @@
                     :disabled="rowBusy || isSelf(account)"
                     :aria-expanded="menuOpenFor === account.userUuid"
                     aria-haspopup="menu"
+                    aria-label="账号操作"
                     :title="isSelf(account) ? '不能对本人账号执行处置操作' : ''"
                     @click="toggleMenu(account, $event)"
                   >
-                    操作
+                    <svg class="account-menu__dots" viewBox="0 0 20 20" aria-hidden="true">
+                      <circle cx="4" cy="10" r="1.4" />
+                      <circle cx="10" cy="10" r="1.4" />
+                      <circle cx="16" cy="10" r="1.4" />
+                    </svg>
                   </BaseButton>
                 </td>
               </tr>
@@ -153,11 +221,7 @@
 
         <p v-if="roleError" class="ops-alert ops-alert--error" role="alert">{{ roleError }}</p>
 
-        <FormField
-          id="account-role"
-          label="目标角色"
-          required
-        >
+        <FormField id="account-role" label="目标角色" required>
           <select id="account-role" v-model="roleDraft" class="ops-input" :disabled="roleBusy">
             <option v-for="role in roleOptions" :key="role.value" :value="role.value">
               {{ role.label }}（{{ role.value }}）
@@ -195,12 +259,7 @@
 
         <p v-if="banError" class="ops-alert ops-alert--error" role="alert">{{ banError }}</p>
 
-        <FormField
-          id="account-ban-preset"
-          label="封禁时长"
-          description="到期后自动解封。"
-          required
-        >
+        <FormField id="account-ban-preset" label="封禁时长" description="到期后自动解封。" required>
           <div class="ban-presets" role="radiogroup" aria-label="封禁时长">
             <button
               v-for="preset in banPresets"
@@ -284,6 +343,52 @@
     />
 
     <!--
+      重置昵称：可选指定新昵称，留空由服务端生成「原名#16位标记」。
+      三项后果必须写在对话框内：原名入黑名单、所有端重新登录、历史文本不会回溯。
+    -->
+    <dialog ref="nicknameDialog" class="ops-dialog account-role-dialog" @cancel="onNicknameCancel">
+      <form class="ops-dialog__form" novalidate @submit.prevent="submitNicknameReset">
+        <div class="ops-dialog__header">
+          <h2>{{ nicknameTarget ? `重置 ${nicknameTarget.username} 的昵称` : '重置昵称' }}</h2>
+          <p>
+            昵称将改为「原名#16
+            位标记」，原昵称会加入黑名单；该账号所有端需要重新登录。原昵称文本会一直显示在历史评论中，直到用户自行修改。
+          </p>
+        </div>
+
+        <p v-if="nicknameError" class="ops-alert ops-alert--error" role="alert">
+          {{ nicknameError }}
+        </p>
+
+        <FormField
+          id="account-nickname-replacement"
+          label="新昵称（可选）"
+          description="留空则使用 原名#标记；填写时需为 2 至 64 个字符。"
+        >
+          <input
+            id="account-nickname-replacement"
+            v-model="nicknameDraft"
+            type="text"
+            class="ops-input"
+            maxlength="64"
+            autocomplete="off"
+            placeholder="留空则使用 原名#标记"
+            :disabled="nicknameBusy"
+          />
+        </FormField>
+
+        <div class="ops-dialog__actions">
+          <BaseButton variant="neutral" :disabled="nicknameBusy" @click="closeNicknameDialog"
+            >取消</BaseButton
+          >
+          <BaseButton type="submit" :loading="nicknameBusy" :disabled="nicknameBusy">
+            确认重置
+          </BaseButton>
+        </div>
+      </form>
+    </dialog>
+
+    <!--
       行操作菜单：直接放在页面根容器里，不做 Teleport。
       .ops-page 本身没有 overflow 或 transform，fixed 定位不会被表格滚动容器裁剪；
       留在原地还能继承 .operations-theme 上的 --ops-* 设计令牌（挂到 body 会掉色）。
@@ -320,6 +425,14 @@
       >
         封禁头像
       </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="account-menu__item"
+        @click="runMenuAction('nickname')"
+      >
+        重置昵称
+      </button>
       <div class="account-menu__divider" role="separator"></div>
       <button
         type="button"
@@ -338,6 +451,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import {
   listAccountDirectory,
   resetUserAvatar,
+  resetUserNickname,
   revokeUserSessions,
   updateUserRole,
   updateUserStatus,
@@ -345,6 +459,10 @@ import {
   type AdminUserSummary,
 } from '../../api/accounts.ts'
 import { describeApiError } from '../../api/http.ts'
+import {
+  fetchAccountDirectorySummary,
+  type AccountDirectorySummary,
+} from '../../api/account-summary.ts'
 import { notify } from '../../admin/feedback.ts'
 import BaseButton from '../../components/BaseButton.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
@@ -353,10 +471,10 @@ import TableState from '../../components/TableState.vue'
 import { useAuthStore } from '../../stores/auth.ts'
 
 /**
- * 账号管理页（系统管理员）。
+ * 账号治理页（系统管理员）。
  *
  * 职责：按关键词、角色、状态检索账号，分配角色、强制下线、封禁违规头像
- * 与封禁或解封账号。
+ * 与封禁或解封账号；页头的概览卡按全量账号目录汇总。
  * 边界：本页不创建账号、不查看订单等业务数据；分配角色与封禁都由服务端做最后校验
  * （禁止修改本人角色、禁止封禁最后一个系统管理员）。写操作成功后重新拉取当前筛选的
  * 第一页，避免本地状态与服务端漂移——强制下线与头像封禁是例外：它们不改变任何
@@ -371,6 +489,73 @@ const cursor = ref<string | null>(null)
 const hasMore = ref(false)
 /** 行内写操作进行中，统一禁用全部行按钮，避免并发改同一账号。 */
 const rowBusy = ref(false)
+
+/**
+ * 全量账号概览。
+ *
+ * 目录接口是游标分页且不返回总数，概览卡需要总数、启用数与封禁数，
+ * 因此由 account-summary 逐页拉取后本地汇总。汇总失败时整组卡片显示「—」，
+ * 不使用已拉到的部分数据冒充总数；刷新按钮会同时重试列表与汇总。
+ */
+const summary = ref<AccountDirectorySummary | null>(null)
+const summaryLoading = ref(false)
+const summaryError = ref('')
+
+/** 概览卡片的配色语义：金、绿、红分别对应全部、启用、封禁。 */
+type SummaryTone = 'honey' | 'success' | 'danger'
+
+interface SummaryCard {
+  label: string
+  value: string
+  hint: string
+  tone: SummaryTone
+  /** 20 栅格线条图标路径，只用于装饰。 */
+  icon: string[]
+}
+
+/** 三张卡片的展示值；汇总中或失败时显示占位符，不展示半成品数字。 */
+const summaryCards = computed<SummaryCard[]>(() => {
+  const data = summary.value
+  const weekAdded = data ? data.dailyNew.reduce((sum, day) => sum + day.count, 0) : 0
+  const percentOf = (count: number) =>
+    data && data.total > 0 ? `${Math.round((count / data.total) * 100)}%` : '0%'
+  const pendingHint = summaryLoading.value
+    ? '正在汇总'
+    : summaryError.value
+      ? '刷新重试'
+      : '暂无数据'
+
+  const totalValue = data ? formatCount(data.total) : '—'
+
+  return [
+    {
+      label: '全部账号',
+      value: totalValue,
+      hint: data ? `近 7 日新增 ${formatCount(weekAdded)}` : pendingHint,
+      tone: 'honey',
+      icon: [
+        'M7.4 9.2a2.8 2.8 0 1 0 0-5.6 2.8 2.8 0 0 0 0 5.6Z',
+        'M2.8 16.4c0-2.5 2-4.1 4.6-4.1s4.6 1.6 4.6 4.1',
+        'M13.4 9.2a2.4 2.4 0 1 0 0-4.8',
+        'M13.8 12.5c2 .3 3.4 1.7 3.4 3.9',
+      ],
+    },
+    {
+      label: '启用账号',
+      value: data ? formatCount(data.active) : '—',
+      hint: data ? `占全部 ${percentOf(data.active)}` : pendingHint,
+      tone: 'success',
+      icon: ['M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z', 'm6.8 10.2 2.1 2.1 4.3-4.5'],
+    },
+    {
+      label: '封禁中',
+      value: data ? formatCount(data.banned) : '—',
+      hint: data ? `占全部 ${percentOf(data.banned)}` : pendingHint,
+      tone: 'danger',
+      icon: ['M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14Z', 'm5.4 5.4 9.2 9.2'],
+    },
+  ]
+})
 
 /** 当前登录账号；用于在前端就挡住“改自己角色”，而不是等提交后吃 403。 */
 const auth = useAuthStore()
@@ -443,6 +628,19 @@ const avatarResetError = ref('')
 const avatarResetTarget = ref<AdminUserSummary | null>(null)
 
 /**
+ * 重置昵称交互状态。
+ *
+ * 昵称处置会同时改名、踢人、收录词条并可能自动封禁，后果不可撤销，
+ * 因此沿用「原生对话框收集参数」而不是单击即执行；失败原因保留在对话框内，
+ * 管理员可调整指定名后重试，不必重新打开菜单。
+ */
+const nicknameDialog = ref<HTMLDialogElement | null>(null)
+const nicknameBusy = ref(false)
+const nicknameError = ref('')
+const nicknameTarget = ref<AdminUserSummary | null>(null)
+const nicknameDraft = ref('')
+
+/**
  * 行操作菜单状态。
  *
  * 四个动作聚合成一个入口，避免操作列随功能增加继续横向变宽。同一时刻只允许
@@ -458,8 +656,8 @@ let menuTrigger: HTMLElement | null = null
 
 /** 菜单尺寸用于选择向上或向下展开；宽度写死便于右对齐触发器。 */
 const MENU_WIDTH = 168
-/** 四项 + 分隔线 + 内边距的实际高度；向上展开时据此留出间隙。 */
-const MENU_HEIGHT = 153
+/** 五项 + 分隔线 + 内边距的实际高度；向上展开时据此留出间隙。 */
+const MENU_HEIGHT = 198
 const MENU_GAP = 6
 
 /** 状态列文案：启用 / 封禁中。 */
@@ -508,7 +706,7 @@ const banDescription = computed(() => {
       ? '永久'
       : preset === 'custom'
         ? `至 ${banDeadlineIso() ?? '（未选择时间）'}`
-        : banPresets.find((p) => p.value === preset)?.label ?? ''
+        : (banPresets.find((p) => p.value === preset)?.label ?? '')
   const untilText =
     preset === 'forever'
       ? '永久封禁只能由管理员人工解封。'
@@ -521,7 +719,9 @@ const banConfirmTitle = computed(() => {
   return account ? `确认封禁 ${account.username}` : '确认封禁账号'
 })
 
-const banConfirmLabel = computed(() => (banDraft.preset === 'forever' ? '确认永久封禁' : '确认封禁'))
+const banConfirmLabel = computed(() =>
+  banDraft.preset === 'forever' ? '确认永久封禁' : '确认封禁',
+)
 
 /** 解封确认文案：立即恢复登录，历史截止时间由服务端清空。 */
 const unbanDescription = computed(() => {
@@ -568,6 +768,7 @@ const roleConfirmDescription = computed(() => {
 
 onMounted(() => {
   void reload()
+  void loadSummary()
   document.addEventListener('pointerdown', onDocumentPointerDown)
   document.addEventListener('keydown', onDocumentKeydown)
   window.addEventListener('scroll', onViewportChange, true)
@@ -585,6 +786,36 @@ onUnmounted(() => {
 watch(roleConfirmOpen, (open) => {
   if (!open) rolePending.value = null
 })
+
+/**
+ * 页头刷新：列表与全量汇总一起重试。
+ *
+ * 两个请求互不依赖，并行发出；任一失败都在各自区域给出提示，
+ * 不会因为汇总失败就阻断当前筛选下的账号列表。
+ */
+async function refreshAll(): Promise<void> {
+  await Promise.all([reload(), loadSummary()])
+}
+
+/**
+ * 读取账号目录汇总。
+ *
+ * 后端一次聚合返回计数与趋势；刷新期间保持旧数据可见，避免概览卡闪成空值。
+ * 失败时清空旧数据并记录错误，防止把过期总数当成当前结果。
+ */
+async function loadSummary(): Promise<void> {
+  if (summaryLoading.value) return
+  summaryLoading.value = true
+  summaryError.value = ''
+  try {
+    summary.value = await fetchAccountDirectorySummary()
+  } catch (error) {
+    summary.value = null
+    summaryError.value = describeApiError(error, '账号概览汇总失败，请刷新重试。')
+  } finally {
+    summaryLoading.value = false
+  }
+}
 
 /** 关键词或筛选变化后从第一页重新检索。 */
 function applyFilters(): void {
@@ -700,7 +931,7 @@ async function confirmRole(): Promise<void> {
     notify(
       `已将 ${pending.account.username} 的角色改为「${roleLabel(pending.nextRole)}」，旧令牌已失效，对方需重新登录管理端。`,
     )
-    await reload()
+    await Promise.all([reload(), loadSummary()])
   } catch (error) {
     roleConfirmError.value = describeApiError(error, '角色修改失败，请稍后重试。')
   } finally {
@@ -783,7 +1014,7 @@ async function submitBan(): Promise<void> {
         : `已封禁 ${account.username}，旧令牌已失效；到期后下次登录自动解封。`,
     )
     banTarget.value = null
-    await reload()
+    await Promise.all([reload(), loadSummary()])
   } catch (error) {
     statusError.value = describeApiError(error, '封禁失败，请稍后重试。')
   } finally {
@@ -805,7 +1036,7 @@ async function submitUnban(): Promise<void> {
     unbanConfirmOpen.value = false
     notify(`已解封 ${account.username}，该账号可立即重新登录。`)
     unbanTarget.value = null
-    await reload()
+    await Promise.all([reload(), loadSummary()])
   } catch (error) {
     statusError.value = describeApiError(error, '解封失败，请稍后重试。')
   } finally {
@@ -886,6 +1117,99 @@ async function submitAvatarReset(): Promise<void> {
   }
 }
 
+/** 记录目标账号并打开昵称重置对话框。 */
+function askNicknameReset(account: AdminUserSummary): void {
+  if (isSelf(account)) {
+    notify('处置动作不针对本人，请走个人资料自助修改。', 'info')
+    return
+  }
+  nicknameTarget.value = account
+  nicknameDraft.value = ''
+  nicknameError.value = ''
+  void nextTick(() => nicknameDialog.value?.showModal())
+}
+
+/** 关闭昵称重置对话框；提交期间禁止关闭。 */
+function closeNicknameDialog(): void {
+  if (nicknameBusy.value) return
+  nicknameDialog.value?.close()
+}
+
+/** 原生 Escape 统一走关闭逻辑。 */
+function onNicknameCancel(event: Event): void {
+  event.preventDefault()
+  closeNicknameDialog()
+}
+
+/**
+ * 与后端 NicknameRules.clean 对齐的前端清洗：删除空白、全角空格与零宽字符。
+ *
+ * 只用于长度预校验，避免把「代 刷」按 4 字算进 2-64 区间；
+ * 最终以服务端清洗结果为准，前端不自行改写提交内容。
+ */
+function cleanNicknameInput(value: string): string {
+  return value.replace(/[\s\u3000\u200B-\u200D\uFEFF]/gu, '')
+}
+
+/**
+ * 执行昵称重置。
+ *
+ * 成功后必须重新拉取列表与概览：昵称和账号状态（自动封禁）都可能变化。
+ * 指定名留空时交给服务端生成处置名；前端只做 2-64 字的长度预校验，
+ * 是否与当前相同、是否被占用都由服务端判定并回显在对话框内。
+ */
+async function submitNicknameReset(): Promise<void> {
+  const account = nicknameTarget.value
+  if (!account || nicknameBusy.value) return
+
+  const rawReplacement = nicknameDraft.value.trim()
+  const replacement = cleanNicknameInput(rawReplacement)
+  if (rawReplacement.length > 0) {
+    const length = Array.from(replacement).length
+    if (length === 0) {
+      nicknameError.value = '昵称不能只包含空格。'
+      return
+    }
+    if (length < 2 || length > 64) {
+      nicknameError.value = '昵称长度为 2 至 64 个字符。'
+      return
+    }
+  }
+
+  nicknameBusy.value = true
+  rowBusy.value = true
+  nicknameError.value = ''
+  try {
+    const result = await resetUserNickname(account.userUuid, replacement || undefined)
+    nicknameDialog.value?.close()
+    nicknameTarget.value = null
+    nicknameDraft.value = ''
+
+    const parts = [`已将 ${account.username} 的昵称重置为「${result.nickname}」`]
+    if (result.blacklisted) parts.push('原昵称已加入黑名单')
+    if (result.violation === 'AUTO_BAN_7D') {
+      parts.push('该账号 30 天内再次违规，已自动封禁 7 天')
+    }
+    notify(parts.join('；') + '。')
+    await Promise.all([reload(), loadSummary()])
+  } catch (error) {
+    nicknameError.value = describeApiError(error, '昵称重置失败，请稍后重试。')
+  } finally {
+    nicknameBusy.value = false
+    rowBusy.value = false
+  }
+}
+
+/** 复制完整昵称；处置名最长 81 字，表格展示会被截断。 */
+async function copyNickname(username: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(username)
+    notify('已复制完整昵称。')
+  } catch {
+    notify('复制失败，请手动选中昵称复制。', 'error')
+  }
+}
+
 /**
  * 展开或收起某行的操作菜单。
  *
@@ -902,10 +1226,7 @@ function toggleMenu(account: AdminUserSummary, event: MouseEvent): void {
   const rect = trigger.getBoundingClientRect()
   const openUp = rect.bottom + MENU_GAP + MENU_HEIGHT > window.innerHeight - 8
   const top = openUp ? Math.max(8, rect.top - MENU_GAP - MENU_HEIGHT) : rect.bottom + MENU_GAP
-  const left = Math.min(
-    Math.max(8, rect.right - MENU_WIDTH),
-    window.innerWidth - MENU_WIDTH - 8,
-  )
+  const left = Math.min(Math.max(8, rect.right - MENU_WIDTH), window.innerWidth - MENU_WIDTH - 8)
   menuStyle.value = {
     top: `${Math.round(top)}px`,
     left: `${Math.round(left)}px`,
@@ -931,7 +1252,7 @@ function closeMenu(restoreFocus = false): void {
 }
 
 /** 菜单项统一出口：先收菜单再开对话框，避免 z-index 与焦点互相干扰。 */
-function runMenuAction(action: 'role' | 'revoke' | 'avatar' | 'ban'): void {
+function runMenuAction(action: 'role' | 'revoke' | 'avatar' | 'nickname' | 'ban'): void {
   const account = menuTarget.value
   closeMenu()
   if (!account) return
@@ -941,6 +1262,8 @@ function runMenuAction(action: 'role' | 'revoke' | 'avatar' | 'ban'): void {
     askRevoke(account)
   } else if (action === 'avatar') {
     askAvatarReset(account)
+  } else if (action === 'nickname') {
+    askNicknameReset(account)
   } else {
     askBanOrUnban(account)
   }
@@ -975,9 +1298,47 @@ function roleLabel(roleCode: string): string {
   return roleOptions.find((role) => role.value === roleCode)?.label ?? roleCode
 }
 
-/** 角色徽标配色：系统管理员使用主色，业务角色使用中性色。 */
-function roleClass(roleCode: string): string {
-  return roleCode === 'SYSTEM_ADMIN' ? 'ops-status--open' : 'ops-status--active'
+/**
+ * 账号头像占位字符：取用户名的第一个字符。
+ *
+ * 账号目录不返回头像地址，这里只用首字做视觉锚点，不展示任何真实照片，
+ * 避免把用户上传内容带进管理列表；取不到时用「账」兜底。
+ */
+function initial(username: string): string {
+  return username.trim().charAt(0).toUpperCase() || '账'
+}
+
+/**
+ * 头像粉彩色号：按用户名稳定散列到 1–5。
+ *
+ * 同一账号每次进入页面都得到同一色号，名单扫读时不会因刷新而整列变色；
+ * 色号只承担身份区分，不表达角色或状态语义。
+ */
+function avatarTone(username: string): number {
+  let hash = 0
+  for (const char of username) hash = (hash + char.codePointAt(0)!) % 5
+  return hash + 1
+}
+
+/** 角色胶囊色号：系统管理员用主色，其余角色按管理层级分配粉彩。 */
+function roleTone(roleCode: string): string {
+  switch (roleCode) {
+    case 'SYSTEM_ADMIN':
+      return 'admin'
+    case 'GENERAL_MANAGER':
+      return 'general'
+    case 'RESTAURANT_MANAGER':
+      return 'restaurant'
+    case 'STALL_MANAGER':
+      return 'stall'
+    default:
+      return 'customer'
+  }
+}
+
+/** 概览数字加千分位，账号量级变大后仍能一眼读出位数。 */
+function formatCount(value: number): string {
+  return value.toLocaleString('zh-CN')
 }
 
 /** 表格中的时间展示到分钟。 */
@@ -992,36 +1353,285 @@ function formatTime(value: string): string {
 
 <style scoped>
 /*
- * 账号页样式：检索区保持单行工具栏，筛选项与检索按钮靠右；
- * 表格操作列只保留一个「操作」入口，具体动作收进下拉菜单。
+ * 账号治理布局：概览卡 → 检索卡 → 列表卡。
+ * 三块之间用 16px 间距形成稳定的阅读节奏，概览与筛选各自独立，
+ * 不让筛选控件挤进概览卡，也不让列表首行直接贴着检索框。
  */
-.account-toolbar {
-  flex-wrap: wrap;
+.account-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
 }
 
-.account-toolbar__right {
+/* 概览卡与列表共用磨砂白纸，图标只做色相区分，不额外加深边框。 */
+.account-stat {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-panel);
+  background: linear-gradient(170deg, rgb(255 255 255 / 96%), var(--ops-glass));
+  box-shadow: var(--ops-shadow-panel);
+  backdrop-filter: blur(18px) saturate(135%);
+  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  transition:
+    box-shadow var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
+}
+
+.account-stat:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--ops-shadow-hover);
+}
+
+.account-stat__icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 14px;
+}
+
+.account-stat__icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.account-stat--honey .account-stat__icon {
+  color: var(--ops-avatar-1-ink);
+  background: var(--ops-avatar-1);
+}
+
+.account-stat--success .account-stat__icon {
+  color: var(--ops-avatar-2-ink);
+  background: var(--ops-avatar-2);
+}
+
+.account-stat--danger .account-stat__icon {
+  color: var(--ops-avatar-4-ink);
+  background: var(--ops-avatar-4);
+}
+
+.account-stat__copy {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.account-stat__label {
+  color: var(--ops-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.account-stat__value {
+  color: var(--ops-ink);
+  font-size: 26px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.account-stat__hint {
+  overflow: hidden;
+  color: var(--ops-muted);
+  font-size: 11px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-stats__error {
+  margin: -6px 0 16px;
+  color: var(--ops-danger);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 检索卡：搜索框吃掉剩余宽度，两个筛选与按钮保持自身尺寸。 */
+.account-filters {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+}
+
+.account-filters__form {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.account-filters__search {
+  max-width: none;
+}
+
+.account-filters__select {
+  width: auto;
+  min-width: 126px;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.account-filters__submit {
+  min-width: 84px;
+  flex: 0 0 auto;
+}
+
+/*
+ * 账号列：首字头像 + 两行文字。
+ * 头像只做视觉锚点，让同一屏多行账号更容易扫读；不加载任何真实头像。
+ */
+.account-cell {
+  display: flex;
+  min-width: 0;
   align-items: center;
   gap: 10px;
 }
 
-.account-filter {
-  display: inline-flex;
+.account-cell__text {
+  display: grid;
+  min-width: 0;
+  max-width: 240px;
+  gap: 2px;
+}
+
+/* 处置名最长 81 字：单行省略，悬停看完整名，复制按钮取到原文。 */
+.account-name-line {
+  display: flex;
+  min-width: 0;
   align-items: center;
   gap: 8px;
+}
+
+.account-name {
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-name-copy {
+  flex: 0 0 auto;
+  padding: 2px 0;
+  border: 0;
   color: var(--ops-muted);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  opacity: 0.7;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    opacity var(--ops-dur-fast) var(--ops-ease);
+}
+
+.account-name-copy:hover {
+  color: var(--ops-primary);
+  opacity: 1;
+}
+
+.account-name-copy:focus-visible {
+  outline: none;
+  border-radius: 4px;
+  opacity: 1;
+  box-shadow: var(--ops-focus-ring-inset);
+}
+
+.account-avatar {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+/* 五档粉彩只区分账号，不承载角色或状态含义。 */
+.account-avatar--tone-1 {
+  color: var(--ops-avatar-1-ink);
+  background: var(--ops-avatar-1);
+}
+
+.account-avatar--tone-2 {
+  color: var(--ops-avatar-2-ink);
+  background: var(--ops-avatar-2);
+}
+
+.account-avatar--tone-3 {
+  color: var(--ops-avatar-3-ink);
+  background: var(--ops-avatar-3);
+}
+
+.account-avatar--tone-4 {
+  color: var(--ops-avatar-4-ink);
+  background: var(--ops-avatar-4);
+}
+
+.account-avatar--tone-5 {
+  color: var(--ops-avatar-5-ink);
+  background: var(--ops-avatar-5);
+}
+
+/* 角色胶囊与头像共用粉彩令牌，同一角色在整张表里保持同一色。 */
+.account-role {
+  display: inline-flex;
+  min-height: 22px;
+  align-items: center;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: var(--ops-radius-pill);
   font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 }
 
-.account-filter .ops-input {
-  min-width: 130px;
+.account-role--admin {
+  border-color: color-mix(in srgb, var(--ops-avatar-1-ink) 18%, transparent);
+  color: var(--ops-avatar-1-ink);
+  background: var(--ops-avatar-1);
 }
 
+.account-role--general {
+  border-color: color-mix(in srgb, var(--ops-avatar-5-ink) 18%, transparent);
+  color: var(--ops-avatar-5-ink);
+  background: var(--ops-avatar-5);
+}
+
+.account-role--restaurant {
+  border-color: color-mix(in srgb, var(--ops-avatar-3-ink) 18%, transparent);
+  color: var(--ops-avatar-3-ink);
+  background: var(--ops-avatar-3);
+}
+
+.account-role--stall {
+  border-color: color-mix(in srgb, var(--ops-avatar-2-ink) 18%, transparent);
+  color: var(--ops-avatar-2-ink);
+  background: var(--ops-avatar-2);
+}
+
+.account-role--customer {
+  border-color: var(--ops-border);
+  color: var(--ops-muted);
+  background: var(--ops-surface-sunken);
+}
 
 .account-email {
-  font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
 .account-more {
@@ -1049,7 +1659,9 @@ function formatTime(value: string): string {
   padding: 6px 14px;
   font-size: 13px;
   cursor: pointer;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .ban-preset:hover {
@@ -1068,16 +1680,38 @@ function formatTime(value: string): string {
   opacity: 0.5;
 }
 
-@media (max-width: 640px) {
-  .account-toolbar__right {
-    width: 100%;
-    justify-content: flex-end;
+@media (max-width: 900px) {
+  .account-stats {
+    grid-template-columns: 1fr;
   }
 }
 
-/* 操作列入口：固定最小宽度，避免表格列随文案抖动。 */
+@media (max-width: 640px) {
+  .account-filters__search {
+    flex-basis: 100%;
+  }
+
+  .account-filters__select {
+    flex: 1 1 120px;
+  }
+
+  .account-filters__submit {
+    flex: 1 0 100%;
+  }
+}
+
+/* 操作列入口：只放一个省略号图标，避免按钮文字把操作列撑宽。 */
 .account-menu__trigger {
-  min-width: 62px;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+.account-menu__dots {
+  width: 18px;
+  height: 18px;
+  fill: currentcolor;
 }
 
 /*
@@ -1091,43 +1725,49 @@ function formatTime(value: string): string {
 }
 
 /*
- * 行操作菜单：通过 Teleport 挂在 body 上并 fixed 定位，因此不受表格
- * 滚动容器裁剪；坐标由触发器矩形算出，见 toggleMenu。
+ * 行操作菜单：fixed 定位在触发器附近，玻璃底 + 浮层阴影。
+ * 坐标由触发器矩形算出（见 toggleMenu），滚动或缩放时主动收起。
  */
 .account-menu {
   position: fixed;
   z-index: 70;
-  padding: 4px;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-control);
-  background: var(--ops-surface);
-  box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
-  animation: account-menu-in 120ms ease-out;
+  padding: 5px;
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-card);
+  background: var(--ops-glass-strong);
+  box-shadow: var(--ops-shadow-float);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  animation: account-menu-in var(--ops-dur-fast) var(--ops-ease);
 }
 
 .account-menu__item {
   display: flex;
   width: 100%;
-  min-height: 34px;
+  min-height: 36px;
   align-items: center;
-  padding: 0 10px;
+  padding: 0 11px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--ops-ink);
   background: transparent;
   font: inherit;
   font-size: 13px;
   text-align: left;
   cursor: pointer;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease);
 }
 
 .account-menu__item:not(:disabled):hover {
-  background: var(--ops-surface-sunken);
+  color: var(--ops-primary);
+  background: var(--ops-honey-soft);
 }
 
 .account-menu__item:focus-visible {
   outline: none;
-  box-shadow: var(--ops-focus-ring);
+  box-shadow: var(--ops-focus-ring-inset);
 }
 
 .account-menu__item--danger {
@@ -1135,6 +1775,7 @@ function formatTime(value: string): string {
 }
 
 .account-menu__item--danger:not(:disabled):hover {
+  color: var(--ops-danger);
   background: var(--ops-danger-soft);
 }
 
@@ -1153,6 +1794,20 @@ function formatTime(value: string): string {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* 减少动态：概览卡悬停不再上浮，只保留阴影变化。 */
+@media (prefers-reduced-motion: reduce) {
+  .account-stat:hover {
+    transform: none;
+  }
+}
+
+/* 减少动态：下拉只保留透明度切换，不再从上方位移。 */
+@media (prefers-reduced-motion: reduce) {
+  .account-menu {
+    animation: none;
   }
 }
 </style>

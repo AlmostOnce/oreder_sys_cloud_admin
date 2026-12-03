@@ -4,44 +4,65 @@
       <div>
         <h1 id="page-title">系统日志</h1>
       </div>
-      <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
-        刷新
-      </BaseButton>
+      <div class="audit-heading-actions">
+        <BaseButton
+          variant="neutral"
+          :loading="exporting"
+          :disabled="exporting || loading"
+          @click="exportCsv"
+        >
+          导出
+        </BaseButton>
+        <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
+          刷新
+        </BaseButton>
+      </div>
     </section>
 
-    <section class="ops-panel ops-list-panel" aria-label="审计流水筛选">
-      <form class="audit-toolbar" @submit.prevent="applyFilters">
-        <label class="audit-filter">
-          <span>起始时间</span>
-          <input v-model="filters.from" type="datetime-local" class="ops-input" />
-        </label>
-        <label class="audit-filter">
-          <span>结束时间</span>
-          <input v-model="filters.to" type="datetime-local" class="ops-input" />
-        </label>
-        <label class="audit-filter">
-          <span>结果</span>
-          <select v-model="filters.outcome" class="ops-input">
-            <option value="">全部结果</option>
-            <option value="SUCCESS">成功</option>
-            <option value="FAILURE">失败</option>
-          </select>
-        </label>
-        <label class="audit-filter audit-filter--grow">
-          <span>关键词</span>
+    <!--
+      筛选与列表合并在同一块面板里：查询条件紧贴被它影响的数据，
+      表头吸顶时工具栏也留在同一张卡内，滚动不会与结果脱节。
+      关键词走公共 .ops-search（放大镜与占位提示与其它列表页一致），
+      时间与结果保留原生控件；查询只在提交时触发，输入过程不发请求。
+    -->
+    <section class="ops-panel ops-list-panel" aria-label="审计流水">
+      <form
+        class="ops-list-toolbar audit-toolbar"
+        role="search"
+        aria-label="审计流水筛选"
+        @submit.prevent="applyFilters"
+      >
+        <label class="ops-search">
+          <span class="ops-visually-hidden">按动作码、服务名、目标标识、角色检索</span>
+          <span class="ops-search__mark" aria-hidden="true"></span>
           <input
             v-model="filters.keyword"
             type="search"
-            class="ops-input"
             placeholder="动作码、服务名、目标标识、角色"
             autocomplete="off"
           />
         </label>
-        <BaseButton type="submit" :disabled="loading">查询</BaseButton>
+        <div class="audit-toolbar__filters">
+          <label class="audit-filter">
+            <span>起始时间</span>
+            <input v-model="filters.from" type="datetime-local" class="ops-input" />
+          </label>
+          <label class="audit-filter">
+            <span>结束时间</span>
+            <input v-model="filters.to" type="datetime-local" class="ops-input" />
+          </label>
+          <label class="audit-filter">
+            <span>结果</span>
+            <select v-model="filters.outcome" class="ops-input">
+              <option value="">全部结果</option>
+              <option value="SUCCESS">成功</option>
+              <option value="FAILURE">失败</option>
+            </select>
+          </label>
+          <BaseButton type="submit" :disabled="loading">查询</BaseButton>
+        </div>
       </form>
-    </section>
 
-    <section class="ops-panel ops-list-panel" aria-label="审计流水列表">
       <TableState
         :loading="loading"
         :error="loadError"
@@ -74,19 +95,25 @@
                     <span class="ops-table__primary">{{ actorLabel(entry) }}</span>
                     <span class="ops-table__secondary">{{ roleLabel(entry.actorRole) }}</span>
                   </td>
-                  <td><code class="audit-code">{{ entry.action }}</code></td>
+                  <td>
+                    <code class="audit-code">{{ entry.action }}</code>
+                  </td>
                   <td>
                     <span class="ops-table__primary">{{ entry.targetType }}</span>
                     <span class="ops-table__secondary">{{ entry.targetId ?? '—' }}</span>
                   </td>
                   <td>
                     <span
-                      class="audit-badge"
-                      :class="entry.outcome === 'FAILURE' ? 'audit-badge--fail' : 'audit-badge--ok'"
+                      class="ops-status"
+                      :class="
+                        entry.outcome === 'FAILURE' ? 'audit-status--fail' : 'ops-status--active'
+                      "
                     >
-                      {{ entry.outcome === 'FAILURE' ? '失败' : '成功' }}
+                      <i aria-hidden="true"></i>{{ entry.outcome === 'FAILURE' ? '失败' : '成功' }}
                     </span>
-                    <span v-if="entry.errorCode" class="ops-table__secondary">{{ entry.errorCode }}</span>
+                    <span v-if="entry.errorCode" class="ops-table__secondary">{{
+                      entry.errorCode
+                    }}</span>
                   </td>
                   <td>
                     <span class="ops-table__primary">{{ entry.clientIp ?? '—' }}</span>
@@ -163,8 +190,9 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { listAuditLogs, type AuditLogEntry } from '../../api/audit.ts'
+import { exportAuditLogs, listAuditLogs, type AuditLogEntry } from '../../api/audit.ts'
 import { describeApiError } from '../../api/http.ts'
+import { notify } from '../../admin/feedback.ts'
 import BaseButton from '../../components/BaseButton.vue'
 import TableState from '../../components/TableState.vue'
 
@@ -183,6 +211,9 @@ const loadError = ref('')
 const total = ref(0)
 const page = ref(1)
 const expanded = ref<number | null>(null)
+
+/** 导出中状态；导出期间禁用按钮，避免重复点击生成多份文件。 */
+const exporting = ref(false)
 
 /** 每页条数；后端允许 1–200，20 条与其余列表页保持一致。 */
 const PAGE_SIZE = 20
@@ -230,6 +261,38 @@ async function reload(): Promise<void> {
 function applyFilters(): void {
   page.value = 1
   void reload()
+}
+
+/**
+ * 按当前筛选条件导出 CSV。
+ *
+ * 与查询使用同一套条件；服务端上限 5000 条，超出会返回 409，这里直接展示后端文案，
+ * 由用户缩小时间范围，而不是前端自己截断。
+ */
+async function exportCsv(): Promise<void> {
+  exporting.value = true
+  try {
+    const { blob, filename } = await exportAuditLogs({
+      from: filters.from,
+      to: filters.to,
+      outcome: filters.outcome,
+      keyword: filters.keyword,
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename ?? 'audit-logs.csv'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    // 立即回收会让部分浏览器取消尚未开始的下载，延后一秒释放。
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    notify('导出已开始下载')
+  } catch (error) {
+    notify(describeApiError(error, '导出失败，请稍后重试。'), 'error')
+  } finally {
+    exporting.value = false
+  }
 }
 
 /** 翻页。 */
@@ -282,65 +345,85 @@ function formatJson(value: string | null): string {
 </script>
 
 <style scoped>
-.audit-toolbar {
+/*
+ * 审计页样式：只补本页特有的部分——带标签的筛选行、动作码小片、展开后的快照区与分页脚。
+ * 面板、工具栏、搜索框、表格、状态胶囊与按钮全部复用公共类；
+ * 这里出现的颜色、圆角、阴影与时长一律引用 --ops-* 令牌，不声明新的色值。
+ */
+
+/* 标题栏右侧按钮组：导出与刷新并排，间距走 8px 控件级节奏。 */
+.audit-heading-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: flex-end;
-  padding: 20px;
+  align-items: center;
+  gap: 8px;
 }
 
+/* 工具栏：一行放不下时换行，搜索框优先占满剩余宽度并保持 200px 下限。 */
+.audit-toolbar {
+  flex-wrap: wrap;
+  /* 底边对齐：搜索框 38px 与右侧输入框的底边落在同一条线上。 */
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.audit-toolbar__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 10px;
+}
+
+/* 时间与结果是窄控件，标签压在控件上方；底边与搜索框的 38px 对齐由 flex-end 完成。 */
 .audit-filter {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 13px;
-  color: var(--ops-ink-secondary);
-}
-
-.audit-filter--grow {
-  flex: 1 1 220px;
+  gap: 4px;
+  color: var(--ops-muted);
+  font-size: 12px;
 }
 
 .audit-filter .ops-input {
-  min-width: 160px;
+  min-width: 168px;
+  min-height: 38px;
 }
 
+/* 动作码是「值」不是正文：等宽字体 + 蜂蜜金软底小片，扫读时整列能对齐。 */
 .audit-code {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--ops-ink);
-}
-
-.audit-badge {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--ops-radius-control);
+  color: var(--ops-ink);
+  background: var(--ops-honey-soft);
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
-.audit-badge--ok {
-  color: var(--ops-success);
-  background: var(--ops-success-soft);
-}
-
-.audit-badge--fail {
+/*
+ * 失败态：公共样式只有 active / inactive / open / closed 四种 .ops-status 变体，
+ * 没有危险色版本（公共样式缺口，仅在此按同一套胶囊规格用危险色令牌补齐）。
+ * 成功态直接复用 .ops-status--active，不再单独定义。
+ */
+.audit-status--fail {
+  border-color: var(--ops-danger-line);
   color: var(--ops-danger);
   background: var(--ops-danger-soft);
 }
 
+/* 展开行整格压深半度，作为「这一段属于上一行」的分区信号。 */
 .audit-detail-row > td {
   padding: 0 16px 16px;
-  background: var(--ops-surface);
+  background: var(--ops-surface-sunken);
 }
 
+/* 快照区是下沉玻璃块：12px 圆角，不再叠阴影，层级靠底色深浅区分。 */
 .audit-detail {
   display: grid;
   gap: 14px;
   padding: 16px;
-  background: var(--ops-surface-sunken);
-  border: 1px solid var(--ops-border-soft);
+  border: 1px solid var(--ops-glass-border);
   border-radius: var(--ops-radius-card);
+  background: var(--ops-glass);
 }
 
 .audit-detail__grid {
@@ -370,40 +453,58 @@ function formatJson(value: string | null): string {
 
 .audit-detail__title {
   margin: 0 0 6px;
-  font-size: 13px;
   color: var(--ops-ink-secondary);
+  font-size: 12px;
+  font-weight: 500;
 }
 
+/* 快照正文是结构化数据，保持等宽；白底小卡让 JSON 缩进仍然读得清。 */
 .audit-detail pre {
   max-height: 240px;
   margin: 0;
   padding: 12px;
   overflow: auto;
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-control);
+  color: var(--ops-ink);
+  background: var(--ops-surface);
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.5;
-  color: var(--ops-ink);
-  background: var(--ops-surface);
-  border: 1px solid var(--ops-border-soft);
-  border-radius: var(--ops-radius-control);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
+/* 分页脚与工具栏同一条边距：卡片上下两条区段线对齐，表格不会看起来歪一格。 */
 .audit-pager {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 20px;
-  font-size: 13px;
-  color: var(--ops-muted);
+  padding: 12px 16px;
   border-top: 1px solid var(--ops-border-soft);
+  color: var(--ops-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .audit-pager__actions {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+}
+
+/*
+ * 窄屏：公共 .ops-list-toolbar 会改成纵向排列并拉伸子项，
+ * 这里把对齐方式交回 stretch，否则筛选组会右对齐、留出一条空白。
+ */
+@media (max-width: 760px) {
+  .audit-toolbar {
+    align-items: stretch;
+  }
+
+  .audit-filter .ops-input {
+    min-width: 0;
+  }
 }
 </style>

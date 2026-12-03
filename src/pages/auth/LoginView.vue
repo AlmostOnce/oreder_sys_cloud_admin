@@ -1,5 +1,10 @@
 <template>
-  <main class="login-page">
+  <!--
+    operations-theme 在这里只用来接入 --ops-* 设计令牌（颜色、圆角、阴影、时长），
+    登录页不在运营布局内，不挂这个类就拿不到令牌作用域，只能重复写色值。
+    页面结构仍是「单列居中卡片」，不因此获得侧栏或顶栏的任何样式。
+  -->
+  <main class="login-page operations-theme">
     <div class="login-stage">
       <!-- 品牌块与登录卡片同列居中：页面只有这一列内容，不铺装饰。 -->
       <div class="login-intro">
@@ -15,7 +20,7 @@
 
       <!-- 认证主卡片：页面唯一的高对比容器，承载表单与交互状态。 -->
       <section class="auth-card" aria-labelledby="login-title">
-        <!-- 卡片头部：用管理端同款麦芽金竖向挂牌标记作为唯一签名细节，不堆砌宣传标语或问候语。 -->
+        <!-- 卡片头部：标题前只留一道蜂蜜金短竖条作签名，不堆宣传语或问候语。 -->
         <header class="card-header">
           <div class="title-row">
             <span class="pass-marker" aria-hidden="true"></span>
@@ -328,9 +333,7 @@
             返回登录
           </button>
         </form>
-
       </section>
-
     </div>
   </main>
 </template>
@@ -676,42 +679,42 @@ async function submitRecovery(): Promise<void> {
 
 <style scoped>
 /*
- * 登录页：单列、居中的表单卡，冷灰画布 + 白卡 + 石墨主按钮。
+ * 登录页：单列、居中的表单卡；暖白画布 + 磨砂白卡 + 深赭主按钮。
  * 页面只有一个视觉焦点，不铺装饰线、点阵或两侧业务索引。
- * 字号与控件尺寸沿用运营端密度：正文 13px，输入与按钮 42px，圆角 6/8px。
+ *
+ * 令牌对齐：这里的局部变量只是给下面的规则一个短名字，
+ * 值全部指向 tokens.css / operations.css 里的语义令牌——
+ *   --accent     深赭，承担「可操作」（按钮、链接、焦点）
+ *   --honey      蜂蜜金，承担「装饰」（品牌标记、焦点环、悬停描边）
+ *   --danger     暖红，承担「危险与失败」
+ * 页面内不出现新的十六进制色值，改品牌色只需改令牌。
  */
 .login-page {
-  --ink-primary: #2a2521;
-  --ink-secondary: #57504a;
-  --ink-muted: #857c72;
-  --surface-canvas: #fbf9f6;
-  --surface-card: #ffffff;
-  --surface-well: #f7f3ed;
-  --hairline: #e9e3db;
-  --hairline-strong: #dcd4ca;
-  --accent: #8a5a0b;
-  --accent-hover: #744a0a;
-  --danger: #b42318;
-  --danger-bg: #fdf2f0;
-  --danger-line: #f5d0c9;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ink-primary: var(--ops-ink);
+  --ink-secondary: var(--ops-ink-secondary);
+  --ink-muted: var(--ops-muted);
+  --surface-well: var(--ops-surface-sunken);
+  --hairline: var(--ops-border);
+  --hairline-strong: var(--ops-border-strong);
+  --accent: var(--ops-primary);
+  --accent-hover: var(--ops-primary-hover);
+  --honey: var(--ops-honey);
+  --honey-strong: var(--ops-honey-strong);
+  --danger: var(--ops-danger);
+  --danger-bg: var(--ops-danger-soft);
+  --danger-line: var(--ops-danger-line);
+  --ease-out: var(--ops-ease);
 
   position: relative;
   display: flex;
   min-height: 100vh;
   flex-direction: column;
   color: var(--ink-primary);
-  background: var(--surface-canvas);
+  /*
+   * 背景由 .operations-theme 提供：暖白底 + 三团极淡暖金晕。
+   * 玻璃卡半透明，背后那层晕会透上来，卡片才有厚度。
+   */
 }
-
-/* 背景建筑基准框架：极浅点阵只出现在左右外缘，中央保持干净纸面 */
-/* 顶部安静导航栏 */
-
-
-
-
-
-
 
 /* 登录舞台：品牌块与表单同列居中，页面只有这一列内容 */
 .login-stage {
@@ -734,6 +737,7 @@ async function submitRecovery(): Promise<void> {
   gap: 10px;
 }
 
+/* 品牌标记：蜂蜜金渐变方块 + 顶部内高光，是页面上唯一的装饰色块。 */
 .login-intro__mark {
   display: inline-flex;
   width: 28px;
@@ -741,15 +745,18 @@ async function submitRecovery(): Promise<void> {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  border-radius: 6px;
-  background: #ca8a04;
+  border-radius: 9px;
+  background: linear-gradient(150deg, var(--honey), var(--honey-strong));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 45%),
+    0 3px 10px -4px var(--honey-strong);
 }
 
 .login-intro__mark svg {
   width: 18px;
   height: 18px;
   fill: none;
-  stroke: #2a2521;
+  stroke: var(--ops-ink);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
@@ -767,17 +774,37 @@ async function submitRecovery(): Promise<void> {
   font-size: 13px;
 }
 
-/* 左右两侧低对比业务区：退后一阶，与中央高对比卡片拉开主次 */
-/* 右侧权限层级索引 */
-/* 中央认证主卡片 */
+/*
+ * 中央认证主卡片：磨砂白玻璃，与运营区 .ops-panel 同一手感，
+ * 但圆角用浮层那档 16px（DESIGN.md 约定：登录页只有这一块，圆一档更像卡片而不是面板）。
+ * 进场只做一次：向下 12px 淡入并回收到 1 倍，时长取令牌的「页面进场」档；
+ * 不支持 backdrop-filter 时，底色是 94% 白，仍然读得清。
+ */
 .auth-card {
   width: 100%;
   max-width: 384px;
   padding: 28px;
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  background: var(--surface-card);
-  box-shadow: 0 1px 2px rgb(42 37 33 / 5%);
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-popover);
+  background: linear-gradient(170deg, var(--ops-glass-strong), var(--ops-glass));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 85%),
+    var(--ops-shadow-float);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  animation: login-card-in var(--ops-dur-slow) var(--ease-out) both;
+}
+
+@keyframes login-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .card-header {
@@ -788,12 +815,19 @@ async function submitRecovery(): Promise<void> {
 .title-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
-/* 旧版麦芽金挂牌已随色系移除，标题单独承担卡片头部。 */
+/*
+ * 标题前的蜂蜜金短竖条：整张卡片唯一的装饰笔画。
+ * 3px 宽、圆角胶囊，只做视觉起点，不承载信息，因此模板里标了 aria-hidden。
+ */
 .pass-marker {
-  display: none;
+  width: 3px;
+  height: 18px;
+  flex: 0 0 auto;
+  border-radius: var(--ops-radius-pill);
+  background: linear-gradient(180deg, var(--honey), var(--honey-strong));
 }
 
 .card-header h1 {
@@ -838,7 +872,7 @@ async function submitRecovery(): Promise<void> {
   line-height: 16px;
 }
 
-/* 输入框：白底 + 1px 边，聚焦时边框加深并加一圈低透明度焦点环 */
+/* 输入框：半透明白底 + 1px 边，聚焦时描边转深赭并加一圈蜂蜜金焦点环。 */
 .control-box {
   display: flex;
   height: 42px;
@@ -846,11 +880,11 @@ async function submitRecovery(): Promise<void> {
   gap: 10px;
   padding: 0 12px;
   border: 1px solid var(--hairline-strong);
-  border-radius: 6px;
-  background: var(--surface-card);
+  border-radius: var(--ops-radius-control);
+  background: rgb(255 255 255 / 82%);
   transition:
-    border-color 140ms var(--ease-out),
-    box-shadow 140ms var(--ease-out);
+    border-color var(--ops-dur-fast) var(--ease-out),
+    box-shadow var(--ops-dur-fast) var(--ease-out);
 }
 
 .control-box:hover:not(:focus-within) {
@@ -859,16 +893,18 @@ async function submitRecovery(): Promise<void> {
 
 .control-box:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgb(161 98 7 / 14%);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
+/* 校验失败时整框转暖红：底色只降一档，仍能读清输入内容。 */
 .control-box.is-invalid {
   border-color: var(--danger);
   background: var(--danger-bg);
 }
 
+/* 校验失败时的焦点同样走内描边，暖红外框不会超出输入框轮廓。 */
 .control-box.is-invalid:focus-within {
-  box-shadow: 0 0 0 3px rgb(180 35 24 / 12%);
+  box-shadow: inset 0 0 0 1px var(--danger);
 }
 
 .control-icon {
@@ -880,7 +916,7 @@ async function submitRecovery(): Promise<void> {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
-  transition: stroke 140ms var(--ease-out);
+  transition: stroke var(--ops-dur-fast) var(--ease-out);
 }
 
 .control-box:focus-within .control-icon {
@@ -925,18 +961,18 @@ async function submitRecovery(): Promise<void> {
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 50%;
   color: var(--ink-muted);
   background: transparent;
   cursor: pointer;
   transition:
-    color 140ms var(--ease-out),
-    background-color 140ms var(--ease-out);
+    color var(--ops-dur-fast) var(--ease-out),
+    background-color var(--ops-dur-fast) var(--ease-out);
 }
 
 .icon-action:hover:not(:disabled) {
   color: var(--ink-primary);
-  background: #efeade;
+  background: var(--surface-well);
 }
 
 .icon-action:disabled {
@@ -962,7 +998,7 @@ async function submitRecovery(): Promise<void> {
   font-weight: 500;
   line-height: 16px;
   cursor: pointer;
-  transition: color 140ms var(--ease-out);
+  transition: color var(--ops-dur-fast) var(--ease-out);
 }
 
 .text-action:hover:not(:disabled) {
@@ -985,6 +1021,7 @@ async function submitRecovery(): Promise<void> {
   flex: 1 1 auto;
 }
 
+/* 验证码图框：与输入框同高同圆角，图未到时显示可点击的重试文案。 */
 .captcha-frame {
   display: grid;
   width: 120px;
@@ -994,10 +1031,10 @@ async function submitRecovery(): Promise<void> {
   overflow: hidden;
   padding: 0;
   border: 1px solid var(--hairline-strong);
-  border-radius: 6px;
+  border-radius: var(--ops-radius-control);
   background: var(--surface-well);
   cursor: pointer;
-  transition: border-color 140ms var(--ease-out);
+  transition: border-color var(--ops-dur-fast) var(--ease-out);
 }
 
 .captcha-frame:hover:not(:disabled) {
@@ -1027,13 +1064,14 @@ async function submitRecovery(): Promise<void> {
   line-height: 16px;
 }
 
+/* 提示条：暖红描边 + 浅红底，图标与文字同色，只说明失败原因。 */
 .form-alert {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--danger-line);
-  border-radius: 8px;
+  border-radius: var(--ops-radius-control);
   color: var(--danger);
   background: var(--danger-bg);
   font-size: 13px;
@@ -1052,7 +1090,11 @@ async function submitRecovery(): Promise<void> {
   stroke-width: 1.5;
 }
 
-/* 主按钮：实心石墨，无渐变、无彩色阴影、无按压缩放 */
+/*
+ * 主按钮：深赭实心 + 顶部内高光，像一颗有厚度的键。
+ * 悬停上浮 1px 并浮出一层暖影，按下回缩到 0.98；
+ * 只动 transform 与阴影，宽度不变，所以忙碌转圈时按钮不会跳。
+ */
 .primary-button {
   display: flex;
   height: 42px;
@@ -1062,17 +1104,32 @@ async function submitRecovery(): Promise<void> {
   margin-top: 4px;
   padding: 0 20px;
   border: 1px solid var(--accent-hover);
-  border-radius: 6px;
+  border-radius: var(--ops-radius-control);
   color: #fff;
-  background: var(--accent);
+  background: linear-gradient(180deg, var(--accent), var(--accent-hover));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 18%),
+    var(--ops-shadow-panel);
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 140ms var(--ease-out);
+  transition:
+    background-color var(--ops-dur-fast) var(--ease-out),
+    box-shadow var(--ops-dur-fast) var(--ease-out),
+    transform var(--ops-dur-fast) var(--ease-out);
 }
 
 .primary-button:hover:not(:disabled) {
-  background: var(--accent-hover);
+  background: linear-gradient(180deg, var(--accent-hover), var(--accent-hover));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 22%),
+    var(--ops-shadow-hover);
+  transform: translateY(-1px);
+}
+
+.primary-button:active:not(:disabled) {
+  box-shadow: none;
+  transform: translateY(0) scale(0.98);
 }
 
 .primary-button:disabled {
@@ -1108,14 +1165,23 @@ async function submitRecovery(): Promise<void> {
   }
 }
 
-/* 减少动态：只保留加载指示，其余过渡退化为瞬时切换。 */
+/* 减少动态：只保留加载指示，其余过渡退化为瞬时切换，卡片不再位移缩放。 */
 @media (prefers-reduced-motion: reduce) {
+  .auth-card {
+    animation: none;
+  }
+
   .control-box,
   .primary-button,
   .icon-action,
   .text-action,
   .captcha-frame {
     transition: none;
+  }
+
+  .primary-button:hover:not(:disabled),
+  .primary-button:active:not(:disabled) {
+    transform: none;
   }
 }
 </style>

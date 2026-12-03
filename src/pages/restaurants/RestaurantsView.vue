@@ -7,7 +7,35 @@
       <BaseButton v-if="canCreate" @click="openForm()">新建餐厅</BaseButton>
     </section>
 
-    <section class="ops-panel ops-list-panel" aria-label="餐厅列表">
+    <!--
+      概览卡：三张玻璃卡复用公共 .ops-stat-grid / .ops-stat-card，
+      数值全部由已加载列表就地统计（接口一次性返回全量数组，不含分页），不额外发请求。
+      加载中或列表失败时显示占位符而不是 0，避免把「还没读到」误读成「一家都没有」。
+    -->
+    <section class="ops-stat-grid restaurant-stats" aria-label="餐厅概览">
+      <article
+        v-for="(card, index) in statCards"
+        :key="card.label"
+        class="ops-stat-card ops-panel--rise"
+        :style="{ '--i': index }"
+      >
+        <div class="ops-stat-card__head">
+          <span class="ops-stat-card__label">{{ card.label }}</span>
+          <span class="ops-stat-card__icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20">
+              <path v-for="path in card.icon" :key="path" :d="path" />
+            </svg>
+          </span>
+        </div>
+        <strong class="ops-stat-card__value">{{ card.value }}</strong>
+      </article>
+    </section>
+
+    <section
+      class="ops-panel ops-list-panel ops-panel--rise restaurant-list"
+      style="--i: 3"
+      aria-label="餐厅列表"
+    >
       <div class="ops-list-toolbar">
         <label class="ops-search">
           <span class="ops-visually-hidden">搜索餐厅</span>
@@ -43,7 +71,6 @@
         <div v-if="filteredRecords.length === 0" class="ops-table-state" role="status">
           <span class="ops-state-rule" aria-hidden="true"></span>
           <h2>没有匹配的餐厅</h2>
-          <p>当前搜索只筛选已加载的餐厅数据。</p>
           <BaseButton variant="neutral" @click="clearSearch">清除筛选</BaseButton>
         </div>
         <div v-else class="ops-table-scroll" tabindex="0" aria-label="餐厅列表，可横向滚动">
@@ -60,8 +87,17 @@
             <tbody>
               <tr v-for="restaurant in filteredRecords" :key="restaurant.restaurantId">
                 <th scope="row">
-                  <span class="ops-table__primary">{{ restaurant.restaurantName }}</span>
-                  <span class="ops-table__secondary">{{ restaurant.restaurantCode }}</span>
+                  <span class="restaurant-cell">
+                    <span class="restaurant-cell__mark" aria-hidden="true">{{
+                      initial(restaurant.restaurantName)
+                    }}</span>
+                    <span class="ops-table__primary restaurant-cell__name">{{
+                      restaurant.restaurantName
+                    }}</span>
+                    <span class="ops-table__secondary restaurant-cell__code">{{
+                      restaurant.restaurantCode
+                    }}</span>
+                  </span>
                 </th>
                 <td>{{ restaurant.location }}</td>
                 <td>{{ restaurant.phone || '—' }}</td>
@@ -101,7 +137,7 @@
           <FormField
             id="restaurant-restaurantCode"
             label="餐厅编码"
-            description="最长 32 个字符，用作系统内识别编码。"
+            description="最长 32 个字符。"
             :error="formErrors.restaurantCode"
             required
           >
@@ -183,7 +219,7 @@
                   />
                   选择图片
                 </label>
-                <span v-else class="ops-readonly-value">创建餐厅后可上传门面图片。</span>
+                <span v-else class="ops-readonly-value">保存后可上传门面图片</span>
                 <span v-if="imageBusy" class="restaurant-image-status" role="status">
                   正在上传并绑定…
                 </span>
@@ -194,7 +230,7 @@
             v-if="isGeneralManager"
             id="restaurant-sortOrder"
             label="展示排序"
-            description="数值越小越靠前；仅总经理可调整。"
+            description="数值越小越靠前。"
             :error="formErrors.sortOrder"
           >
             <input
@@ -332,6 +368,38 @@ const filteredRecords = computed(() => {
   )
 })
 const formTitle = computed(() => (editingRecord.value ? '编辑餐厅资料' : '新建餐厅'))
+
+/**
+ * 概览卡数据。
+ *
+ * 统计口径是「服务端按当前账号管理范围返回、且已加载到本页的餐厅」，
+ * 与工具条上的「可见餐厅」计数完全一致，因此不需要额外接口，也不会与列表矛盾。
+ * 本地关键词筛选不参与统计：筛选是临时视图，概览应反映当前管理范围的整体状态。
+ * 加载中或整页失败时统一显示占位符，避免把「尚未读到」显示成「0 家」。
+ */
+const statCards = computed(() => {
+  const pending = loading.value || Boolean(loadError.value)
+  const total = records.value.length
+  const enabled = records.value.filter((restaurant) => restaurant.status === 1).length
+  return [
+    {
+      label: '可见餐厅',
+      value: pending ? '—' : String(total),
+      icon: ['M3 8.5 10 3l7 5.5V17H3Z', 'M8 17v-5h4v5'],
+    },
+    {
+      label: '启用中',
+      value: pending ? '—' : String(enabled),
+      icon: ['M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z', 'M6.8 10.2 9 12.4l4-4.2'],
+    },
+    {
+      label: '已停用',
+      value: pending ? '—' : String(total - enabled),
+      icon: ['M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z', 'M6.8 10h6.4'],
+    },
+  ]
+})
+
 const disableDescription = computed(
   () =>
     '将停用“' +
@@ -553,6 +621,16 @@ function clearSearch(): void {
   searchText.value = ''
 }
 
+/**
+ * 餐厅列的首字标记：取名称首字符作为视觉锚点。
+ *
+ * 列表接口不返回门面图片，这里只用文字标记，不额外请求图片资源；
+ * 名称异常为空时用「餐」兜底，保证单元格高度不塌陷。
+ */
+function initial(name: string): string {
+  return name.trim().charAt(0) || '餐'
+}
+
 onMounted(() => void loadRecords())
 onBeforeUnmount(() => {
   loadSequence += 1
@@ -561,7 +639,61 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* 页面私有样式：仅作用于本页面，公共布局与共享元素样式保留在 src/assets 中。 */
+/*
+ * 餐厅页私有样式：只补本页特有的版面（概览卡列数、餐厅列标记、图片字段），
+ * 面板、工具条、搜索框、表格、状态胶囊、对话框一律复用 src/assets/operations.css。
+ * 颜色、圆角、阴影、时长全部引用 --ops-* 令牌，页面不新增色值。
+ */
+.restaurant-stats {
+  margin-top: 0;
+  margin-bottom: 16px;
+  /* 本页概览只有三张卡：三列铺满，不留空格子，窄屏退回两列/单列。 */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.restaurant-list {
+  margin-top: 0;
+}
+
+/*
+ * 餐厅列：首字标记 + 名称 + 编码。
+ * 标记是装饰（aria-hidden），用蜂蜜金软底与名称形成主次；
+ * 它不承载信息，读屏只读名称与编码，避免重复播报首字。
+ */
+.restaurant-cell {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  grid-template-areas:
+    'mark name'
+    'mark code';
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 2px;
+}
+
+.restaurant-cell__mark {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  grid-area: mark;
+  place-items: center;
+  border-radius: var(--ops-radius-control);
+  color: var(--ops-honey-strong);
+  background: linear-gradient(150deg, var(--ops-surface), var(--ops-honey-soft));
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.restaurant-cell__name {
+  grid-area: name;
+}
+
+.restaurant-cell__code {
+  grid-area: code;
+}
+
+/* 只读提示做成与输入框同高的内嵌块，表单里不会因为高度差抖动。 */
 .ops-readonly-value {
   display: flex;
   min-height: 38px;
@@ -581,13 +713,15 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
+/* 预览块与卡片同档圆角，内阴影压住图片边缘，避免白底图片糊进面板。 */
 .restaurant-image-preview {
   overflow: hidden;
   width: 100%;
   max-width: 320px;
   border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-control);
+  border-radius: var(--ops-radius-card);
   background: var(--ops-surface-sunken);
+  box-shadow: var(--ops-shadow-panel);
 }
 
 .restaurant-image-preview img {
@@ -604,18 +738,36 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
+/*
+ * 图片选择器是一个 label 套隐藏 input，因此悬停/聚焦反馈必须挂在 label 上，
+ * 用 :focus-within 响应键盘 Tab，保证不点鼠标也能看到当前焦点。
+ */
 .restaurant-image-picker {
   position: relative;
   display: inline-flex;
-  align-items: center;
   min-height: 34px;
+  align-items: center;
   padding: 0 12px;
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-control);
   color: var(--ops-ink);
-  background: var(--ops-surface);
+  background: rgb(255 255 255 / 82%);
   font-size: 12px;
   cursor: pointer;
+  transition:
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease);
+}
+
+.restaurant-image-picker:hover {
+  border-color: var(--ops-honey-line);
+  background: var(--ops-honey-soft);
+}
+
+.restaurant-image-picker:focus-within {
+  border-color: var(--ops-primary);
+  box-shadow: var(--ops-focus-ring-inset);
 }
 
 .restaurant-image-picker input {
@@ -630,5 +782,17 @@ onBeforeUnmount(() => {
 .restaurant-image-status {
   color: var(--ops-muted);
   font-size: 12px;
+}
+
+@media (max-width: 1120px) {
+  .restaurant-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .restaurant-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

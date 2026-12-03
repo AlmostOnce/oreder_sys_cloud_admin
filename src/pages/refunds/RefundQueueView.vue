@@ -11,7 +11,7 @@
 
     <section class="ops-panel ops-list-panel" aria-label="退款队列">
       <div class="ops-list-toolbar">
-        <span class="refund-queue-caption">按申请时间倒序，每页最多 20 条</span>
+        <span class="refund-queue-caption">每页最多 20 条</span>
         <span class="ops-list-count">已加载 {{ records.length }} 条</span>
       </div>
 
@@ -24,7 +24,7 @@
         @retry="reload"
       >
         <div class="ops-table-scroll" tabindex="0" aria-label="退款队列，可横向滚动">
-          <table class="ops-table">
+          <table class="ops-table refund-table">
             <thead>
               <tr>
                 <th scope="col">退款单</th>
@@ -39,7 +39,7 @@
             <tbody>
               <tr v-for="record in records" :key="record.refundId">
                 <th scope="row">
-                  <span class="ops-table__primary">{{ record.refundNo }}</span>
+                  <span class="ops-table__primary refund-no">{{ record.refundNo }}</span>
                   <span class="ops-table__secondary">订单 {{ record.orderId }}</span>
                 </th>
                 <td>
@@ -47,7 +47,9 @@
                   <span class="ops-table__secondary">{{ record.quantity }} 份</span>
                 </td>
                 <td class="refund-amount">¥ {{ money(record.amount) }}</td>
-                <td class="refund-reason">{{ record.reason || '—' }}</td>
+                <td class="refund-reason">
+                  <span class="refund-reason__text">{{ record.reason || '—' }}</span>
+                </td>
                 <td>
                   <span class="ops-status" :class="statusClass(record.status)">
                     <i aria-hidden="true"></i>{{ statusLabel(record.status) }}
@@ -78,38 +80,45 @@
       </TableState>
     </section>
 
-    <dialog ref="decisionDialog" class="ops-dialog" @cancel="onDecisionCancel">
+    <dialog ref="decisionDialog" class="ops-dialog refund-dialog" @cancel="onDecisionCancel">
       <form class="ops-dialog__form" novalidate @submit.prevent="submitDecision">
         <div class="ops-dialog__header">
           <h2>{{ selected?.productName }} · {{ selected?.quantity }} 份</h2>
-          <p>退款金额 ¥ {{ money(selected?.amount) }}，学生可见审批说明。</p>
+          <p>退款金额 ¥ {{ money(selected?.amount) }}</p>
         </div>
 
         <p v-if="decisionError" class="ops-alert ops-alert--error" role="alert">
           {{ decisionError }}
         </p>
 
+        <!--
+          审批结果做成两张可选卡片而不是两个裸圆点：命中面积更大，
+          资金类决定误点对面的代价高；选中态用主色描边加蜂蜜金软底表示。
+          原生 radio 保留，键盘方向键切换与读屏播报都不受影响。
+        -->
         <fieldset class="decision-options">
           <legend>审批结果</legend>
-          <label>
-            <input v-model="approve" type="radio" :value="true" name="decision-result" />
-            同意退款
-          </label>
-          <label>
-            <input v-model="approve" type="radio" :value="false" name="decision-result" />
-            拒绝申请
-          </label>
+          <div class="decision-options__row">
+            <label class="decision-option">
+              <input v-model="approve" type="radio" :value="true" name="decision-result" />
+              <span>同意退款</span>
+            </label>
+            <label class="decision-option">
+              <input v-model="approve" type="radio" :value="false" name="decision-result" />
+              <span>拒绝申请</span>
+            </label>
+          </div>
         </fieldset>
 
         <label v-if="approve" class="decision-restock">
           <input v-model="restock" type="checkbox" />
-          <span>同意后回补库存（已完成订单不会回补）</span>
+          <span>同意后回补库存</span>
         </label>
 
         <FormField
           id="decision-reason"
           label="审批说明"
-          description="同意或拒绝都必须填写，最长 500 字。"
+          description="最长 500 字。"
           :error="reasonError"
           required
         >
@@ -191,8 +200,8 @@ const emptyTitle = computed(() =>
 
 const emptyDescription = computed(() =>
   auth.profile?.roleCode === 'STALL_MANAGER'
-    ? '新的退款申请会出现在这里，也可以稍后刷新队列。'
-    : '学生升级为争议后才会进入管理队列。',
+    ? '新的退款申请会出现在这里。'
+    : '学生升级为争议后会出现在这里。',
 )
 
 onMounted(() => {
@@ -336,69 +345,174 @@ function formatTime(value: string): string {
 </script>
 
 <style scoped>
-/* 退款队列：原因列限制宽度，金额使用等宽数字，避免表格被长文本撑开。 */
+/*
+ * 退款审批页私有样式。
+ *
+ * 列表骨架（面板、筛选条、表格、状态胶囊、加载/空态）沿用 operations.css 的公共类，
+ * 这里只补本页特有内容：
+ * 1. 队列头部的说明与计数排布；
+ * 2. 退款单号、金额的等宽数字，以及申请原因两行截断（列宽稳定，长文本不撑开表格）；
+ * 3. 审批对话框：只收窄宽度，进场面板、16px 圆角、玻璃底与遮罩模糊全部由
+ *    .ops-dialog 提供，页面不再重复声明；
+ * 4. 审批结果改成两张可选卡片，选中态用主色描边 + 蜂蜜金软底。
+ * 所有颜色、圆角、阴影、时长引用 --ops-* 令牌，页面内不写死新的十六进制色值。
+ */
 .refund-queue-caption {
   color: var(--ops-muted);
   font-size: 12px;
 }
 
+/* 七列在窄屏依次压缩会挤成竖排，给一个下限让横向滚动接管。 */
+.refund-table {
+  min-width: 940px;
+}
+
+/* 退款单号用等宽字体，与订单号同一套数字字形，跨页面扫读更快。 */
+.refund-no {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+}
+
+/* 金额是这一列的判断依据，字重加粗并锁死等宽数字，两位小数永远对齐。 */
 .refund-amount {
   color: var(--ops-ink);
+  font-family: var(--font-mono);
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
   white-space: nowrap;
 }
 
+/*
+ * 申请原因截断到两行：完整表述在审批对话框里，列表只做扫读。
+ * 截断写在内层 span 上：td 一旦改成非 table-cell 的 display，
+ * 列宽与分隔线会脱离表格布局，内层块级截断才不会影响表格结构。
+ */
 .refund-reason {
   max-width: 260px;
-  color: var(--ops-ink-secondary);
-  line-height: 1.6;
 }
 
+.refund-reason__text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ops-ink-secondary);
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 分页按钮与表格之间补一条区段线，和订单、工单队列的尾部一致。 */
 .refund-more {
   display: flex;
   justify-content: center;
-  padding: 16px;
+  padding: 14px 16px;
   border-top: 1px solid var(--ops-border-soft);
 }
 
-.ops-dialog {
-  width: min(520px, calc(100vw - 24px));
-  padding: 24px;
+/*
+ * 对话框只收窄宽度：内边距由 .ops-dialog__form 的 24px 统一提供，
+ * 这里必须显式复位为 0，否则内外两层内边距叠加成 48px，内容被挤成窄条。
+ */
+.refund-dialog {
+  width: min(540px, calc(100vw - 24px));
+  padding: 0;
 }
 
 .decision-options {
-  display: flex;
-  gap: 20px;
-  margin: 0 0 4px;
+  margin: 0;
   padding: 0;
   border: 0;
 }
 
 .decision-options legend {
   margin-bottom: 8px;
-  color: var(--ops-ink);
+  color: var(--ops-ink-secondary);
   font-size: 12px;
   font-weight: 500;
 }
 
-.decision-options label,
-.decision-restock {
-  display: inline-flex;
+/* 两项等宽并排：拒绝与同意在视觉上同权，不用大小暗示推荐项。 */
+.decision-options__row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/*
+ * 选项卡片：8px 圆角（控件档）、半透明白底，与对话框玻璃底叠出层次。
+ * 只动描边、底色、阴影与按下回缩，不改宽高，两项不会互相推挤。
+ */
+.decision-option {
+  display: flex;
+  min-height: 44px;
   align-items: center;
   gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-control);
   color: var(--ops-ink);
+  background: var(--ops-glass);
   font-size: 13px;
+  cursor: pointer;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
+}
+
+.decision-option:hover {
+  border-color: var(--ops-border-strong);
+}
+
+.decision-option:active {
+  transform: scale(0.99);
+}
+
+/* 选中态：主色描边 + 主色软底 + 内侧金色细线，与侧栏选中胶囊同一套语言。 */
+.decision-option:has(input:checked) {
+  border-color: var(--ops-primary);
+  color: var(--ops-primary);
+  background: var(--ops-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
+  font-weight: 500;
+}
+
+/* 键盘聚焦到卡片内的 radio 时，整张卡片一并描边，焦点位置不会只落在小圆点上。 */
+.decision-option:has(input:focus-visible) {
+  border-color: var(--ops-primary);
+  box-shadow: var(--ops-focus-ring-inset);
+}
+
+/* 卡片已经画出焦点轮廓，原生圆点不再叠一圈偏移到卡片外的小外框。 */
+.decision-option input:focus-visible,
+.decision-restock input:focus-visible {
+  outline: none;
+}
+
+/* 原生圆点只染成主色，形状与键盘行为都不改。 */
+.decision-option input,
+.decision-restock input {
+  accent-color: var(--ops-primary);
 }
 
 .decision-restock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   color: var(--ops-ink-secondary);
+  font-size: 12.5px;
+  cursor: pointer;
 }
 
+/* 审批说明：多行固定 96px 起，留出三行可见高度，仍可手动拉高。 */
 .decision-reason-input {
-  min-height: 88px;
+  min-height: 96px;
   padding: 10px 12px;
-  resize: vertical;
   line-height: 1.6;
+  resize: vertical;
 }
 
 @media (max-width: 900px) {
@@ -410,6 +524,24 @@ function formatTime(value: string): string {
 @media (max-width: 640px) {
   .refund-queue-caption {
     display: none;
+  }
+}
+
+@media (max-width: 520px) {
+  /* 窄屏两项竖排，避免卡片里的中文标签被压成两行。 */
+  .decision-options__row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 减少动态：按下不回缩，只保留颜色与阴影变化。 */
+@media (prefers-reduced-motion: reduce) {
+  .decision-option {
+    transition-property: color, border-color, background-color, box-shadow;
+  }
+
+  .decision-option:active {
+    transform: none;
   }
 }
 </style>

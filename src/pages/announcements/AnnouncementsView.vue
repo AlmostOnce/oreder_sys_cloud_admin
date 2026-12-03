@@ -15,9 +15,10 @@
         <BaseButton variant="neutral" @click="loadRecords">刷新列表</BaseButton>
       </div>
 
-      <p class="ops-inline-note">
-        学生端首页只展示<strong>最新一条生效中</strong>的公告，不是列表。发布新公告会立即顶掉正在展示的那条，发布前请确认内容与生效时间。
-      </p>
+      <!--
+        列表包含草稿、已发布与已下线三种记录。学生端首页只展示最新一条生效中的公告，
+        这条规则由服务端判定，页面不再重复说明；发布与下线的结果写在操作反馈里。
+      -->
 
       <TableState
         :loading="loading"
@@ -46,7 +47,9 @@
               <tr v-for="record in records" :key="record.announcementId">
                 <th scope="row">
                   <span class="ops-table__primary">{{ record.title }}</span>
-                  <span class="ops-table__secondary">{{ record.content }}</span>
+                  <span class="ops-table__secondary announcement-summary">{{
+                    record.content
+                  }}</span>
                 </th>
                 <td>
                   <span class="ops-status" :class="stateClass(record)">
@@ -115,6 +118,7 @@
           </FormField>
           <FormField
             id="announcement-content"
+            class="announcement-form__wide"
             label="公告正文"
             description="最长 500 个字符，纯文本；学生端点击公告条后查看完整内容。"
             :error="formErrors.content"
@@ -123,7 +127,7 @@
             <textarea
               id="announcement-content"
               v-model="form.content"
-              class="ops-input ops-textarea resize-none"
+              class="ops-input ops-textarea"
               maxlength="500"
               rows="4"
               :aria-invalid="!!formErrors.content"
@@ -490,3 +494,54 @@ onBeforeUnmount(() => {
   formDialog.value?.close()
 })
 </script>
+
+<style scoped>
+/*
+ * 公告页样式：本页只需要补两处，其余全部交给公共类——
+ * 列表面板、工具栏、表格、状态胶囊、按钮与对话框（16px 圆角玻璃）都来自 operations.css。
+ * 这里出现的颜色、字体与圆角一律引用令牌，不声明新的色值。
+ */
+
+/*
+ * 公告正文是叙述文字，不能沿用 .ops-table__secondary 的等宽字体（等宽只适合单号与编号）。
+ * 压成最多两行后截断：标题行保持一眼可扫，完整内容在编辑弹窗里查看。
+ */
+.announcement-summary {
+  display: -webkit-box;
+  max-width: 520px;
+  overflow: hidden;
+  color: var(--ops-muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.6;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/*
+ * 正文占满表单两列：它是多行文本，挤在半列里每行只能放十来个字。
+ * 类是加在 FormField 根节点上的，作用域属性随组件根元素透传，因此这里能选中内部控件。
+ */
+.announcement-form__wide {
+  grid-column: 1 / -1;
+}
+
+.announcement-form__wide .ops-input {
+  min-height: 132px;
+  resize: vertical;
+  line-height: 1.7;
+}
+
+/* 小屏两列塌成一列后，跨列声明不应再撑出横向滚动。 */
+@media (max-width: 520px) {
+  .announcement-form__wide {
+    grid-column: auto;
+  }
+
+  .announcement-summary {
+    max-width: none;
+  }
+}
+</style>

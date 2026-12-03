@@ -14,13 +14,15 @@
       </BaseButton>
     </section>
 
+    <!--
+      筛选区：档口下拉 + 评分分段 + 带图开关。
+      评分与带图仍用原生 radio / checkbox，只是把输入移出视口、由旁边的胶囊承接视觉。
+      这样方向键切换、空格勾选与读屏器播报的行为与改造前完全一致，
+      改的只是外观；选中、悬停、聚焦三种状态都映射到那层 <span> 上。
+    -->
     <section class="ops-panel reviews-filter-panel" aria-label="评价筛选条件">
       <div class="reviews-filter">
-        <FormField
-          id="review-window"
-          label="档口"
-          :error="windowsError ? '' : undefined"
-        >
+        <FormField id="review-window" label="档口" :error="windowsError ? '' : undefined">
           <select
             id="review-window"
             v-model.number="selectedWindowId"
@@ -38,20 +40,26 @@
 
         <fieldset class="reviews-filter__group">
           <legend>评分</legend>
-          <label v-for="option in scoreOptions" :key="option.label" class="reviews-filter__radio">
+          <label v-for="option in scoreOptions" :key="option.label" class="review-pill">
             <input
               v-model="scoreFilter"
               type="radio"
               name="review-score"
               :value="option.value"
+              class="ops-visually-hidden"
               @change="reloadReviews"
             />
             <span>{{ option.label }}</span>
           </label>
         </fieldset>
 
-        <label class="reviews-filter__check">
-          <input v-model="hasImagesOnly" type="checkbox" @change="reloadReviews" />
+        <label class="review-pill review-pill--check">
+          <input
+            v-model="hasImagesOnly"
+            type="checkbox"
+            class="ops-visually-hidden"
+            @change="reloadReviews"
+          />
           <span>只看带图评价</span>
         </label>
       </div>
@@ -62,11 +70,20 @@
       </p>
     </section>
 
+    <!--
+      评分概览：单块玻璃卡。左侧蜂蜜金图标底只做装饰，分数用墨色等宽数字，
+      右侧档口名与条数承担标签职责。没有筛选档口时整块不渲染，不留空壳。
+    -->
     <section
       v-if="selectedWindowId && rating"
       class="ops-panel reviews-summary"
       aria-label="档口评分概览"
     >
+      <span class="reviews-summary__icon" aria-hidden="true">
+        <svg viewBox="0 0 20 20">
+          <path d="M10 3.2 12 8l5 .4-3.8 3.3 1.2 4.9L10 13.9 5.6 16.6l1.2-4.9L3 8.4 8 8Z" />
+        </svg>
+      </span>
       <div class="reviews-summary__score">
         <span class="reviews-summary__value">{{
           rating.averageScore === null ? '—' : rating.averageScore.toFixed(1)
@@ -75,16 +92,14 @@
       </div>
       <div class="reviews-summary__body">
         <h2>{{ selectedWindowName }}</h2>
-        <p class="reviews-summary__meta">
-          共 {{ rating.reviewCount }} 条评价；一星与五星可单独筛选，筛选后旧游标会失效并回到第一页。
-        </p>
+        <p class="reviews-summary__meta">共 {{ rating.reviewCount }} 条评价</p>
       </div>
     </section>
 
-    <section class="ops-panel ops-list-panel" aria-label="学生评价列表">
+    <section class="ops-panel ops-list-panel reviews-list-panel" aria-label="学生评价列表">
       <div class="ops-list-toolbar">
         <span class="ops-list-count">
-          {{ selectedWindowId ? `已加载 ${reviews.length} 条评价` : '请选择档口后查看评价' }}
+          {{ selectedWindowId ? `已加载 ${reviews.length} 条评价` : '未选择档口' }}
         </span>
         <span class="reviews-toolbar-hint">每页 20 条</span>
       </div>
@@ -164,9 +179,7 @@
                   >重试</BaseButton
                 >
               </p>
-              <p v-else-if="discussions.length === 0" class="reviews-state">
-                这条评价还没有讨论，可以在下方以商家身份发表第一条回复。
-              </p>
+              <p v-else-if="discussions.length === 0" class="reviews-state">还没有讨论。</p>
               <ul v-else class="discussion-list">
                 <li
                   v-for="discussion in discussions"
@@ -227,7 +240,7 @@
                 <FormField
                   :id="`reply-${review.reviewId}`"
                   label="以商家身份回复"
-                  description="回复会作为顶层讨论展示在学生端，最长 500 字；提交失败会保留输入。"
+                  description="最长 500 字。"
                   :error="replyError"
                   required
                 >
@@ -386,9 +399,7 @@ const selectedWindowName = computed(
 const emptyTitle = computed(() => (selectedWindowId.value ? '当前筛选下没有评价' : '请选择档口'))
 
 const emptyDescription = computed(() =>
-  selectedWindowId.value
-    ? '换个筛选条件再试。'
-    : '选择档口后加载评价。',
+  selectedWindowId.value ? '换个筛选条件再试。' : '选择档口后加载评价。',
 )
 
 const hideDescription = computed(() => {
@@ -676,11 +687,17 @@ function formatTime(value: string): string {
 
 <style scoped>
 /*
- * 评价页样式：筛选区沿用面板与控件变量；评价正文以卡片式排版呈现，
- * 比表格更适合长文本与图片，同时保持与现有运营端的边框、圆角和字色一致。
+ * 评价页样式：只补本页特有的三块版面——筛选胶囊、评分概览、评价卡片流。
+ * 面板、工具栏、表格状态、按钮与表单控件全部复用 operations.css 的公共类，
+ * 这里出现的颜色、圆角、阴影与时长一律引用 --ops-* 令牌，不新增色值。
+ *
+ * 版面顺序：筛选 → 评分概览 → 卡片列表。公共 .ops-page 不带段落间距，
+ * 因此块与块之间由本页统一给 16px，否则三块玻璃面板会贴在一起。
  */
+
+/* 筛选面板内边距比列表面板略小：它只有一行控件，留太多会显得空。 */
 .reviews-filter-panel {
-  padding: 16px 18px;
+  padding: 14px 16px;
 }
 
 /* 面板内的提示条紧跟在筛选行之后，负外边距会让它贴到控件上。 */
@@ -692,7 +709,7 @@ function formatTime(value: string): string {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 16px 20px;
+  gap: 14px 20px;
 }
 
 .review-window-select {
@@ -701,8 +718,9 @@ function formatTime(value: string): string {
 
 .reviews-filter__group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -718,52 +736,128 @@ function formatTime(value: string): string {
   line-height: 16px;
 }
 
-.reviews-filter__radio,
-.reviews-filter__check {
+/*
+ * 分段胶囊：label 只负责承载原生输入，视觉全部挂在 span 上。
+ * 胶囊高度对齐 .ops-input 的 38px，这样评分组、带图开关与档口下拉的底边在同一条线上。
+ */
+.review-pill {
   display: inline-flex;
-  min-height: 36px;
-  align-items: center;
-  gap: 8px;
-  color: var(--ops-ink-secondary);
-  font-size: 13px;
   cursor: pointer;
 }
 
-.reviews-filter__check {
-  margin-bottom: 1px;
+.review-pill span {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  padding: 0 14px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-control);
+  color: var(--ops-ink-secondary);
+  background: var(--ops-glass);
+  font-size: 13px;
+  line-height: 1;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
 }
 
+.review-pill:hover span {
+  border-color: var(--ops-border-strong);
+  background: var(--ops-surface);
+}
+
+/* 按下回缩只作用于胶囊本身，不动外层布局，筛选行不会因为点一下而抖宽。 */
+.review-pill:active span {
+  transform: scale(0.97);
+}
+
+/*
+ * 选中态用蜂蜜金软底而不是主色实底：它表达的是「当前筛选」而非「主操作」，
+ * 用实底会和旁边的检索按钮抢同一种强调等级。
+ */
+.review-pill input:checked + span {
+  border-color: var(--ops-honey-line);
+  color: var(--ops-primary);
+  background: var(--ops-honey-soft);
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
+  font-weight: 500;
+}
+
+/* 原生控件已移出视口，键盘焦点必须转移到胶囊上，否则 Tab 过来看不到位置。 */
+.review-pill input:focus-visible + span {
+  border-color: var(--ops-primary);
+  box-shadow: var(--ops-focus-ring-inset);
+}
+
+/* 带图开关没有 legend，单独一颗胶囊浮在筛选行右侧；文字不允许折行撑高胶囊。 */
+.review-pill--check span {
+  white-space: nowrap;
+}
+
+/*
+ * 评分概览：单块玻璃卡。左侧蜂蜜金图标底只做装饰，分数用墨色等宽数字，
+ * 右侧档口名与条数承担标签职责。
+ * 结构只有「一个数 + 一句说明」，套 .ops-stat-grid 会撑出空列，所以按统计卡的规格
+ * （12px 圆角、白玻璃、蜂蜜金图标底、--ops-ink 数值、--ops-muted 标签）在此单独实现。
+ */
 .reviews-summary {
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding: 20px 24px;
+  gap: 18px;
+  margin-top: 16px;
+  padding: 18px 20px;
+}
+
+.reviews-summary__icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: var(--ops-radius-card);
+  color: var(--ops-honey-strong);
+  background: linear-gradient(150deg, var(--ops-surface), var(--ops-honey-soft));
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
+}
+
+.reviews-summary__icon svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
 }
 
 .reviews-summary__score {
   display: flex;
   align-items: baseline;
   gap: 4px;
-  color: var(--ops-primary);
+  color: var(--ops-ink);
 }
 
 .reviews-summary__value {
   font-family: var(--font-mono);
-  font-size: 40px;
+  font-size: 34px;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1;
 }
 
 .reviews-summary__unit {
-  font-size: 13px;
   color: var(--ops-muted);
+  font-size: 13px;
 }
 
 .reviews-summary__body h2 {
   margin: 0;
   color: var(--ops-ink);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
 }
 
@@ -771,26 +865,43 @@ function formatTime(value: string): string {
   margin: 4px 0 0;
   color: var(--ops-muted);
   font-size: 12px;
-  line-height: 1.7;
+}
+
+.reviews-list-panel {
+  margin-top: 16px;
 }
 
 .reviews-toolbar-hint {
   color: var(--ops-muted);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
+/*
+ * 卡片流：间距由 gap 统一给，卡片之间不再依赖分隔线。
+ * 卡片是磨砂白纸，靠内层白色高光与低一档阴影浮起，不用加深边框来分层。
+ */
 .review-list {
   display: grid;
-  gap: 0;
+  gap: 12px;
+  padding: 16px;
 }
 
 .review-card {
-  padding: 20px 24px;
-  border-bottom: 1px solid var(--ops-border-soft);
+  padding: 18px;
+  border: 1px solid var(--ops-glass-border);
+  border-radius: var(--ops-radius-card);
+  background: linear-gradient(170deg, var(--ops-glass-strong), var(--ops-glass));
+  box-shadow: var(--ops-shadow-panel);
+  transition:
+    box-shadow var(--ops-dur-base) var(--ops-ease),
+    transform var(--ops-dur-base) var(--ops-ease);
 }
 
-.review-card:last-child {
-  border-bottom: 0;
+/* 悬停只上浮 2px 并换一档阴影；卡片内含输入框，位移量刻意控制在 2px 以内。 */
+.review-card:hover {
+  box-shadow: var(--ops-shadow-hover);
+  transform: translateY(-2px);
 }
 
 .review-card__head {
@@ -799,18 +910,19 @@ function formatTime(value: string): string {
   gap: 12px;
 }
 
+/* 头像底用蜂蜜金渐变为无头像的占位字提供暖底，不再加载任何真实图片兜底。 */
 .review-avatar {
   display: inline-flex;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 1px solid var(--ops-border);
   border-radius: 50%;
-  color: var(--ops-ink-secondary);
-  background: var(--ops-surface-sunken);
+  color: var(--ops-primary);
+  background: linear-gradient(150deg, var(--ops-surface), var(--ops-honey-soft));
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
   font-size: 14px;
   font-weight: 600;
 }
@@ -837,18 +949,22 @@ function formatTime(value: string): string {
 .review-card__time {
   color: var(--ops-muted);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
+/* 星级属于「数据」语义，亮星走蜂蜜金；未点亮的是分隔线色，整行不会出现第三种强调色。 */
 .review-stars {
   display: inline-flex;
+  flex: 0 0 auto;
   gap: 2px;
   color: var(--ops-border);
   font-size: 15px;
+  letter-spacing: 0.02em;
   line-height: 1;
 }
 
 .review-stars .is-on {
-  color: var(--ops-warning);
+  color: var(--ops-honey);
 }
 
 .review-card__content {
@@ -869,12 +985,26 @@ function formatTime(value: string): string {
   list-style: none;
 }
 
+.review-images a {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--ops-radius-control);
+}
+
 .review-images img {
+  display: block;
   width: 84px;
   height: 84px;
-  border: 1px solid var(--ops-border);
+  border: 1px solid var(--ops-glass-border);
   border-radius: var(--ops-radius-control);
   object-fit: cover;
+  transition: transform var(--ops-dur-base) var(--ops-ease);
+}
+
+/* 缩略图悬停时轻微放大，提示可点开原图；只动 transform，不改变缩略图占位尺寸。 */
+.review-images a:hover img,
+.review-images a:focus-visible img {
+  transform: scale(1.04);
 }
 
 .review-tags {
@@ -887,21 +1017,26 @@ function formatTime(value: string): string {
 }
 
 .review-tags li {
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 2px 9px;
+  border-radius: var(--ops-radius-pill);
   color: var(--ops-ink-secondary);
-  background: var(--ops-surface-sunken);
-  font-size: 12px;
+  background: var(--ops-info-soft);
+  font-size: 11.5px;
+  line-height: 1.6;
 }
 
 .review-card__foot {
   display: flex;
   justify-content: flex-start;
-  margin-top: 8px;
+  margin-top: 10px;
 }
 
+/*
+ * 讨论区：嵌在评价卡里的下沉面。底色比卡片深半度（sunken），
+ * 用 12px 圆角与卡片形成「卡中有块」的层级，而不是再叠一层浮起的阴影。
+ */
 .review-discussions {
-  margin-top: 4px;
+  margin-top: 6px;
   padding: 16px;
   border: 1px solid var(--ops-border-soft);
   border-radius: var(--ops-radius-card);
@@ -952,15 +1087,19 @@ function formatTime(value: string): string {
 .discussion-item__time {
   color: var(--ops-muted);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
+/* 商家标记是身份标签而不是状态：用蜂蜜金软底胶囊，与 .ops-status 的语义色分开。 */
 .discussion-badge {
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 1px 8px;
+  border-radius: var(--ops-radius-pill);
   color: var(--ops-primary);
-  background: var(--ops-primary-soft, #e6f0ea);
+  background: var(--ops-honey-soft);
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
   font-size: 11px;
   font-weight: 500;
+  line-height: 1.6;
 }
 
 .discussion-item__content {
@@ -972,12 +1111,16 @@ function formatTime(value: string): string {
   overflow-wrap: anywhere;
 }
 
+/* 楼层回复：白玻璃小卡 + 左侧蜂蜜金细线，表示「属于上一条讨论」而不是并列。 */
 .discussion-replies {
   display: grid;
   gap: 6px;
   margin: 10px 0 0;
   padding: 10px 12px;
-  border-left: 2px solid var(--ops-border);
+  border: 1px solid var(--ops-glass-border);
+  border-left: 2px solid var(--ops-honey-line);
+  border-radius: var(--ops-radius-control);
+  background: var(--ops-glass);
   list-style: none;
 }
 
@@ -1006,21 +1149,28 @@ function formatTime(value: string): string {
   margin-top: 6px;
 }
 
+/*
+ * 「加载更多」在两个位置复用：评价流末尾与讨论流末尾。
+ * 评价流那处没有卡片底，所以补齐列表左右内边距；讨论流那处在卡片内部，覆盖为无边距。
+ */
 .review-more {
   display: flex;
   justify-content: center;
-  padding: 16px;
-  border-top: 1px solid var(--ops-border-soft);
+  padding: 0 16px 16px;
+}
+
+.review-discussions .review-more {
+  padding: 12px 0 0;
 }
 
 .review-reply {
   margin-top: 16px;
   padding-top: 16px;
-  border-top: 1px dashed var(--ops-border);
+  border-top: 1px solid var(--ops-border-soft);
 }
 
 .review-reply__input {
-  min-height: 80px;
+  min-height: 84px;
   padding: 10px 12px;
   resize: vertical;
   line-height: 1.7;
@@ -1046,7 +1196,11 @@ function formatTime(value: string): string {
   }
 
   .reviews-summary__value {
-    font-size: 32px;
+    font-size: 28px;
+  }
+
+  .review-list {
+    padding: 12px;
   }
 
   .review-card {
@@ -1064,8 +1218,28 @@ function formatTime(value: string): string {
   }
 
   .reviews-summary {
-    flex-direction: column;
-    gap: 8px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+}
+
+/* 减少动态：卡片上浮、胶囊回缩与缩略图放大全部取消，只保留颜色与阴影变化。 */
+@media (prefers-reduced-motion: reduce) {
+  .review-card {
+    transition-property: box-shadow;
+  }
+
+  .review-card:hover {
+    transform: none;
+  }
+
+  .review-pill:active span {
+    transform: none;
+  }
+
+  .review-images a:hover img,
+  .review-images a:focus-visible img {
+    transform: none;
   }
 }
 </style>

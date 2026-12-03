@@ -9,7 +9,15 @@
       </BaseButton>
     </section>
 
-    <section class="ops-panel report-filters" aria-label="报表时间筛选">
+    <!--
+      查询条件做成一张玻璃卡：左对齐字段，右侧按钮只承担「按当前区间重查」。
+      面板本身带磨砂底与浮起阴影（.ops-panel），这里不另加底色。
+    -->
+    <section
+      class="ops-panel report-filters ops-panel--rise"
+      style="--i: 0"
+      aria-label="报表时间筛选"
+    >
       <form class="report-filter-form" @submit.prevent="applyRange">
         <label class="report-field">
           <span>开始日期</span>
@@ -27,26 +35,47 @@
 
     <p v-if="loadError" class="ops-inline-note" role="alert">{{ loadError }}</p>
 
-    <section class="report-summary" aria-label="汇总指标">
-      <article class="report-card">
-        <span class="report-card__label">销售额</span>
-        <strong class="report-card__value">¥ {{ money(report?.grossAmount) }}</strong>
+    <!--
+      汇总四卡复用工作台的公共统计卡（.ops-stat-grid + .ops-stat-card）：
+      只有标签与数值，没有图标——这四项没有专属图标语义，硬配一枚反而误导口径。
+      刷新期间展示上一批数字，不置空，避免整块闪烁。
+    -->
+    <section class="ops-stat-grid report-summary" aria-label="汇总指标">
+      <article class="ops-stat-card ops-panel--rise" style="--i: 1">
+        <div class="ops-stat-card__head">
+          <span class="ops-stat-card__label">销售额</span>
+        </div>
+        <strong class="ops-stat-card__value">
+          <em class="report-unit">¥</em>{{ money(report?.grossAmount) }}
+        </strong>
       </article>
-      <article class="report-card">
-        <span class="report-card__label">已支付订单</span>
-        <strong class="report-card__value">{{ report?.orderCount ?? 0 }}</strong>
+      <article class="ops-stat-card ops-panel--rise" style="--i: 2">
+        <div class="ops-stat-card__head">
+          <span class="ops-stat-card__label">已支付订单</span>
+        </div>
+        <strong class="ops-stat-card__value">{{ report?.orderCount ?? 0 }}</strong>
       </article>
-      <article class="report-card">
-        <span class="report-card__label">客单价</span>
-        <strong class="report-card__value">¥ {{ money(report?.averageOrderAmount) }}</strong>
+      <article class="ops-stat-card ops-panel--rise" style="--i: 3">
+        <div class="ops-stat-card__head">
+          <span class="ops-stat-card__label">客单价</span>
+        </div>
+        <strong class="ops-stat-card__value">
+          <em class="report-unit">¥</em>{{ money(report?.averageOrderAmount) }}
+        </strong>
       </article>
-      <article class="report-card">
-        <span class="report-card__label">菜品份数</span>
-        <strong class="report-card__value">{{ report?.paidQuantity ?? 0 }}</strong>
+      <article class="ops-stat-card ops-panel--rise" style="--i: 4">
+        <div class="ops-stat-card__head">
+          <span class="ops-stat-card__label">菜品份数</span>
+        </div>
+        <strong class="ops-stat-card__value">{{ report?.paidQuantity ?? 0 }}</strong>
       </article>
     </section>
 
-    <section class="ops-panel ops-list-panel" aria-label="分档口明细">
+    <section
+      class="ops-panel ops-list-panel ops-panel--rise"
+      style="--i: 5"
+      aria-label="分档口明细"
+    >
       <div class="ops-list-toolbar">
         <span class="report-caption">
           {{ rangeCaption }}
@@ -219,12 +248,16 @@ function formatDateTime(value: string): string {
 
 <style scoped>
 /*
- * 报表页：时间筛选与指标卡分离，指标卡强调数字、弱化口径说明；
+ * 报表页：时间筛选与汇总卡分离，汇总卡强调数字、弱化口径说明；
  * 明细表只展示服务端返回值，除零与格式化在前端兜底。
+ *
+ * 视觉上整页只引用令牌：筛选卡与明细面板走公共 .ops-panel 的磨砂白，
+ * 汇总卡走公共 .ops-stat-card，页面自带样式只处理间距与「¥」单位字号，
+ * 不定义新的颜色、圆角与阴影。
  */
 .report-filters {
   margin-bottom: 16px;
-  padding: 16px 20px;
+  padding: 14px 16px 16px;
 }
 
 .report-filter-form {
@@ -234,6 +267,7 @@ function formatDateTime(value: string): string {
   gap: 12px;
 }
 
+/* 字段标签只是字段名，和值分两行排；标签用弱色，值才是可操作区。 */
 .report-field {
   display: grid;
   gap: 6px;
@@ -251,40 +285,21 @@ function formatDateTime(value: string): string {
   font-size: 12px;
 }
 
+/* 汇总卡之间留 14px，与工作台的四卡间距一致；下方与明细面板分开 16px。 */
 .report-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
   margin-bottom: 16px;
 }
 
-.report-card {
-  display: grid;
-  gap: 6px;
-  padding: 16px 18px;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-card);
-  background: var(--ops-surface);
-}
-
-.report-card__label {
+/* 「¥」比数值小一档且取弱色，四张卡的数字才不会被货币符号撑歪。 */
+.report-unit {
+  margin-right: 3px;
   color: var(--ops-muted);
-  font-size: 12px;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 400;
 }
 
-.report-card__value {
-  color: var(--ops-ink);
-  font-size: 24px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.report-card__hint {
-  color: var(--ops-muted);
-  font-size: 11px;
-  line-height: 1.5;
-}
-
+/* 销售额列是主指标，用等宽数字加粗；其余列保持表格默认字重。 */
 .report-amount {
   color: var(--ops-ink);
   font-variant-numeric: tabular-nums;
@@ -294,25 +309,5 @@ function formatDateTime(value: string): string {
 .report-caption {
   color: var(--ops-muted);
   font-size: 12px;
-}
-
-.report-footnote {
-  max-width: 820px;
-  margin: 14px 0 0;
-  color: var(--ops-muted);
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-@media (max-width: 900px) {
-  .report-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 520px) {
-  .report-summary {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 </style>

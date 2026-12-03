@@ -16,7 +16,7 @@
     <p v-if="actionError" class="ops-inline-note" role="alert">{{ actionError }}</p>
 
     <div class="scope-layout">
-      <section class="ops-panel scope-candidates" aria-label="候选账号">
+      <section class="ops-panel ops-list-panel scope-candidates" aria-label="候选账号">
         <div class="ops-list-toolbar scope-candidates__toolbar">
           <form class="ops-search" @submit.prevent="searchCandidates">
             <span class="ops-visually-hidden">按用户名、邮箱或用户号检索候选账号</span>
@@ -36,61 +36,61 @@
           </BaseButton>
         </div>
 
-        <p class="scope-hint">{{ candidateLead }}</p>
+        <div class="scope-candidates__body">
+          <p class="scope-hint">{{ candidateLead }}</p>
 
-        <div v-if="candidateError" class="scope-state scope-state--error" role="alert">
-          <p>{{ candidateError }}</p>
-          <BaseButton variant="neutral" @click="searchCandidates">重新检索</BaseButton>
-        </div>
-        <p v-else-if="candidateLoading" class="scope-state" role="status">正在检索候选账号…</p>
-        <p v-else-if="candidates.length === 0" class="scope-state">
-          没有匹配的候选账号。可直接在下方输入用户 UUID 打开。
-        </p>
-        <template v-else>
-          <ul class="scope-candidate-list" aria-label="候选账号列表">
-            <li v-for="candidate in candidates" :key="candidate.userUuid">
-              <button
-                type="button"
-                class="scope-candidate"
-                :class="{ 'is-selected': candidate.userUuid === selectedUuid }"
-                @click="selectCandidate(candidate)"
-              >
-                <span class="scope-candidate__name">{{ candidate.username }}</span>
-                <span class="scope-candidate__meta">
-                  {{ roleLabel(candidate.roleCode) }} · {{ candidate.userNo }}
-                </span>
-              </button>
-            </li>
-          </ul>
-          <div v-if="candidateHasMore" class="scope-more">
-            <BaseButton
-              variant="neutral"
-              :loading="candidateLoadingMore"
-              :disabled="candidateLoadingMore"
-              @click="loadMoreCandidates"
-            >
-              加载更多
-            </BaseButton>
+          <div v-if="candidateError" class="scope-state scope-state--error" role="alert">
+            <p>{{ candidateError }}</p>
+            <BaseButton variant="neutral" @click="searchCandidates">重新检索</BaseButton>
           </div>
-        </template>
-
-        <form class="scope-uuid" @submit.prevent="openByUuid">
-          <label class="scope-uuid__label" for="scope-uuid">直接按用户 UUID 打开</label>
-          <div class="scope-uuid__row">
-            <input
-              id="scope-uuid"
-              v-model="uuidInput"
-              class="ops-input"
-              placeholder="例如 3f2b8c1e-..."
-              autocomplete="off"
-            />
-            <BaseButton type="submit" variant="neutral" :disabled="scopeLoading">打开</BaseButton>
-          </div>
-          <p v-if="uuidError" class="ops-field__error" role="alert">{{ uuidError }}</p>
-          <p class="scope-hint">
-            用于候选检索尚未覆盖的新员工；顾客和系统管理员不能持有管理范围，保存时服务端会拒绝。
+          <p v-else-if="candidateLoading" class="scope-state" role="status">正在检索候选账号…</p>
+          <p v-else-if="candidates.length === 0" class="scope-state">
+            没有匹配的候选账号。可直接在下方输入用户 UUID 打开。
           </p>
-        </form>
+          <template v-else>
+            <ul class="scope-candidate-list" aria-label="候选账号列表">
+              <li v-for="candidate in candidates" :key="candidate.userUuid">
+                <button
+                  type="button"
+                  class="scope-candidate"
+                  :class="{ 'is-selected': candidate.userUuid === selectedUuid }"
+                  @click="selectCandidate(candidate)"
+                >
+                  <span class="scope-candidate__name">{{ candidate.username }}</span>
+                  <span class="scope-candidate__meta">
+                    {{ roleLabel(candidate.roleCode) }} · {{ candidate.userNo }}
+                  </span>
+                </button>
+              </li>
+            </ul>
+            <div v-if="candidateHasMore" class="scope-more">
+              <BaseButton
+                variant="neutral"
+                :loading="candidateLoadingMore"
+                :disabled="candidateLoadingMore"
+                @click="loadMoreCandidates"
+              >
+                加载更多
+              </BaseButton>
+            </div>
+          </template>
+
+          <form class="scope-uuid" @submit.prevent="openByUuid">
+            <label class="scope-uuid__label" for="scope-uuid">直接按用户 UUID 打开</label>
+            <div class="scope-uuid__row">
+              <input
+                id="scope-uuid"
+                v-model="uuidInput"
+                class="ops-input"
+                placeholder="例如 3f2b8c1e-..."
+                autocomplete="off"
+              />
+              <BaseButton type="submit" variant="neutral" :disabled="scopeLoading">打开</BaseButton>
+            </div>
+            <p v-if="uuidError" class="ops-field__error" role="alert">{{ uuidError }}</p>
+            <p class="scope-hint">顾客与系统管理员不能持有管理范围。</p>
+          </form>
+        </div>
       </section>
 
       <section class="ops-panel scope-editor" aria-label="管理范围编辑">
@@ -121,9 +121,7 @@
                 <h3 id="current-scope-title">当前范围</h3>
                 <span class="scope-block__count">{{ draftScopes.length }} 项</span>
               </div>
-              <p v-if="draftScopes.length === 0" class="scope-state">
-                该账号尚未持有任何管理范围，只能按角色访问“本人数据”能力。
-              </p>
+              <p v-if="draftScopes.length === 0" class="scope-state">尚未持有任何管理范围。</p>
               <ul v-else class="scope-chip-list">
                 <li v-for="scope in draftScopes" :key="scopeKey(scope)" class="scope-chip">
                   <span class="scope-chip__type">{{ scopeTypeLabel(scope.scopeType) }}</span>
@@ -144,7 +142,6 @@
             <section class="scope-block" aria-labelledby="add-scope-title">
               <div class="scope-block__head">
                 <h3 id="add-scope-title">添加范围</h3>
-                <span class="scope-block__hint">保存后整体覆盖</span>
               </div>
 
               <div class="scope-add-grid">
@@ -217,7 +214,7 @@
 
               <p v-if="addError" class="ops-field__error" role="alert">{{ addError }}</p>
               <p v-if="draftType === 'PLATFORM'" class="scope-hint scope-hint--warning">
-                全平台范围可查看所有餐厅与档口，是授权链的根；只应授予明确需要跨餐厅管理的总经理。
+                全平台范围可访问所有餐厅与档口，请谨慎授予。
               </p>
 
               <div class="scope-add-actions">
@@ -232,8 +229,8 @@
             </p>
 
             <footer class="scope-editor__footer">
-              <span class="scope-dirty" :class="{ 'is-dirty': dirty }">
-                {{ dirty ? '有未保存的范围变更' : '范围与服务端一致' }}
+              <span class="ops-status" :class="dirty ? 'ops-status--open' : 'ops-status--active'">
+                <i aria-hidden="true"></i>{{ dirty ? '有未保存的变更' : '与服务端一致' }}
               </span>
               <div class="scope-editor__actions">
                 <BaseButton
@@ -248,9 +245,7 @@
                 </BaseButton>
               </div>
             </footer>
-            <p class="scope-hint">
-              保存是覆盖式写入：请求中的列表就是该账号最终持有的全部范围。撤销范围同样通过移除后保存完成。
-            </p>
+            <p class="scope-hint">保存会整体覆盖该账号的范围。</p>
           </template>
         </template>
       </section>
@@ -297,10 +292,14 @@ const candidateError = ref('')
 const candidateCursor = ref<string | null>(null)
 const candidateHasMore = ref(false)
 
+/**
+ * 候选列表上方的一句说明：只交代结果范围，不解释权限推导与排序规则。
+ * 具体能看到哪些账号仍由服务端按角色裁剪，前端不做二次过滤。
+ */
 const candidateLead = computed(() =>
   isGeneralManager.value
-    ? '只显示可持有管理范围的业务角色：档口负责人、餐厅经理、总经理；结果按账号创建顺序倒序分页。'
-    : '只显示已在本餐厅或其档口范围内、且可持有管理范围的业务角色；新员工首次授权请由总经理完成。',
+    ? '仅列出可持有管理范围的业务角色。'
+    : '仅列出本餐厅范围内可授权的业务角色。',
 )
 
 const uuidInput = ref('')
@@ -655,19 +654,27 @@ function roleLabel(roleCode: string): string {
 
 <style scoped>
 /*
- * 管理范围页：左侧候选检索、右侧范围编辑，两列在窄屏自动堆叠。
- * 范围条目使用可移除的胶囊行，保存按钮与脏状态固定在同一底栏，避免误存。
+ * 管理范围页：左侧候选检索、右侧范围编辑，窄屏自动堆叠成单列。
+ *
+ * 两张面板都复用 .ops-panel 的玻璃底；候选面板再叠加 .ops-list-panel 与
+ * .ops-list-toolbar，让「检索头 + 候选列表」读成一张列表卡，而不是在面板里再套一层框。
+ * 这里出现的颜色、圆角、阴影与时长一律引用 --ops-* 令牌，不声明新的色值。
  */
 .scope-layout {
   display: grid;
-  grid-template-columns: minmax(260px, 0.9fr) minmax(0, 1.4fr);
+  grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.4fr);
   gap: 16px;
   align-items: start;
 }
 
-.scope-candidates,
+/* 编辑面板只有内容没有工具栏，内边距直接给在面板上。 */
 .scope-editor {
   padding: 18px 20px;
+}
+
+/* 候选面板的工具栏自带内边距与下沿分区线，后续内容统一放在主体块里补内边距。 */
+.scope-candidates__body {
+  padding: 4px 18px 18px;
 }
 
 .scope-candidates__toolbar {
@@ -675,7 +682,7 @@ function roleLabel(roleCode: string): string {
 }
 
 .scope-hint {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   color: var(--ops-muted);
   font-size: 12px;
   line-height: 1.6;
@@ -696,38 +703,69 @@ function roleLabel(roleCode: string): string {
   color: var(--ops-danger);
 }
 
+/* 未选账号时的空态位于编辑面板正中央，用留白说明「这一侧还没有内容」。 */
+.scope-state--empty {
+  margin: 0;
+  padding: 56px 12px;
+  text-align: center;
+}
+
 .scope-state--empty h2 {
   margin: 0 0 4px;
   color: var(--ops-ink);
   font-size: 15px;
+  font-weight: 600;
 }
 
+/* 候选列表限高滚动：角色多时不让左侧面板无限变长，右侧编辑器始终可见。 */
 .scope-candidate-list {
   display: grid;
-  margin: 12px 0 0;
-  padding: 0;
-  gap: 6px;
-  list-style: none;
   max-height: 360px;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
   overflow: auto;
+  list-style: none;
+  scrollbar-color: var(--ops-border) transparent;
+  scrollbar-width: thin;
 }
 
+/*
+ * 候选行是一颗可点的玻璃胶囊：悬停时右移 2px 并透出底色，选中态换成蜂蜜金软底。
+ * 位移只发生在悬停/按下，列表宽度不变，滚动条不会因交互抖动。
+ */
 .scope-candidate {
   display: grid;
   width: 100%;
   gap: 2px;
   padding: 8px 10px;
-  border: 1px solid transparent;
+  border: 1px solid var(--ops-glass-border);
   border-radius: var(--ops-radius-control);
   color: inherit;
-  background: var(--ops-surface-sunken);
+  background: var(--ops-glass);
   text-align: left;
   cursor: pointer;
+  transition:
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
 }
 
-.scope-candidate:hover,
+.scope-candidate:hover {
+  border-color: var(--ops-honey-line);
+  background: var(--ops-surface);
+  transform: translateX(2px);
+}
+
+.scope-candidate:active {
+  transform: translateX(2px) scale(0.995);
+}
+
 .scope-candidate.is-selected {
-  border-color: var(--ops-primary);
+  border-color: var(--ops-honey-line);
+  background: var(--ops-honey-soft);
+  box-shadow: inset 0 0 0 1px var(--ops-honey-line);
 }
 
 .scope-candidate__name {
@@ -736,9 +774,14 @@ function roleLabel(roleCode: string): string {
   font-weight: 600;
 }
 
+.scope-candidate.is-selected .scope-candidate__name {
+  color: var(--ops-primary);
+}
+
 .scope-candidate__meta {
   color: var(--ops-muted);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .scope-more {
@@ -747,6 +790,7 @@ function roleLabel(roleCode: string): string {
   padding-top: 10px;
 }
 
+/* UUID 直开区在候选列表下方，用一条分隔线与检索结果断开。 */
 .scope-uuid {
   margin-top: 16px;
   padding-top: 14px;
@@ -783,6 +827,7 @@ function roleLabel(roleCode: string): string {
   margin: 2px 0 4px;
   color: var(--ops-ink);
   font-size: 17px;
+  font-weight: 600;
 }
 
 .scope-editor__meta {
@@ -792,7 +837,7 @@ function roleLabel(roleCode: string): string {
 }
 
 .scope-block {
-  margin-top: 18px;
+  margin-top: 16px;
 }
 
 .scope-block__head {
@@ -806,32 +851,46 @@ function roleLabel(roleCode: string): string {
 .scope-block__head h3 {
   margin: 0;
   color: var(--ops-ink);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
-.scope-block__count,
-.scope-block__hint {
+/* 计数做成胶囊，与列表页的计数标签同一形状语言。 */
+.scope-block__count {
+  padding: 2px 10px;
+  border-radius: var(--ops-radius-pill);
   color: var(--ops-muted);
-  font-size: 12px;
+  background: var(--ops-surface-sunken);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
 }
 
 .scope-chip-list {
   display: grid;
+  gap: 6px;
   margin: 0;
   padding: 0;
-  gap: 6px;
   list-style: none;
 }
 
+/* 范围条目：浅玻璃行，悬停时只提亮底色与描边，不整块变色（整块变色会被误读为选中）。 */
 .scope-chip {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border: 1px solid var(--ops-border-soft);
+  border: 1px solid var(--ops-glass-border);
   border-radius: var(--ops-radius-control);
+  background: var(--ops-glass);
+  transition:
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease);
+}
+
+.scope-chip:hover {
+  border-color: var(--ops-honey-line);
+  background: var(--ops-surface);
 }
 
 .scope-chip__type {
@@ -844,14 +903,22 @@ function roleLabel(roleCode: string): string {
   font-size: 13px;
 }
 
+/* 移除是行内破坏性操作：平时只有文字，悬停才浮出淡红底，避免一整列红字。 */
 .scope-chip__remove {
-  padding: 4px 8px;
+  padding: 4px 10px;
   border: 0;
   border-radius: var(--ops-radius-control);
   color: var(--ops-danger);
   background: transparent;
   font-size: 12px;
   cursor: pointer;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease);
+}
+
+.scope-chip__remove:hover:not(:disabled) {
+  background: var(--ops-danger-soft);
 }
 
 .scope-chip__remove:disabled {
@@ -881,16 +948,6 @@ function roleLabel(roleCode: string): string {
   border-top: 1px solid var(--ops-border-soft);
 }
 
-.scope-dirty {
-  color: var(--ops-muted);
-  font-size: 12px;
-}
-
-.scope-dirty.is-dirty {
-  color: var(--ops-danger);
-  font-weight: 500;
-}
-
 .scope-editor__actions {
   display: flex;
   gap: 8px;
@@ -910,6 +967,18 @@ function roleLabel(roleCode: string): string {
   .scope-editor__footer {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .scope-editor__actions {
+    width: 100%;
+  }
+}
+
+/* 减少动态：候选行的横移与回缩取消，只保留底色与描边变化。 */
+@media (prefers-reduced-motion: reduce) {
+  .scope-candidate:hover,
+  .scope-candidate:active {
+    transform: none;
   }
 }
 </style>

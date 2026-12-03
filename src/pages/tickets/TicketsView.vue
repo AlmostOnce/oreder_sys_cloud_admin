@@ -55,8 +55,6 @@
           <span class="ops-list-count">已加载 {{ tickets.length }} 条</span>
         </div>
       </div>
-
-
       <TableState
         :loading="loading"
         :error="loadError"
@@ -88,14 +86,16 @@
             <tbody>
               <tr v-for="ticket in filteredTickets" :key="ticket.ticketId">
                 <th scope="row">
-                  <span class="ops-table__primary">{{ ticket.displayNo }}</span>
+                  <span class="ops-table__primary ticket-no">{{ ticket.displayNo }}</span>
                   <span class="ops-table__secondary">{{ formatTime(ticket.createdAt) }} 提交</span>
                 </th>
                 <td>
                   <span class="ops-table__primary">{{ ticket.typeLabel }}</span>
                   <span class="ops-table__secondary">{{ ticket.categoryLabel }}</span>
                 </td>
-                <td class="ticket-description">{{ ticket.description || '—' }}</td>
+                <td class="ticket-description">
+                  <span class="ticket-description__text">{{ ticket.description || '—' }}</span>
+                </td>
                 <td>
                   <span class="ops-table__primary">{{ ticket.windowName || '不涉及档口' }}</span>
                   <span class="ops-table__secondary">
@@ -234,9 +234,7 @@
             aria-labelledby="ticket-accept-title"
           >
             <h3 id="ticket-accept-title">受理工单</h3>
-            <p class="ticket-hint">
-              受理后工单进入处理中，学生端会收到状态变更通知；受理不会关闭工单。
-            </p>
+            <p class="ticket-hint">受理后学生端会收到通知。</p>
             <BaseButton
               :loading="actionBusy === 'accept'"
               :disabled="!!actionBusy"
@@ -253,7 +251,7 @@
                 <FormField
                   id="ticket-reply"
                   label="回复内容"
-                  description="回复会进入学生可见时间线并提醒学生查看，最长 1000 字；提交失败会保留输入。"
+                  description="最长 1000 字，学生可见。"
                   :error="replyError"
                   required
                 >
@@ -286,7 +284,7 @@
                 <FormField
                   id="ticket-note"
                   label="备注内容"
-                  description="仅管理端可见，不通知学生，也不会写入学生端时间线。"
+                  description="仅管理端可见。"
                   :error="noteError"
                   required
                 >
@@ -317,9 +315,7 @@
             <section class="ticket-section ticket-close" aria-labelledby="ticket-close-title">
               <div>
                 <h3 id="ticket-close-title">关闭工单</h3>
-                <p class="ticket-hint">
-                  关闭后工单只读，不能继续回复或添加备注；该操作不会触发退款。
-                </p>
+                <p class="ticket-hint">关闭后不能继续回复。</p>
               </div>
               <BaseButton variant="danger" :disabled="!!actionBusy" @click="askClose"
                 >关闭工单</BaseButton
@@ -327,9 +323,7 @@
             </section>
           </template>
 
-          <p v-else class="ticket-state">
-            工单已关闭，只能查看历史记录；如需继续处理，请让学生重新提交反馈。
-          </p>
+          <p v-else class="ticket-state">工单已关闭，只能查看历史记录。</p>
         </template>
 
         <div class="ops-dialog__actions ticket-detail__footer">
@@ -449,9 +443,7 @@ const effectiveType = computed<TicketType | null>(() =>
 )
 
 const emptyDescription = computed(() =>
-  statusFilter.value
-    ? '可以切换状态查看其他工单，或稍后刷新队列。'
-    : '学生提交反馈后会出现在这里，也可以稍后刷新队列。',
+  statusFilter.value ? '可以切换状态查看其他工单。' : '学生提交反馈后会出现在这里。',
 )
 
 /** 本地关键词筛选：只过滤已加载数据，不伪造服务端搜索结果。 */
@@ -699,17 +691,29 @@ function formatTime(value: string | null): string {
 
 <style scoped>
 /*
- * 工单页样式：列表沿用运营端表格；详情使用可滚动模态框，
- * 时间线用左侧竖线体现先后顺序，内部备注以暖色底强调“仅管理端可见”。
+ * 工单页私有样式。
+ *
+ * 列表骨架（面板、筛选条、搜索框、表格、状态胶囊、加载/空态）沿用 operations.css
+ * 的公共类，这里只补本页特有内容：
+ * 1. 搜索框 + 类型/状态筛选的排布（搜索占左侧弹性宽度，筛选项靠右成组）；
+ * 2. 工单号等宽、反馈内容两行截断（列宽稳定，长描述不撑开表格）；
+ * 3. 详情对话框内的键值小格、处理时间线、内部备注的暖色标记；
+ * 4. 「仅管理端可见」标签与关闭区做成可辨识的独立块。
+ * 对话框的 16px 圆角、玻璃底、浮层阴影、遮罩模糊与 200ms 进场全部由
+ * .ops-dialog 提供，页面只收窄宽度，不重复声明这些视觉规则。
+ * 颜色、圆角、阴影、时长统一引用 --ops-* 令牌，页面内不写死新的十六进制色值。
  */
 .ticket-toolbar {
   flex-wrap: wrap;
+  row-gap: 10px;
 }
 
+/* 筛选组靠右成组，允许换行：类型下拉在窄容器里不会把计数挤出行外。 */
 .ticket-toolbar__right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 16px;
+  gap: 10px 16px;
 }
 
 .ticket-status-filter {
@@ -720,32 +724,60 @@ function formatTime(value: string | null): string {
   font-size: 12px;
 }
 
+.ticket-status-filter > span {
+  flex: 0 0 auto;
+}
+
 .ticket-status-filter select {
   min-width: 120px;
 }
 
-
-.ticket-description {
-  max-width: 280px;
-  color: var(--ops-ink-secondary);
-  line-height: 1.6;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+/* 八列在窄屏依次压缩会把中文标题挤成竖排，给一个下限让横向滚动接管。 */
+.ticket-table {
+  min-width: 1080px;
 }
 
+/* 工单号用等宽字体，和订单号、退款单号同一套数字字形。 */
+.ticket-no {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+}
+
+/*
+ * 反馈内容截断到两行：列表只做扫读，完整描述在详情对话框里。
+ * 截断写在内层 span 上：td 一旦改成非 table-cell 的 display，
+ * 列宽与分隔线会脱离表格布局，内层块级截断才不会影响表格结构。
+ */
+.ticket-description {
+  max-width: 280px;
+}
+
+.ticket-description__text {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ops-ink-secondary);
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* 分页按钮与表格之间补一条区段线，和订单、退款队列的尾部一致。 */
 .ticket-more {
   display: flex;
   justify-content: center;
-  padding: 16px;
+  padding: 14px 16px;
   border-top: 1px solid var(--ops-border-soft);
 }
 
+/*
+ * 详情对话框只收窄宽度：内边距由 .ops-dialog__form 的 24px 统一提供，
+ * 这里必须复位为 0，否则内外两层叠加成 48px，时间线与表单被挤成窄条。
+ */
 .ticket-detail {
-  width: min(720px, calc(100vw - 24px));
+  width: min(760px, calc(100vw - 24px));
   max-height: calc(100vh - 32px);
-  padding: 24px;
+  padding: 0;
   overflow: auto;
 }
 
@@ -771,9 +803,11 @@ function formatTime(value: string | null): string {
   margin-bottom: 16px;
 }
 
+/* 「学生有未读回复」是提醒而不是错误，用暖琥珀胶囊，与状态标签同一形状语言。 */
 .ticket-flag {
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: 2px 9px;
+  border: 1px solid var(--ops-warning-line);
+  border-radius: var(--ops-radius-pill);
   color: var(--ops-warning);
   background: var(--ops-warning-soft);
   font-size: 11px;
@@ -781,30 +815,40 @@ function formatTime(value: string | null): string {
 }
 
 .ticket-head__updated {
+  margin-left: auto;
   color: var(--ops-muted);
   font-size: 12px;
 }
 
+/*
+ * 关联信息：每个字段是一枚独立小格（白玻璃 + 8px 圆角），
+ * 比一整块深底更容易按「学生 / 档口 / 订单」逐项扫读；
+ * 小屏两列、再窄一列，字段值允许任意断行，长设备串不会撑破格子。
+ */
 .ticket-facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px 20px;
+  gap: 10px;
   margin: 0 0 20px;
-  padding: 16px;
+}
+
+.ticket-facts > div {
+  min-width: 0;
+  padding: 10px 12px;
   border: 1px solid var(--ops-border-soft);
-  border-radius: var(--ops-radius-card);
-  background: var(--ops-surface-sunken);
+  border-radius: var(--ops-radius-control);
+  background: var(--ops-glass);
 }
 
 .ticket-facts dt {
   color: var(--ops-muted);
-  font-size: 12px;
+  font-size: 11.5px;
 }
 
 .ticket-facts dd {
-  margin: 2px 0 0;
+  margin: 3px 0 0;
   color: var(--ops-ink);
-  font-size: 13px;
+  font-size: 12.5px;
   overflow-wrap: anywhere;
 }
 
@@ -815,10 +859,25 @@ function formatTime(value: string | null): string {
 }
 
 .ticket-section h3 {
+  position: relative;
   margin: 0 0 8px;
+  padding-left: 10px;
   color: var(--ops-ink);
   font-size: 14px;
   font-weight: 600;
+}
+
+/* 段落标题左侧一道蜂蜜金短条：纯装饰的分节记号，不承载任何状态含义。 */
+.ticket-section h3::before {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 3px;
+  height: 12px;
+  border-radius: var(--ops-radius-pill);
+  background: var(--ops-honey);
+  content: '';
+  transform: translateY(-50%);
 }
 
 .ticket-description-text {
@@ -839,19 +898,29 @@ function formatTime(value: string | null): string {
   list-style: none;
 }
 
+/* 缩略图：控件档圆角 + 悬停时轻微上浮，提示可以点开看大图。 */
 .ticket-images img {
   width: 78px;
   height: 78px;
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-control);
   object-fit: cover;
+  transition: box-shadow var(--ops-dur-base) var(--ops-ease);
 }
 
+.ticket-images a:hover img {
+  box-shadow: var(--ops-shadow-hover);
+}
+
+/*
+ * 处理时间线：左侧一道细线表示先后顺序，每条记录是一块玻璃小卡。
+ * 节点圆点用 2px 白描边把它从竖线上「顶」出来，滚动时节点不会与线段糊在一起。
+ */
 .ticket-timeline {
   display: grid;
-  gap: 12px;
+  gap: 10px;
   margin: 0;
-  padding: 0 0 0 16px;
+  padding: 0 0 0 18px;
   border-left: 2px solid var(--ops-border-soft);
   list-style: none;
 }
@@ -859,24 +928,26 @@ function formatTime(value: string | null): string {
 .ticket-timeline li {
   position: relative;
   padding: 10px 12px;
+  border: 1px solid var(--ops-border-soft);
   border-radius: var(--ops-radius-control);
-  background: var(--ops-surface-sunken);
+  background: var(--ops-glass);
 }
 
 .ticket-timeline li::before {
   position: absolute;
-  top: 16px;
-  left: -23px;
+  top: 15px;
+  left: -25px;
   width: 8px;
   height: 8px;
   border: 2px solid var(--ops-surface);
   border-radius: 50%;
-  background: var(--ops-border);
+  background: var(--ops-border-strong);
   content: '';
 }
 
+/* 内部备注：暖琥珀描边 + 软底，和公开回复一眼可分；节点同步染色。 */
 .ticket-timeline li.is-internal {
-  border: 1px solid var(--ops-border);
+  border-color: var(--ops-warning-line);
   background: var(--ops-warning-soft);
 }
 
@@ -903,10 +974,11 @@ function formatTime(value: string | null): string {
 }
 
 .ticket-internal-badge {
-  padding: 1px 6px;
-  border-radius: 4px;
+  padding: 1px 8px;
+  border: 1px solid var(--ops-warning-line);
+  border-radius: var(--ops-radius-pill);
   color: var(--ops-warning);
-  background: #fff;
+  background: var(--ops-surface);
   font-size: 11px;
   font-weight: 500;
 }
@@ -948,12 +1020,21 @@ function formatTime(value: string | null): string {
   line-height: 1.7;
 }
 
+/*
+ * 关闭工单区：整块抬成一张中性玻璃卡，与「回复」「备注」两个表单段分开，
+ * 颜色只交给右侧的危险按钮，区块本身不染色——关闭是终态动作，但不该比主流程更抢眼。
+ */
 .ticket-close {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  margin-top: 20px;
+  padding: 14px 16px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-card);
+  background: var(--ops-glass);
 }
 
 .ticket-close .ticket-hint {
@@ -986,6 +1067,13 @@ function formatTime(value: string | null): string {
   .ticket-toolbar__right {
     width: 100%;
     justify-content: space-between;
+  }
+}
+
+/* 减少动态：缩略图不再随悬停改变阴影，只保留静态描边。 */
+@media (prefers-reduced-motion: reduce) {
+  .ticket-images img {
+    transition: none;
   }
 }
 </style>
