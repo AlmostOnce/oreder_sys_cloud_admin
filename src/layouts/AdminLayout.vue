@@ -97,6 +97,31 @@
         </div>
       </header>
 
+      <nav class="ops-tabs" aria-label="已打开的页面">
+        <a
+          v-for="tab in openTabs"
+          :key="tab.name"
+          class="ops-tab"
+          :class="{ 'is-active': tab.name === route.name }"
+          :href="tab.path"
+          @click.prevent="void router.push(tab.path)"
+        >
+          <span class="ops-tab__dot" aria-hidden="true"></span>
+          <span>{{ tab.title }}</span>
+          <span
+            v-if="tab.closable"
+            class="ops-tab__close"
+            role="button"
+            tabindex="0"
+            :aria-label="`关闭 ${tab.title}`"
+            @click.prevent.stop="closeTab(tab)"
+            @keydown.enter.prevent.stop="closeTab(tab)"
+            @keydown.space.prevent.stop="closeTab(tab)"
+            >✕</span
+          >
+        </a>
+      </nav>
+
       <RouterView />
     </div>
   </div>
@@ -134,6 +159,100 @@ const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
 const navigationGroups = computed(() => navigationGroupsForRole(auth.profile?.roleCode))
 /** 顶栏标题；未匹配到业务页面时回退为“运营概览”。 */
 const title = computed(() => pageTitle(route.name))
+
+/** 页签栏条目；只描述「本次会话打开过哪些页面」，不参与判权。 */
+interface NavigationTab {
+  name: string
+  path: string
+  title: string
+  closable: boolean
+}
+
+/** 首页固定在页签最左且不可关闭，保证任何时候都有回到导航根的入口。 */
+const HOME_TAB: NavigationTab = { name: 'home', path: '/', title: '运营概览', closable: false }
+const TAB_STORAGE_KEY = 'admin:open-tabs'
+/** 最多保留 8 个页签，超出时先挤掉最早打开的那个，避免页签栏无限增长。 */
+const MAX_TABS = 8
+const openTabs = ref<NavigationTab[]>([HOME_TAB])
+
+/** 从会话存储恢复页签；数据损坏或不可用时静默回退到只有首页。 */
+function restoreOpenTabs(): void {
+  try {
+    const raw = sessionStorage.getItem(TAB_STORAGE_KEY)
+    if (!raw) return
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return
+    const restored = parsed.filter((item): item is NavigationTab => {
+      if (typeof item !== 'object' || item === null) return false
+      const candidate = item as Partial<NavigationTab>
+      return (
+        typeof candidate.name === 'string' &&
+        candidate.name !== HOME_TAB.name &&
+        typeof candidate.path === 'string' &&
+        typeof candidate.title === 'string'
+      )
+    })
+    if (restored.length) {
+      openTabs.value = [
+        HOME_TAB,
+        ...restored.slice(0, MAX_TABS - 1).map((tab) => ({ ...tab, closable: true })),
+      ]
+    }
+  } catch {
+    // 会话数据不可解析时保持默认首页页签。
+  }
+}
+
+/** 页签变化后写回会话存储；隐私模式下写入失败不影响导航。 */
+function persistOpenTabs(): void {
+  try {
+    sessionStorage.setItem(TAB_STORAGE_KEY, JSON.stringify(openTabs.value))
+  } catch {
+    // 存储不可用时仅丢失刷新后的页签记忆。
+  }
+}
+
+restoreOpenTabs()
+
+/** 进入新页面时追加页签；同页面换查询参数只更新路径，不新增页签。 */
+watch(
+  () => route.name,
+  () => {
+    if (!route.name || route.name === 'login') return
+    const name = String(route.name)
+    const existing = openTabs.value.find((tab) => tab.name === name)
+    if (existing) {
+      existing.path = route.fullPath
+      return
+    }
+    const next = [
+      ...openTabs.value,
+      { name, path: route.fullPath, title: pageTitle(route.name), closable: true },
+    ]
+    while (next.length > MAX_TABS) {
+      const removable = next.findIndex((tab) => tab.closable)
+      if (removable < 0) break
+      next.splice(removable, 1)
+    }
+    openTabs.value = next
+  },
+  { immediate: true },
+)
+
+watch(openTabs, persistOpenTabs, { deep: true })
+
+/** 关闭页签；关掉当前页时先跳右邻再跳左邻，都没有则回首页。 */
+function closeTab(tab: NavigationTab): void {
+  if (!tab.closable) return
+  const index = openTabs.value.findIndex((item) => item.name === tab.name)
+  if (index < 0) return
+  const next = openTabs.value.filter((item) => item.name !== tab.name)
+  openTabs.value = next
+  if (tab.name !== route.name) return
+  const fallback = next[Math.min(index, next.length - 1)] ?? HOME_TAB
+  void router.push(fallback.path)
+}
+
 /** 当前页所属的侧栏分组，作为顶栏面包屑的上层；首页等无分组页面不显示。 */
 const breadcrumbGroup = computed(() => {
   const current = navigationGroups.value.find((group) =>

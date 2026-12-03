@@ -28,44 +28,51 @@
   clip-path: inset(50%);
 }
 
+/*
+ * 侧栏是索引栏，不是品牌展台：文字左对齐到同一条竖线，分组之间用留白断开，
+ * 当前项用左侧一条实色标记，代替圆角药丸背景。
+ */
 .ops-sidebar {
   position: fixed;
   z-index: 30;
   inset: 0 auto 0 0;
   display: flex;
-  width: 240px;
+  width: 208px;
   flex-direction: column;
-  padding: 16px 10px 12px;
+  padding: 6px 0 10px;
+  border-right: 1px solid var(--ops-nav-line);
   color: var(--ops-nav-text);
   background: var(--ops-nav);
 }
 
 .ops-brand {
   display: flex;
-  min-height: 44px;
+  min-height: 36px;
   align-items: center;
-  gap: 10px;
-  padding: 4px 8px 16px;
+  gap: 9px;
+  margin: 0 16px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--ops-nav-line);
   color: inherit;
   text-decoration: none;
 }
 
 .ops-brand__mark {
   display: inline-flex;
-  width: 30px;
-  height: 30px;
+  width: 22px;
+  height: 22px;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  border-radius: 6px;
-  background: #fff;
+  border-radius: 2px;
+  background: var(--ops-accent-strong);
 }
 
 .ops-brand__mark svg {
-  width: 19px;
-  height: 19px;
+  width: 14px;
+  height: 14px;
   fill: none;
-  stroke: #0f172a;
+  stroke: #2a2521;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
@@ -73,25 +80,26 @@
 
 .ops-brand__copy {
   display: grid;
-  gap: 0;
-  font-size: 14px;
+  gap: 1px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0;
+  letter-spacing: 0.01em;
 }
 
 .ops-brand__copy small {
   color: var(--ops-nav-muted);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 400;
-  letter-spacing: 0;
+  letter-spacing: 0.06em;
 }
 
+/* 分组标题是全站唯一使用字距的位置：中文加字距后读成「分区标签」而不是「可点条目」。 */
 .ops-sidebar__caption {
-  margin: 24px 8px 8px;
+  margin: 22px 16px 6px;
   color: var(--ops-nav-muted);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
-  letter-spacing: 0;
+  letter-spacing: 0.14em;
   text-transform: none;
 }
 
@@ -121,17 +129,21 @@
   background: var(--ops-nav-line);
 }
 
+/*
+ * 导航行与品牌字标共用 20px 左边距，形成一条竖向基准线；
+ * 当前项在这条线上向左顶出一段实色短条，像目录里的书签，而不是一块药丸底色。
+ */
 .ops-nav-link {
   position: relative;
   display: flex;
   min-height: 34px;
   align-items: center;
-  gap: 10px;
-  padding: 0 10px;
-  border-radius: var(--ops-radius-control);
+  gap: 9px;
+  padding: 0 16px;
+  border-radius: 0;
   color: var(--ops-nav-text);
   font-size: 13px;
-  font-weight: 450;
+  font-weight: 400;
   text-decoration: none;
   transition:
     color 140ms ease,
@@ -139,25 +151,34 @@
 }
 
 .ops-nav-link:hover {
-  color: #fff;
-  background: rgb(255 255 255 / 6%);
+  color: var(--ops-ink);
+  background: var(--ops-nav-raised);
 }
 
-/* 当前项只靠底色与字重区分，不加装饰条：导航是工具，不是品牌展示位。 */
 .ops-nav-link.is-active {
-  color: #fff;
-  background: var(--ops-nav-raised);
-  font-weight: 550;
+  color: var(--ops-primary);
+  background: var(--ops-primary-soft);
+  font-weight: 600;
+}
+
+.ops-nav-link.is-active::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--ops-accent-strong);
+  content: '';
 }
 
 .ops-nav-link--subtle {
-  margin-left: 10px;
+  padding-left: 32px;
   font-size: 12px;
 }
 
 .ops-sidebar__bottom {
   margin-top: auto;
-  padding: 0 8px;
+  padding: 0 16px;
 }
 
 .ops-sidebar__edition {
@@ -167,13 +188,13 @@
 }
 
 .ops-sidebar__edition i {
-  color: var(--ops-accent);
+  color: var(--ops-accent-strong);
   font-style: normal;
 }
 
 .ops-shell {
   min-height: 100vh;
-  margin-left: 240px;
+  margin-left: 208px;
 }
 
 .ops-topbar {
@@ -181,11 +202,11 @@
   z-index: 20;
   top: 0;
   display: flex;
-  min-height: 56px;
+  min-height: 48px;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  padding: 0 clamp(20px, 3vw, 32px);
+  padding: 0 16px;
   border-bottom: 1px solid var(--ops-border);
   background: var(--ops-surface);
 }
@@ -332,7 +353,7 @@
 .ops-page {
   width: min(100%, var(--page-max));
   margin: 0 auto;
-  padding: 20px clamp(20px, 3vw, 32px) 40px;
+  padding: 14px 16px 32px;
 }
 
 /*
@@ -378,11 +399,15 @@
   }
 }
 
+/*
+ * 面板是直角纸面，不做悬浮：圆角加投影会让一页里出现七八个"浮起来的盒子"，
+ * 每个都在抢注意力。列表页在顶部压一条深线，把「标题栏 / 数据」分成上下两段，
+ * 读起来像一张报表而不是一堆卡片。
+ */
 .ops-panel {
   border: 1px solid var(--ops-border);
   border-radius: var(--ops-radius-panel);
   background: var(--ops-surface);
-  box-shadow: 0 1px 1px rgb(28 40 36 / 3%);
 }
 
 .ops-list-panel {
@@ -391,12 +416,12 @@
 
 .ops-list-toolbar {
   display: flex;
-  min-height: 56px;
+  min-height: 48px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--ops-border-soft);
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--ops-border);
 }
 
 /* 筛选标签不参与收缩：容器变窄时中文标签会被压成竖排，读起来像乱码。 */
@@ -497,15 +522,27 @@
   vertical-align: middle;
 }
 
+/* 金额、单号、数量一律等宽数字，避免列内数字左右跳动。 */
+.ops-table td {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * 表头不做灰底：灰底加边框会让表格自带三层灰阶（底、头、线）。
+ * 这里只留一条比行线更深的横线，字距拉开到 0.06em，读成"列标签"而非"内容"。
+ */
 .ops-table thead th {
   position: sticky;
   top: 0;
   z-index: 1;
+  padding-top: 9px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--ops-border-strong);
   color: var(--ops-muted);
   background: var(--ops-surface-sunken);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
-  letter-spacing: 0;
+  letter-spacing: 0.06em;
   white-space: nowrap;
 }
 
@@ -576,7 +613,7 @@
 }
 
 .ops-status--active {
-  border-color: #bbf7d0;
+  border-color: #d9e6bd;
   color: var(--ops-success);
   background: var(--ops-success-soft);
 }
@@ -588,7 +625,7 @@
 }
 
 .ops-status--open {
-  border-color: #fde68a;
+  border-color: #f0dfb8;
   color: var(--ops-warning);
   background: var(--ops-warning-soft);
 }
@@ -637,7 +674,7 @@
   width: 20px;
   height: 2px;
   border-radius: 1px;
-  background: #cbd5e1;
+  background: var(--ops-border-strong);
 }
 
 .ops-loading-mark {
@@ -734,11 +771,11 @@
   border-radius: var(--ops-radius-panel);
   color: var(--ops-ink);
   background: var(--ops-surface);
-  box-shadow: 0 20px 48px rgb(15 23 42 / 18%);
+  box-shadow: 0 20px 48px rgb(42 37 33 / 18%);
 }
 
 .ops-dialog::backdrop {
-  background: rgb(15 23 42 / 40%);
+  background: rgb(42 37 33 / 40%);
 }
 
 .ops-dialog__form {
@@ -809,11 +846,11 @@
 
 @media (max-width: 1000px) {
   .ops-sidebar {
-    width: 224px;
+    width: 200px;
   }
 
   .ops-shell {
-    margin-left: 224px;
+    margin-left: 200px;
   }
 }
 
@@ -832,7 +869,7 @@
 
   .ops-sidebar.is-open {
     visibility: visible;
-    box-shadow: 0 0 48px rgb(8 24 30 / 24%);
+    box-shadow: 0 0 48px rgb(42 37 33 / 22%);
     transform: translateX(0);
   }
 
@@ -848,7 +885,7 @@
     width: 100%;
     height: 100%;
     border: 0;
-    background: rgb(10 25 30 / 42%);
+    background: rgb(42 37 33 / 42%);
   }
 
   .ops-menu-trigger {
@@ -963,4 +1000,285 @@
   .ops-dialog__actions .ops-button {
     flex: 1 1 auto;
   }
+}
+
+/*
+ * 页签栏：贴在顶栏下方，记住本次会话打开过的页面。
+ * 只做前端会话记忆，不参与判权，也不改变路由行为；
+ * 首页固定在最左且不可关闭，避免用户把导航根节点关掉后无处可回。
+ */
+.ops-tabs {
+  position: sticky;
+  z-index: 19;
+  top: 48px;
+  display: flex;
+  height: 36px;
+  align-items: stretch;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ops-border);
+  background: var(--ops-surface);
+  scrollbar-width: none;
+}
+
+.ops-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.ops-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 7px;
+  padding: 0 12px;
+  border-right: 1px solid var(--ops-border-soft);
+  color: var(--ops-muted);
+  font-size: 12.5px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease;
+}
+
+.ops-tab:first-child {
+  border-left: 1px solid var(--ops-border-soft);
+}
+
+.ops-tab:hover {
+  color: var(--ops-ink);
+  background: #fdfaf5;
+}
+
+.ops-tab.is-active {
+  color: var(--ops-ink);
+  background: #fdfaf5;
+  font-weight: 500;
+}
+
+.ops-tab.is-active::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--ops-accent-strong);
+  content: '';
+}
+
+.ops-tab__dot {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  background: var(--ops-muted);
+}
+
+.ops-tab.is-active .ops-tab__dot {
+  background: var(--ops-accent-strong);
+}
+
+.ops-tab__close {
+  display: grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  color: var(--ops-muted);
+  background: transparent;
+  font-size: 10px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ops-tab__close:hover {
+  color: var(--ops-ink);
+  background: var(--ops-border-soft);
+}
+
+@media (max-width: 760px) {
+  .ops-tabs {
+    top: 56px;
+  }
+}
+
+/*
+ * ---------- 毛玻璃层 ----------
+ * 只用在「内容会从它下面滚过去」的三处：顶栏、页签栏、悬浮菜单。
+ * 侧栏是 fixed 且内容不会穿行其下，给它加模糊只会白白消耗合成层。
+ * 不支持 backdrop-filter 的浏览器保持上面的不透明底色，不做降级 hack。
+ */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .ops-topbar {
+    background: rgb(255 255 255 / 92%);
+    backdrop-filter: saturate(180%) blur(28px);
+    -webkit-backdrop-filter: saturate(180%) blur(14px);
+  }
+
+  .ops-tabs {
+    background: rgb(255 255 255 / 93%);
+    backdrop-filter: saturate(180%) blur(28px);
+    -webkit-backdrop-filter: saturate(180%) blur(14px);
+  }
+
+  .ops-account-menu {
+    background: rgb(255 255 255 / 93%);
+    backdrop-filter: saturate(180%) blur(18px);
+    -webkit-backdrop-filter: saturate(180%) blur(18px);
+  }
+
+  .ops-dialog::backdrop {
+    background: rgb(42 37 33 / 28%);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .ops-toast {
+    background: rgb(255 255 255 / 92%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+}
+
+/*
+ * ---------- 动效层 ----------
+ * 原则：只动「刚出现」和「正在被指」的东西，静态排版一律不动。
+ * 曲线统一用 0.22/0.68/0.32/1（先快后缓），比 ease 收得干净。
+ */
+.ops-page {
+  animation: ops-page-enter 240ms cubic-bezier(0.22, 0.68, 0.32, 1) both;
+}
+
+@keyframes ops-page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 侧栏悬停：左侧浮出一小段灰条作为「可点」提示，当前项已由实色条占位。 */
+.ops-nav-link::after {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 2px;
+  height: 0;
+  background: var(--ops-border-strong);
+  content: '';
+  transform: translateY(-50%);
+  transition: height 180ms cubic-bezier(0.22, 0.68, 0.32, 1);
+}
+
+.ops-nav-link:hover::after {
+  height: 16px;
+}
+
+.ops-nav-link.is-active::after {
+  display: none;
+}
+
+.ops-table tbody tr {
+  transition: background-color 120ms ease;
+}
+
+.ops-tab {
+  animation: ops-tab-enter 160ms ease both;
+}
+
+@keyframes ops-tab-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.ops-dialog[open] {
+  animation: ops-dialog-enter 200ms cubic-bezier(0.22, 0.68, 0.32, 1) both;
+}
+
+@keyframes ops-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 按钮与可点行的反馈统一到 140ms，避免一页里出现三四种过渡速度。 */
+.ops-button,
+.ops-search,
+.ops-input,
+.ops-status {
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ops-page,
+  .ops-tab,
+  .ops-dialog[open] {
+    animation: none;
+  }
+
+  .ops-nav-link::after {
+    transition: none;
+  }
+
+  .ops-loading-mark {
+    animation-duration: 2.4s;
+  }
+}
+
+/*
+ * 原生表单控件兜底样式。
+ *
+ * 只作用于「完全没有 class」的 input/select/textarea：这类控件散落在评价筛选、
+ * 统计日期选择等处，此前各自沿用浏览器默认外观，和自研 .ops-input 摆在一起像两套系统。
+ * 带 class 的控件（.ops-input、Element Plus 内部元素）一律不碰，避免覆盖组件库结构。
+ */
+.operations-theme :where(input, select, textarea):not([class]) {
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-control);
+  outline: none;
+  color: var(--ops-ink);
+  background: var(--ops-surface);
+  font: inherit;
+  font-size: 12.5px;
+  transition:
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.operations-theme :where(input, select, textarea):not([class]):focus {
+  border-color: var(--ops-primary);
+  box-shadow: var(--ops-focus-ring);
+}
+
+.operations-theme :where(input, select):not([class]) {
+  height: 34px;
+}
+
+.operations-theme :where(input, textarea):not([class])::placeholder {
+  color: var(--ops-muted);
+}
+
+/* 勾选框统一主色，避免浏览器默认蓝点出现在赭金界面里。 */
+.operations-theme :where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--ops-primary);
 }

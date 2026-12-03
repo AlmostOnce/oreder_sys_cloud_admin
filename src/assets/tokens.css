@@ -1,27 +1,28 @@
 :root {
   color-scheme: light;
   /*
-   * 冷中性体系：石墨做主色，绿色只表示状态，工作面是偏冷的浅灰而不是米白。
-   * 与旧的暖白纸面 + 墨绿品牌是两个体系，登录页与运营区共用同一套值。
+   * 暖米体系：浅米侧栏 + 暖白工作面 + 赭金主操作。
+   * 主色不再用石墨黑（压得整站过重），改用深赭 #8a5a0b——白字对比度 6.2:1，
+   * 既保留「金」的品牌感，又不至于在浅底上糊掉。登录页与运营区共用同一套值。
    */
-  --color-primary: #1e293b;
-  --color-primary-hover: #0f172a;
-  --color-brand: #0f172a;
-  --color-accent: #16a34a;
-  --color-ink: #111827;
-  --color-muted: #64748b;
+  --color-primary: #8a5a0b;
+  --color-primary-hover: #744a0a;
+  --color-brand: #a16207;
+  --color-accent: #a16207;
+  --color-ink: #2a2521;
+  --color-muted: #857c72;
   --color-surface: #ffffff;
-  --color-background: #f6f7f8;
-  --color-border: #e2e5e9;
+  --color-background: #fbf9f6;
+  --color-border: #e9e3db;
   --color-danger: #b42318;
-  --color-success: #15803d;
-  --color-panel: #0f172a;
-  --color-panel-soft: #eef1f4;
+  --color-success: #4d7c0f;
+  --color-panel: #efeade;
+  --color-panel-soft: #f4f0e9;
   /* 不引入网络字体：中文与拉丁都走系统栈，数字另用等宽栈。 */
   --font-body: system-ui, -apple-system, 'Segoe UI', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
-  --radius-control: 6px;
-  --radius-panel: 8px;
+  --radius-control: 3px;
+  --radius-panel: 4px;
   --space-section: 28px;
   --page-max: 1440px;
   font-synthesis: none;
@@ -29,39 +30,43 @@
 }
 
 /*
- * 运营工作区：深石墨导航 + 冷白工作面 + 石墨主操作 + 状态绿强调。
- * 中性色统一向蓝灰方向微调，避免页面里出现互不相关的灰。
+ * 运营工作区：浅米导航 + 暖白工作面 + 赭金主操作。
+ * 中性色统一向暖灰方向微调，避免页面里出现互不相关的冷灰；
+ * 侧栏比工作面深一档而不是黑一档——整屏一半面积是导航，它一旦发黑就会压住内容。
  */
 .operations-theme {
-  --ops-nav: #0f172a;
-  --ops-nav-raised: #1e293b;
-  --ops-nav-text: #cbd5e1;
-  --ops-nav-muted: #8494a8;
-  --ops-nav-line: rgb(255 255 255 / 8%);
-  --ops-primary: #1e293b;
-  --ops-primary-hover: #0f172a;
-  --ops-primary-soft: #eef1f4;
-  --ops-accent: #16a34a;
-  --ops-background: #f6f7f8;
+  --ops-nav: #efeade;
+  --ops-nav-raised: #e3dccf;
+  --ops-nav-text: #6e6459;
+  --ops-nav-muted: #a79e93;
+  --ops-nav-line: #e2dbcd;
+  --ops-primary: #8a5a0b;
+  --ops-primary-hover: #744a0a;
+  --ops-primary-soft: #fbf3e2;
+  --ops-accent: #a16207;
+  --ops-accent-strong: #ca8a04;
+  --ops-background: #fbf9f6;
   --ops-surface: #ffffff;
-  --ops-surface-sunken: #f3f5f7;
-  --ops-border: #e2e5e9;
-  --ops-border-soft: #edf0f2;
-  --ops-ink: #111827;
-  --ops-ink-secondary: #334155;
-  --ops-muted: #64748b;
+  --ops-surface-sunken: #f7f3ed;
+  --ops-border: #e9e3db;
+  --ops-border-soft: #f2ece4;
+  /* 比分隔线更深一档，只用于表头下沿与工具条下沿，形成「区段结束」的视觉信号。 */
+  --ops-border-strong: #dcd4ca;
+  --ops-ink: #2a2521;
+  --ops-ink-secondary: #57504a;
+  --ops-muted: #857c72;
   --ops-danger: #b42318;
-  --ops-danger-soft: #fef3f2;
-  --ops-success: #15803d;
-  --ops-success-soft: #f0fdf4;
-  --ops-warning: #92400e;
-  --ops-warning-soft: #fffbeb;
-  --ops-info-soft: #f1f5f9;
-  --ops-radius-control: 6px;
-  --ops-radius-card: 8px;
-  --ops-radius-panel: 8px;
-  --ops-shadow-panel: 0 1px 2px rgb(15 23 42 / 4%);
-  --ops-focus-ring: 0 0 0 3px rgb(30 41 59 / 12%);
+  --ops-danger-soft: #fdf2f0;
+  --ops-success: #4d7c0f;
+  --ops-success-soft: #f4f7ec;
+  --ops-warning: #b45309;
+  --ops-warning-soft: #fdf6e8;
+  --ops-info-soft: #f5f1ea;
+  --ops-radius-control: 3px;
+  --ops-radius-card: 4px;
+  --ops-radius-panel: 4px;
+  --ops-shadow-panel: 0 1px 2px rgb(42 37 33 / 4%);
+  --ops-focus-ring: 0 0 0 3px rgb(161 98 7 / 14%);
   min-height: 100vh;
   color: var(--ops-ink);
   background: var(--ops-background);

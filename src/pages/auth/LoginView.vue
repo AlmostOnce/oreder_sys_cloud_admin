@@ -681,19 +681,19 @@ async function submitRecovery(): Promise<void> {
  * 字号与控件尺寸沿用运营端密度：正文 13px，输入与按钮 42px，圆角 6/8px。
  */
 .login-page {
-  --ink-primary: #111827;
-  --ink-secondary: #334155;
-  --ink-muted: #64748b;
-  --surface-canvas: #f6f7f8;
+  --ink-primary: #2a2521;
+  --ink-secondary: #57504a;
+  --ink-muted: #857c72;
+  --surface-canvas: #fbf9f6;
   --surface-card: #ffffff;
-  --surface-well: #f8fafc;
-  --hairline: #e2e5e9;
-  --hairline-strong: #cbd5e1;
-  --accent: #1e293b;
-  --accent-hover: #0f172a;
+  --surface-well: #f7f3ed;
+  --hairline: #e9e3db;
+  --hairline-strong: #dcd4ca;
+  --accent: #8a5a0b;
+  --accent-hover: #744a0a;
   --danger: #b42318;
-  --danger-bg: #fef3f2;
-  --danger-line: #fecdca;
+  --danger-bg: #fdf2f0;
+  --danger-line: #f5d0c9;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   position: relative;
@@ -742,14 +742,14 @@ async function submitRecovery(): Promise<void> {
   justify-content: center;
   flex: 0 0 auto;
   border-radius: 6px;
-  background: var(--ink-primary);
+  background: #ca8a04;
 }
 
 .login-intro__mark svg {
   width: 18px;
   height: 18px;
   fill: none;
-  stroke: #fff;
+  stroke: #2a2521;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
@@ -777,7 +777,7 @@ async function submitRecovery(): Promise<void> {
   border: 1px solid var(--hairline);
   border-radius: 8px;
   background: var(--surface-card);
-  box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+  box-shadow: 0 1px 2px rgb(42 37 33 / 5%);
 }
 
 .card-header {
@@ -859,7 +859,7 @@ async function submitRecovery(): Promise<void> {
 
 .control-box:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgb(30 41 59 / 12%);
+  box-shadow: 0 0 0 3px rgb(161 98 7 / 14%);
 }
 
 .control-box.is-invalid {
@@ -936,7 +936,7 @@ async function submitRecovery(): Promise<void> {
 
 .icon-action:hover:not(:disabled) {
   color: var(--ink-primary);
-  background: #eef1f4;
+  background: #efeade;
 }
 
 .icon-action:disabled {
