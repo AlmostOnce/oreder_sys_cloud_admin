@@ -20,6 +20,24 @@
     </section>
 
     <!--
+      时间窗口快捷筛选：进入页面先看最近 24 小时，排查时不用手填时间。
+      点击任一窗口立即查询；手动改筛选后取消选中态，避免按钮状态与实际条件不一致。
+    -->
+    <div class="audit-quick" aria-label="时间窗口快捷筛选">
+      <button
+        v-for="range in QUICK_RANGES"
+        :key="range.key"
+        class="audit-quick__item"
+        :class="{ 'is-active': activeRange === range.key }"
+        :aria-pressed="activeRange === range.key"
+        type="button"
+        @click="applyQuickRange(range.key)"
+      >
+        {{ range.label }}
+      </button>
+    </div>
+
+    <!--
       筛选与列表合并在同一块面板里：查询条件紧贴被它影响的数据，
       表头吸顶时工具栏也留在同一张卡内，滚动不会与结果脱节。
       关键词走公共 .ops-search（放大镜与占位提示与其它列表页一致），
@@ -40,20 +58,21 @@
             type="search"
             placeholder="动作码、服务名、目标标识、角色"
             autocomplete="off"
+            @input="markManualFilter"
           />
         </label>
         <div class="audit-toolbar__filters">
           <label class="audit-filter">
             <span>起始时间</span>
-            <input v-model="filters.from" type="datetime-local" class="ops-input" />
+            <input v-model="filters.from" type="datetime-local" class="ops-input" @change="markManualFilter" />
           </label>
           <label class="audit-filter">
             <span>结束时间</span>
-            <input v-model="filters.to" type="datetime-local" class="ops-input" />
+            <input v-model="filters.to" type="datetime-local" class="ops-input" @change="markManualFilter" />
           </label>
           <label class="audit-filter">
             <span>结果</span>
-            <select v-model="filters.outcome" class="ops-input">
+            <select v-model="filters.outcome" class="ops-input" @change="markManualFilter">
               <option value="">全部结果</option>
               <option value="SUCCESS">成功</option>
               <option value="FAILURE">失败</option>
@@ -226,11 +245,69 @@ const filters = reactive({
   keyword: '',
 })
 
+/** 时间窗口快捷筛选标识；all 表示不限制时间。 */
+type AuditQuickRange = 'hour' | 'day' | 'today' | 'week' | 'all'
+
+const activeRange = ref<AuditQuickRange | ''>('day')
+
+const QUICK_RANGES: ReadonlyArray<{ key: AuditQuickRange; label: string }> = [
+  { key: 'hour', label: '近 1 小时' },
+  { key: 'day', label: '近 24 小时' },
+  { key: 'today', label: '今天' },
+  { key: 'week', label: '近 7 天' },
+  { key: 'all', label: '全部时间' },
+]
+
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 
 onMounted(() => {
-  void reload()
+  void applyQuickRange('day')
 })
+
+/** 把 Date 转成 datetime-local 能识别的本地时间字符串。 */
+function toLocalInput(value: Date): string {
+  const pad = (input: number): string => String(input).padStart(2, '0')
+  return (
+    `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}` +
+    `T${pad(value.getHours())}:${pad(value.getMinutes())}`
+  )
+}
+
+/**
+ * 应用时间窗口快捷筛选。
+ *
+ * 这类入口比手填时间更贴合排障路径：选完立即回到第一页查询；
+ * 「全部时间」不携带时间条件，避免把空值误传成边界。
+ */
+async function applyQuickRange(range: AuditQuickRange): Promise<void> {
+  const now = new Date()
+  if (range === 'hour') {
+    filters.from = toLocalInput(new Date(now.getTime() - 60 * 60 * 1000))
+    filters.to = toLocalInput(now)
+  } else if (range === 'day') {
+    filters.from = toLocalInput(new Date(now.getTime() - 24 * 60 * 60 * 1000))
+    filters.to = toLocalInput(now)
+  } else if (range === 'today') {
+    const start = new Date(now)
+    start.setHours(0, 0, 0, 0)
+    filters.from = toLocalInput(start)
+    filters.to = toLocalInput(now)
+  } else if (range === 'week') {
+    filters.from = toLocalInput(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000))
+    filters.to = toLocalInput(now)
+  } else {
+    filters.from = ''
+    filters.to = ''
+  }
+  activeRange.value = range
+  page.value = 1
+  void reload()
+}
+
+/** 手动修改筛选后取消快捷窗口选中态，保证按钮状态与当前条件一致。 */
+function markManualFilter(): void {
+  activeRange.value = ''
+}
 
 /** 读取当前页。展开行在刷新后收起，避免指向已不在列表中的记录。 */
 async function reload(): Promise<void> {
@@ -356,6 +433,42 @@ function formatJson(value: string | null): string {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* 时间快捷筛选：小片式按钮，激活态用主题底色，不做额外边框层级。 */
+.audit-quick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 16px 0;
+}
+
+.audit-quick__item {
+  min-height: 30px;
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--ops-muted);
+  background: var(--ops-surface-sunken);
+  cursor: pointer;
+  font-size: 12px;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease);
+}
+
+.audit-quick__item:hover {
+  color: var(--ops-ink);
+  border-color: var(--ops-border);
+}
+
+.audit-quick__item.is-active {
+  color: var(--ops-primary);
+  border-color: var(--ops-primary);
+  background: var(--ops-primary-soft);
+  font-weight: 500;
 }
 
 /* 工具栏：一行放不下时换行，搜索框优先占满剩余宽度并保持 200px 下限。 */
