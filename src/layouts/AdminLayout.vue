@@ -143,31 +143,49 @@
             <button
               class="ops-icon-button"
               type="button"
-              aria-label="待办入口"
+              aria-label="通知中心"
               :aria-expanded="noticeOpen"
               aria-controls="notice-panel"
-              @click="noticeOpen = !noticeOpen"
+              @click="toggleNotifications"
             >
               <svg viewBox="0 0 20 20" aria-hidden="true">
                 <path d="M5.5 8a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1H4.2L5.5 11.2Z" />
                 <path d="M8.4 16a1.7 1.7 0 0 0 3.2 0" />
               </svg>
+              <span v-if="unreadCount > 0" class="ops-notice-badge">
+                {{ unreadCount > 99 ? '99+' : unreadCount }}
+              </span>
             </button>
             <div v-if="noticeOpen" id="notice-panel" class="ops-notice-panel">
-              <span class="ops-notice-panel__title">待办入口</span>
-              <RouterLink
-                v-for="item in noticeEntries"
-                :key="item.name"
-                class="ops-notice-item"
-                :to="{ name: item.name }"
-                @click="noticeOpen = false"
-              >
-                <span>{{ item.label }}</span>
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
-                </svg>
-              </RouterLink>
-              <p v-if="noticeEntries.length === 0" class="ops-notice-panel__empty">暂无可用入口</p>
+              <div class="ops-notice-panel__head">
+                <span class="ops-notice-panel__title">通知中心</span>
+                <RouterLink :to="{ name: 'notifications' }" @click="noticeOpen = false">
+                  查看全部
+                </RouterLink>
+              </div>
+              <p v-if="notificationLoading" class="ops-notice-panel__empty">正在加载消息…</p>
+              <p v-else-if="notificationError" class="ops-notice-panel__empty" role="alert">
+                {{ notificationError }}
+              </p>
+              <template v-else>
+                <button
+                  v-for="item in recentNotifications"
+                  :key="item.notificationId"
+                  type="button"
+                  class="ops-notice-item"
+                  @click="openRecentNotification(item)"
+                >
+                  <span class="ops-notice-recent__dot" :class="{ 'is-unread': !item.readAt }"></span>
+                  <span class="ops-notice-recent__copy">
+                    <strong>{{ item.title }}</strong>
+                    <small>{{ item.content }}</small>
+                  </span>
+                  <time :datetime="item.createdAt">{{ formatShortTime(item.createdAt) }}</time>
+                </button>
+                <p v-if="recentNotifications.length === 0" class="ops-notice-panel__empty">
+                  暂无消息
+                </p>
+              </template>
             </div>
           </div>
 
@@ -210,13 +228,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import {
   navigationGroupsForRole,
   pageTitle,
   type AdminNavigationItem,
 } from '../admin/permissions.ts'
+import { describeApiError } from '../api/http.ts'
+import {
+  fetchUnreadNotificationCount,
+  listNotifications,
+  markNotificationRead,
+  type NotificationItem,
+} from '../api/notifications.ts'
 import { roleLabel } from '../auth/policy.ts'
 import { useAuthStore } from '../stores/auth.ts'
 import BaseButton from '../components/BaseButton.vue'
@@ -275,6 +300,8 @@ const NAV_ICONS: Record<string, string[]> = {
   ],
   stats: ['M3.5 16.5h13', 'M6 16.5V9M10 16.5V4.5M14 16.5v-5'],
   reports: ['M4 3.5h12v13H4Z', 'M7 8h6M7 11h6M7 14h3'],
+  notifications: ['M5.5 8a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1H4.2L5.5 11.2Z', 'M8.4 16a1.7 1.7 0 0 0 3.2 0'],
+  'report-queue': ['M4 3.5h12v13H4Z', 'M7 8h6M7 11h6', 'M12.5 12.5 15 15l2.5-2.5'],
 }
 
 /** 未知页面返回中性方框图标，避免导航行出现空缺。 */
@@ -333,14 +360,83 @@ const searchResults = computed(() => {
     .slice(0, 6)
 })
 
-/** 待办入口只列真实可进入的高频处理页面，不伪造未读数。 */
-const noticeEntries = computed(() => {
-  const priority = ['refunds', 'tickets', 'accounts', 'announcements']
-  const allowed = new Map(navigationItems.value.map((item) => [item.name, item]))
-  return priority
-    .map((name) => allowed.get(name))
-    .filter((item): item is AdminNavigationItem => Boolean(item))
-    .slice(0, 3)
+/** 顶栏通知快捷入口的未读数与最近消息。 */
+const unreadCount = ref(0)
+const recentNotifications = ref<NotificationItem[]>([])
+const notificationLoading = ref(false)
+const notificationError = ref('')
+
+/** 消息列表变更后由通知中心页面派发事件，顶栏同步刷新未读数。 */
+function onNotificationsChanged(): void {
+  void loadUnreadCount()
+  if (noticeOpen.value) void loadRecentNotifications()
+}
+
+/** 读取当前账号未读系统消息数；失败时静默保留旧值，不打断导航。 */
+async function loadUnreadCount(): Promise<void> {
+  try {
+    unreadCount.value = await fetchUnreadNotificationCount()
+  } catch {
+    // 未读数是角标增强信息，请求失败不影响页面主流程。
+  }
+}
+
+/** 展开快捷入口时读取最近五条收到的消息。 */
+async function loadRecentNotifications(): Promise<void> {
+  notificationLoading.value = true
+  notificationError.value = ''
+  try {
+    const page = await listNotifications('')
+    recentNotifications.value = page.items.slice(0, 5)
+  } catch (reason) {
+    recentNotifications.value = []
+    notificationError.value = describeApiError(reason, '消息加载失败，请稍后重试。')
+  } finally {
+    notificationLoading.value = false
+  }
+}
+
+/** 铃铛点击：展开时读取消息，收起时只关闭浮层。 */
+function toggleNotifications(): void {
+  noticeOpen.value = !noticeOpen.value
+  if (noticeOpen.value) void loadRecentNotifications()
+}
+
+/** 快捷消息点击进入完整通知中心；未读消息先落已读状态。 */
+async function openRecentNotification(item: NotificationItem): Promise<void> {
+  noticeOpen.value = false
+  if (!item.readAt) {
+    try {
+      await markNotificationRead(item.notificationId)
+      item.readAt = new Date().toISOString()
+      void loadUnreadCount()
+    } catch {
+      // 跳转不受已读写入失败影响，完整页面仍可重试。
+    }
+  }
+  await router.push({ name: 'notifications' })
+}
+
+/** 快捷入口时间只展示月日与时分，完整时间由通知中心页面给出。 */
+function formatShortTime(value: string): string {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '—'
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date)
+}
+
+onMounted(() => {
+  void loadUnreadCount()
+  window.addEventListener('admin-notifications-changed', onNotificationsChanged)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('admin-notifications-changed', onNotificationsChanged)
 })
 
 /** 收起搜索：清空输入并释放焦点，避免结果浮层在切页后残留。 */
@@ -383,6 +479,7 @@ watch(
     navigationOpen.value = false
     accountMenuOpen.value = false
     noticeOpen.value = false
+    void loadUnreadCount()
     searchKeyword.value = ''
     searchFocused.value = false
     if (shouldReturnFocus) {

@@ -492,6 +492,7 @@
 }
 
 .ops-icon-button {
+  position: relative;
   display: grid;
   width: 38px;
   height: 38px;
@@ -514,6 +515,21 @@
   background: var(--ops-surface);
 }
 
+.ops-notice-badge {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  color: #fff;
+  background: var(--ops-danger);
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+}
+
 .ops-icon-button svg {
   width: 19px;
   height: 19px;
@@ -530,8 +546,8 @@
   top: calc(100% + 10px);
   right: 0;
   display: grid;
-  width: min(240px, calc(100vw - 24px));
-  gap: 2px;
+  width: min(340px, calc(100vw - 24px));
+  gap: 0;
   padding: 10px;
   border: 1px solid var(--ops-glass-border);
   border-radius: var(--ops-radius-card);
@@ -543,8 +559,21 @@
   transform-origin: top right;
 }
 
+.ops-notice-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 8px 8px;
+}
+
+.ops-notice-panel__head a {
+  color: var(--ops-primary);
+  font-size: 12px;
+  text-decoration: none;
+}
+
 .ops-notice-panel__title {
-  padding: 4px 8px 7px;
+  padding: 0;
   color: var(--ops-muted);
   font-size: 11px;
   font-weight: 500;
@@ -552,15 +581,18 @@
 
 .ops-notice-item {
   display: flex;
-  min-height: 36px;
-  align-items: center;
-  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  align-items: flex-start;
   gap: 8px;
-  padding: 0 9px;
+  padding: 8px 9px;
+  border: 0;
   border-radius: 8px;
   color: var(--ops-ink);
+  background: transparent;
+  cursor: pointer;
   font-size: 12.5px;
-  text-decoration: none;
+  text-align: left;
   transition: background-color var(--ops-dur-fast) var(--ops-ease);
 }
 
@@ -568,14 +600,46 @@
   background: var(--ops-primary-soft);
 }
 
-.ops-notice-item svg {
-  width: 13px;
-  height: 13px;
-  fill: none;
-  stroke: var(--ops-honey-strong);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.6;
+.ops-notice-recent__dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.ops-notice-recent__dot.is-unread {
+  background: var(--ops-danger);
+}
+
+.ops-notice-recent__copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.ops-notice-recent__copy strong,
+.ops-notice-recent__copy small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ops-notice-recent__copy strong {
+  font-size: 12.5px;
+}
+
+.ops-notice-recent__copy small {
+  margin-top: 2px;
+  color: var(--ops-muted);
+  font-size: 11.5px;
+}
+
+.ops-notice-item time {
+  flex: none;
+  color: var(--ops-muted);
+  font-size: 10.5px;
 }
 
 .ops-notice-panel__empty {
@@ -1633,15 +1697,17 @@
   animation: ops-page-enter var(--ops-dur-slow) var(--ops-ease) both;
 }
 
+/*
+ * 只淡入，不做 transform：.ops-page 内部的账号行菜单用 position: fixed 按视口定位，
+ * 祖先只要出现 transform 就会成为包含块，菜单会偏到侧栏右侧之外，表现为"点了没反应"。
+ */
 @keyframes ops-page-enter {
   from {
     opacity: 0;
-    transform: translateY(10px);
   }
 
   to {
     opacity: 1;
-    transform: none;
   }
 }
 

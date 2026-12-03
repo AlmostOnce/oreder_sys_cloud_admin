@@ -127,6 +127,27 @@ export const NICKNAME_BLACKLIST_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_A
 export const AUDIT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
 
 /**
+ * 举报受理仅系统管理员可访问。
+ *
+ * 举报对象为评论、头像与昵称，属于平台秩序而不是某个餐厅的经营内容；
+ * 后端 ContentReportAdministrationController 同样限定 SYSTEM_ADMIN。
+ */
+export const REPORT_QUEUE_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
+
+/**
+ * 通知中心开放给全部运营角色。
+ *
+ * 消息本身由通知服务按 JWT 用户编号收敛到当前账号，前端不按角色过滤内容；
+ * 这里只决定侧栏与路由入口是否可见。
+ */
+export const NOTIFICATION_ALLOWED_ROLES: readonly AdminRole[] = [
+  'STALL_MANAGER',
+  'RESTAURANT_MANAGER',
+  'GENERAL_MANAGER',
+  'SYSTEM_ADMIN',
+]
+
+/**
  * 管理范围授予开放给餐厅经理与总经理。
  *
  * 经理只能授予本餐厅及其下属档口，总经理可授任意餐厅；服务端会按操作者范围
@@ -197,6 +218,18 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     allowedRoles: NICKNAME_BLACKLIST_ALLOWED_ROLES,
   },
   {
+    name: 'report-queue',
+    label: '举报受理',
+    description: '按被举报次数处理评论、头像与昵称举报，更新受理状态。',
+    allowedRoles: REPORT_QUEUE_ALLOWED_ROLES,
+  },
+  {
+    name: 'notifications',
+    label: '通知中心',
+    description: '查看当前账号收到的系统消息，并标记已读。',
+    allowedRoles: NOTIFICATION_ALLOWED_ROLES,
+  },
+  {
     name: 'audit',
     label: '系统日志',
     description: '按时间与关键词检索管理操作审计流水，查看变更前后快照；只读，不可修改或删除。',
@@ -251,12 +284,14 @@ interface NavigationLayoutGroup {
  */
 const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]> = {
   STALL_MANAGER: [
+    { key: 'messages', label: '消息', names: ['notifications'] },
     { key: 'work', label: '今日工作', names: ['orders', 'pickup', 'refunds'] },
     { key: 'catalog', label: '商品', names: ['windows'] },
     { key: 'feedback', label: '反馈', names: ['reviews'] },
     { key: 'data', label: '数据', names: ['reports'] },
   ],
   RESTAURANT_MANAGER: [
+    { key: 'messages', label: '消息', names: ['notifications'] },
     { key: 'fulfillment', label: '履约', names: ['orders', 'pickup', 'refunds'] },
     { key: 'store', label: '门店与商品', names: ['restaurants', 'windows'] },
     { key: 'feedback', label: '反馈', names: ['reviews', 'tickets'] },
@@ -264,6 +299,7 @@ const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]
     { key: 'data', label: '数据', names: ['stats', 'reports'] },
   ],
   GENERAL_MANAGER: [
+    { key: 'messages', label: '消息', names: ['notifications'] },
     {
       key: 'governance',
       label: '平台治理',
@@ -274,8 +310,13 @@ const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]
     { key: 'data', label: '数据', names: ['stats', 'reports'] },
   ],
   SYSTEM_ADMIN: [
-    { key: 'accounts', label: '账号治理', names: ['accounts', 'nickname-blacklist', 'audit'] },
-    { key: 'content', label: '内容与支持', names: ['announcements', 'tickets'] },
+    { key: 'messages', label: '消息', names: ['notifications'] },
+    {
+      key: 'accounts',
+      label: '账号治理',
+      names: ['accounts', 'nickname-blacklist', 'audit'],
+    },
+    { key: 'content', label: '内容与支持', names: ['announcements', 'tickets', 'report-queue'] },
   ],
 }
 
