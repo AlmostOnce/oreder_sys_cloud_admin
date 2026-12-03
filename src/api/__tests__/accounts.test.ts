@@ -11,10 +11,12 @@ import {
   listNicknameBlacklist,
   listScopeCandidates,
   listUserScopes,
+  listUserSessions,
   replaceUserScopes,
   resetUserAvatar,
   resetUserNickname,
   revokeUserScope,
+  revokeUserSession,
   revokeUserSessions,
   setNicknameBlacklistEnabled,
   updateUserRole,
@@ -84,6 +86,26 @@ describe('accounts api', () => {
     // 下线只递增凭据版本：不能复用 status（会改状态）或 role（会改身份）。
     expect(request).toHaveBeenCalledWith('/users/uuid-1/sessions/revoke', {
       method: 'POST',
+    })
+  })
+
+  it('活动会话只读查询使用会话列表端点', async () => {
+    request.mockResolvedValue([])
+    await listUserSessions('uuid-1')
+
+    // 查询不能带 method，避免被误做成写操作；列表随刷新变化，不写审计。
+    expect(request).toHaveBeenCalledWith('/users/uuid-1/sessions', {
+      signal: undefined,
+    })
+  })
+
+  it('单设备下线按 sessionId 走 DELETE，与全量下线端点分开', async () => {
+    request.mockResolvedValue(true)
+    await revokeUserSession('uuid-1', 'sess-1')
+
+    // 返回 false 表示会话已被刷新淘汰，页面应刷新列表而不是报失败。
+    expect(request).toHaveBeenCalledWith('/users/uuid-1/sessions/sess-1', {
+      method: 'DELETE',
     })
   })
 

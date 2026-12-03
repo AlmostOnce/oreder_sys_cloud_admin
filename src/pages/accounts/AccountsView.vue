@@ -331,6 +331,91 @@
       @confirm="submitRevoke"
     />
 
+    <!--
+      会话治理：列表只展示仍可续期的会话，绝不返回刷新令牌。
+      单台下线走独立二次确认；全量失效仍由上面的「强制下线」完成。
+    -->
+    <dialog
+      ref="sessionDialog"
+      class="ops-dialog account-session-dialog"
+      @cancel="onSessionCancel"
+    >
+      <div class="ops-dialog__header">
+        <h2>{{ sessionTarget ? `${sessionTarget.username} 的活动会话` : '活动会话' }}</h2>
+        <p>
+          只显示当前仍可续期的会话。设备标签来自登录时的 User-Agent，IP 来自请求来源，
+          仅供人工辨认；会话标识只展示前缀，不能用于兑换令牌。
+        </p>
+      </div>
+
+      <p v-if="deviceRevokeError" class="ops-alert ops-alert--error" role="alert">
+        {{ deviceRevokeError }}
+      </p>
+
+      <TableState
+        :loading="sessionLoading"
+        :error="sessionError"
+        :empty="sessions.length === 0"
+        empty-title="没有活动会话"
+        empty-description="该账号当前没有可续期的登录会话。"
+        @retry="reloadSessions"
+      >
+        <ul class="account-session-list">
+          <li v-for="session in sessions" :key="session.sessionId" class="account-session-item">
+            <div class="account-session-item__main">
+              <strong class="account-session-item__device">{{ session.deviceLabel }}</strong>
+              <span class="account-session-item__meta">
+                {{ session.clientIp || '未知来源' }} · 会话 {{ shortSessionId(session.sessionId) }}
+              </span>
+              <span class="account-session-item__meta">
+                首次登录 {{ formatTime(session.issuedAt) }} · 最近活动
+                {{ formatTime(session.lastActiveAt) }} · 到期 {{ formatTime(session.expiresAt) }}
+              </span>
+            </div>
+            <!--
+              二次确认直接展开在行内：不再开一个嵌套原生 dialog。
+              嵌套 modal 会让点击落在 inert 背景上，表现为按钮"点了没反应"。
+            -->
+            <div v-if="confirmingSessionId === session.sessionId" class="account-session-actions">
+              <span class="account-session-actions__hint">确认下线这台设备？</span>
+              <BaseButton
+                variant="danger"
+                :loading="deviceRevokeBusy"
+                @click="submitDeviceRevoke(session)"
+              >
+                确认下线
+              </BaseButton>
+              <BaseButton
+                variant="neutral"
+                :disabled="deviceRevokeBusy"
+                @click="cancelDeviceRevoke"
+              >
+                取消
+              </BaseButton>
+            </div>
+            <BaseButton
+              v-else
+              variant="danger"
+              :disabled="sessionLoading || deviceRevokeBusy"
+              @click="askDeviceRevoke(session)"
+            >
+              下线此设备
+            </BaseButton>
+          </li>
+        </ul>
+      </TableState>
+
+      <p class="account-session-hint">
+        下线单台设备只删除该设备的刷新令牌，其它设备继续可用；要让所有设备立即失效，请关闭本窗口后使用「强制下线」。
+      </p>
+
+      <div class="ops-dialog__actions">
+        <BaseButton variant="neutral" :disabled="sessionLoading || deviceRevokeBusy" @click="closeSessionDialog">
+          关闭
+        </BaseButton>
+      </div>
+    </dialog>
+
     <ConfirmDialog
       v-model:open="avatarResetDialogOpen"
       title="确认封禁头像"
@@ -343,16 +428,17 @@
     />
 
     <!--
-      重置昵称：可选指定新昵称，留空由服务端生成「原名#16位标记」。
+      封禁昵称：可选指定新昵称，留空由服务端生成「原名#16位标记」。
+      后端动作名仍是 nickname/reset，页面用「封禁」表达处置语义；
       三项后果必须写在对话框内：原名入黑名单、所有端重新登录、历史文本不会回溯。
     -->
     <dialog ref="nicknameDialog" class="ops-dialog account-role-dialog" @cancel="onNicknameCancel">
       <form class="ops-dialog__form" novalidate @submit.prevent="submitNicknameReset">
         <div class="ops-dialog__header">
-          <h2>{{ nicknameTarget ? `重置 ${nicknameTarget.username} 的昵称` : '重置昵称' }}</h2>
+          <h2>{{ nicknameTarget ? `封禁 ${nicknameTarget.username} 的昵称` : '封禁昵称' }}</h2>
           <p>
-            昵称将改为「原名#16
-            位标记」，原昵称会加入黑名单；该账号所有端需要重新登录。原昵称文本会一直显示在历史评论中，直到用户自行修改。
+            原昵称会被封禁并加入黑名单，账号昵称改为「原名#16
+            位标记」；该账号所有端需要重新登录。原昵称文本会一直显示在历史评论中，直到用户自行修改。
           </p>
         </div>
 
@@ -382,7 +468,7 @@
             >取消</BaseButton
           >
           <BaseButton type="submit" :loading="nicknameBusy" :disabled="nicknameBusy">
-            确认重置
+            确认封禁
           </BaseButton>
         </div>
       </form>
@@ -413,6 +499,14 @@
         type="button"
         role="menuitem"
         class="account-menu__item"
+        @click="runMenuAction('sessions')"
+      >
+        会话管理
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        class="account-menu__item"
         @click="runMenuAction('revoke')"
       >
         强制下线
@@ -431,7 +525,7 @@
         class="account-menu__item"
         @click="runMenuAction('nickname')"
       >
-        重置昵称
+        封禁昵称
       </button>
       <div class="account-menu__divider" role="separator"></div>
       <button
@@ -450,13 +544,16 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import {
   listAccountDirectory,
+  listUserSessions,
   resetUserAvatar,
   resetUserNickname,
+  revokeUserSession,
   revokeUserSessions,
   updateUserRole,
   updateUserStatus,
   type AccountRole,
   type AdminUserSummary,
+  type UserSession,
 } from '../../api/accounts.ts'
 import { describeApiError } from '../../api/http.ts'
 import {
@@ -473,12 +570,12 @@ import { useAuthStore } from '../../stores/auth.ts'
 /**
  * 账号治理页（系统管理员）。
  *
- * 职责：按关键词、角色、状态检索账号，分配角色、强制下线、封禁违规头像
- * 与封禁或解封账号；页头的概览卡按全量账号目录汇总。
+ * 职责：按关键词、角色、状态检索账号，分配角色、查看活动会话、按设备或全量下线、
+ * 封禁违规头像与封禁或解封账号；页头的概览卡按全量账号目录汇总。
  * 边界：本页不创建账号、不查看订单等业务数据；分配角色与封禁都由服务端做最后校验
  * （禁止修改本人角色、禁止封禁最后一个系统管理员）。写操作成功后重新拉取当前筛选的
- * 第一页，避免本地状态与服务端漂移——强制下线与头像封禁是例外：它们不改变任何
- * 列表可见字段。
+ * 第一页，避免本地状态与服务端漂移——会话下线、强制下线与头像封禁是例外：它们不改变
+ * 任何列表可见字段。
  */
 const accounts = ref<AdminUserSummary[]>([])
 const loading = ref(false)
@@ -622,13 +719,31 @@ const revokeBusy = ref(false)
 const revokeError = ref('')
 const revokeTarget = ref<AdminUserSummary | null>(null)
 
+/**
+ * 会话治理状态。
+ *
+ * 列表接口只读、随时变化，不写审计也不进概览；单次下线走二次确认，
+ * 与「强制下线」的全量作废明确分开。会话列表与确认框独立保存错误，
+ * 失败后可原地重试，不必从菜单重新进入。
+ */
+const sessionDialog = ref<HTMLDialogElement | null>(null)
+const sessionTarget = ref<AdminUserSummary | null>(null)
+const sessions = ref<UserSession[]>([])
+const sessionLoading = ref(false)
+const sessionError = ref('')
+
+/** 行内二次确认：只展开当前这一行，避免嵌套 modal 抢点击。 */
+const confirmingSessionId = ref<string | null>(null)
+const deviceRevokeBusy = ref(false)
+const deviceRevokeError = ref('')
+
 const avatarResetDialogOpen = ref(false)
 const avatarResetBusy = ref(false)
 const avatarResetError = ref('')
 const avatarResetTarget = ref<AdminUserSummary | null>(null)
 
 /**
- * 重置昵称交互状态。
+ * 封禁昵称交互状态。
  *
  * 昵称处置会同时改名、踢人、收录词条并可能自动封禁，后果不可撤销，
  * 因此沿用「原生对话框收集参数」而不是单击即执行；失败原因保留在对话框内，
@@ -643,9 +758,9 @@ const nicknameDraft = ref('')
 /**
  * 行操作菜单状态。
  *
- * 四个动作聚合成一个入口，避免操作列随功能增加继续横向变宽。同一时刻只允许
- * 展开一行；菜单渲染到 body 并用 fixed 定位，因此表格横向滚动或容器裁剪都不会
- * 截断它，代价是滚动与缩放时必须主动收起（位置会失效）。
+ * 六个动作聚合成一个入口，避免操作列随功能增加继续横向变宽。同一时刻只允许
+ * 展开一行；菜单用 fixed 定位，因此表格横向滚动或容器裁剪都不会截断它，
+ * 代价是滚动与缩放时必须主动收起（位置会失效）。
  */
 const menuOpenFor = ref<string | null>(null)
 const menuTarget = ref<AdminUserSummary | null>(null)
@@ -656,8 +771,8 @@ let menuTrigger: HTMLElement | null = null
 
 /** 菜单尺寸用于选择向上或向下展开；宽度写死便于右对齐触发器。 */
 const MENU_WIDTH = 168
-/** 五项 + 分隔线 + 内边距的实际高度；向上展开时据此留出间隙。 */
-const MENU_HEIGHT = 198
+/** 六项 + 分隔线 + 内边距的实际高度；向上展开时据此留出间隙。 */
+const MENU_HEIGHT = 238
 const MENU_GAP = 6
 
 /** 状态列文案：启用 / 封禁中。 */
@@ -1081,6 +1196,106 @@ async function submitRevoke(): Promise<void> {
   }
 }
 
+/**
+ * 打开活动会话列表。
+ *
+ * 本人账号不在本页做会话治理（菜单触发器已禁用），这里再次防御；
+ * 会话列表随刷新不断变化，不写审计，也不触发账号目录重载。
+ */
+function askSessions(account: AdminUserSummary): void {
+  if (isSelf(account)) {
+    notify('不能对本人账号执行处置操作，请使用页面右上角的退出。', 'info')
+    return
+  }
+  sessionTarget.value = account
+  sessions.value = []
+  sessionError.value = ''
+  deviceRevokeError.value = ''
+  confirmingSessionId.value = null
+  void nextTick(() => sessionDialog.value?.showModal())
+  void reloadSessions()
+}
+
+/** 关闭会话列表；读取或单设备下线进行中不允许关闭，避免状态丢失。 */
+function closeSessionDialog(): void {
+  if (sessionLoading.value || deviceRevokeBusy.value || confirmingSessionId.value) return
+  confirmingSessionId.value = null
+  deviceRevokeError.value = ''
+  sessionDialog.value?.close()
+}
+
+/** 原生 Escape 统一走关闭逻辑；行内确认未收起时先收起确认，不直接关弹窗。 */
+function onSessionCancel(event: Event): void {
+  event.preventDefault()
+  if (confirmingSessionId.value) {
+    cancelDeviceRevoke()
+    return
+  }
+  closeSessionDialog()
+}
+
+/** 重新拉取目标账号的活动会话；失败时清空旧数据，避免把过期会话当成仍在线。 */
+async function reloadSessions(): Promise<void> {
+  const account = sessionTarget.value
+  if (!account || sessionLoading.value) return
+  sessionLoading.value = true
+  sessionError.value = ''
+  try {
+    sessions.value = await listUserSessions(account.userUuid)
+  } catch (error) {
+    sessions.value = []
+    sessionError.value = describeApiError(error, '活动会话加载失败，请稍后重试。')
+  } finally {
+    sessionLoading.value = false
+  }
+}
+
+/** 只展示会话标识前缀；完整 sessionId 不进界面，避免被误当成可兑换的令牌。 */
+function shortSessionId(sessionId: string): string {
+  return sessionId ? sessionId.slice(0, 8) : '—'
+}
+
+/** 展开当前行的二次确认；再次点击同一行则收起。 */
+function askDeviceRevoke(session: UserSession): void {
+  confirmingSessionId.value = confirmingSessionId.value === session.sessionId ? null : session.sessionId
+  deviceRevokeError.value = ''
+}
+
+/** 收起行内确认，不关闭会话列表。 */
+function cancelDeviceRevoke(): void {
+  confirmingSessionId.value = null
+  deviceRevokeError.value = ''
+}
+
+/**
+ * 执行单设备下线。
+ *
+ * 返回 false 表示该会话已被刷新淘汰或过期：这不是失败，但仍需刷新列表，
+ * 让管理员看到服务端当前事实。成功后同样只刷新会话列表，不碰账号目录。
+ */
+async function submitDeviceRevoke(session: UserSession): Promise<void> {
+  const account = sessionTarget.value
+  if (!account || deviceRevokeBusy.value) return
+  deviceRevokeBusy.value = true
+  rowBusy.value = true
+  deviceRevokeError.value = ''
+  try {
+    const removed = await revokeUserSession(account.userUuid, session.sessionId)
+    confirmingSessionId.value = null
+    notify(
+      removed
+        ? `已下线「${account.username}」的 ${session.deviceLabel}，其它设备不受影响。`
+        : '该会话已被刷新淘汰或已过期，活动会话列表已重新加载。',
+    )
+    await reloadSessions()
+  } catch (error) {
+    deviceRevokeError.value = describeApiError(error, '下线此设备失败，请稍后重试。')
+  } finally {
+    deviceRevokeBusy.value = false
+    rowBusy.value = false
+  }
+}
+
 /** 记录目标账号并打开头像封禁确认。 */
 function askAvatarReset(account: AdminUserSummary): void {
   if (isSelf(account)) {
@@ -1117,7 +1332,7 @@ async function submitAvatarReset(): Promise<void> {
   }
 }
 
-/** 记录目标账号并打开昵称重置对话框。 */
+/** 记录目标账号并打开昵称封禁对话框。 */
 function askNicknameReset(account: AdminUserSummary): void {
   if (isSelf(account)) {
     notify('处置动作不针对本人，请走个人资料自助修改。', 'info')
@@ -1129,7 +1344,7 @@ function askNicknameReset(account: AdminUserSummary): void {
   void nextTick(() => nicknameDialog.value?.showModal())
 }
 
-/** 关闭昵称重置对话框；提交期间禁止关闭。 */
+/** 关闭昵称封禁对话框；提交期间禁止关闭。 */
 function closeNicknameDialog(): void {
   if (nicknameBusy.value) return
   nicknameDialog.value?.close()
@@ -1152,7 +1367,7 @@ function cleanNicknameInput(value: string): string {
 }
 
 /**
- * 执行昵称重置。
+ * 执行昵称封禁。
  *
  * 成功后必须重新拉取列表与概览：昵称和账号状态（自动封禁）都可能变化。
  * 指定名留空时交给服务端生成处置名；前端只做 2-64 字的长度预校验，
@@ -1185,7 +1400,7 @@ async function submitNicknameReset(): Promise<void> {
     nicknameTarget.value = null
     nicknameDraft.value = ''
 
-    const parts = [`已将 ${account.username} 的昵称重置为「${result.nickname}」`]
+    const parts = [`已封禁 ${account.username} 的原昵称，新昵称为「${result.nickname}」`]
     if (result.blacklisted) parts.push('原昵称已加入黑名单')
     if (result.violation === 'AUTO_BAN_7D') {
       parts.push('该账号 30 天内再次违规，已自动封禁 7 天')
@@ -1193,7 +1408,7 @@ async function submitNicknameReset(): Promise<void> {
     notify(parts.join('；') + '。')
     await Promise.all([reload(), loadSummary()])
   } catch (error) {
-    nicknameError.value = describeApiError(error, '昵称重置失败，请稍后重试。')
+    nicknameError.value = describeApiError(error, '封禁昵称失败，请稍后重试。')
   } finally {
     nicknameBusy.value = false
     rowBusy.value = false
@@ -1252,12 +1467,16 @@ function closeMenu(restoreFocus = false): void {
 }
 
 /** 菜单项统一出口：先收菜单再开对话框，避免 z-index 与焦点互相干扰。 */
-function runMenuAction(action: 'role' | 'revoke' | 'avatar' | 'nickname' | 'ban'): void {
+function runMenuAction(
+  action: 'role' | 'sessions' | 'revoke' | 'avatar' | 'nickname' | 'ban',
+): void {
   const account = menuTarget.value
   closeMenu()
   if (!account) return
   if (action === 'role') {
     void openRoleDialog(account)
+  } else if (action === 'sessions') {
+    askSessions(account)
   } else if (action === 'revoke') {
     askRevoke(account)
   } else if (action === 'avatar') {
@@ -1342,7 +1561,7 @@ function formatCount(value: number): string {
 }
 
 /** 表格中的时间展示到分钟。 */
-function formatTime(value: string): string {
+function formatTime(value: string | null): string {
   if (!value) return '—'
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return value
@@ -1638,6 +1857,72 @@ function formatTime(value: string): string {
   display: flex;
   justify-content: center;
   padding: 16px 0 4px;
+}
+
+/* 会话治理弹窗：列表可滚动，避免设备多时把整页顶出视口。 */
+.account-session-dialog {
+  width: min(720px, calc(100vw - 24px));
+  max-height: min(80vh, 720px);
+  padding: 24px;
+  overflow: auto;
+}
+
+.account-session-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-session-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--ops-border-soft);
+  border-radius: var(--ops-radius-card);
+  background: var(--ops-surface-sunken);
+}
+
+.account-session-item__main {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.account-session-item__device {
+  color: var(--ops-ink);
+  font-size: 14px;
+}
+
+.account-session-item__meta {
+  overflow-wrap: anywhere;
+  color: var(--ops-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* 行内二次确认：不新开 modal，点击/焦点都留在当前弹窗里。 */
+.account-session-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.account-session-actions__hint {
+  color: var(--ops-danger);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.account-session-hint {
+  margin: 14px 0 0;
+  color: var(--ops-muted);
+  font-size: 12px;
+  line-height: 1.6;
 }
 
 .account-role-dialog {

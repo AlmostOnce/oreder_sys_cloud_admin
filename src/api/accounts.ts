@@ -114,6 +114,51 @@ export function updateUserStatus(
 }
 
 /**
+ * 一条活动会话。
+ *
+ * 后端只返回随机 sessionId，不返回 Refresh Token；sessionId 仅用于"踢掉这一台"，
+ * 即使出现在浏览器历史或日志里也不能换成访问令牌。
+ */
+export interface UserSession {
+  sessionId: string
+  /** 由 User-Agent 推导的设备标签，首次登录前生成的老会话为「未知设备」。 */
+  deviceLabel: string
+  clientIp: string | null
+  /** 会话链首次签发时间。 */
+  issuedAt: string | null
+  /** 最近活动时间。 */
+  lastActiveAt: string | null
+  /** 当前令牌过期时间；到期后需重新登录，不算"还开着"。 */
+  expiresAt: string
+}
+
+/**
+ * 查询指定账号仍有效的会话。
+ *
+ * 只读：会话随刷新不断变化，逐次留痕会淹没真正改变状态的动作。
+ */
+export function listUserSessions(
+  userUuid: string,
+  signal?: AbortSignal,
+): Promise<UserSession[]> {
+  return apiRequest('/users/' + encodeURIComponent(userUuid) + '/sessions', { signal })
+}
+
+/**
+ * 只下线其中一台设备。
+ *
+ * 服务端删除这一个 Refresh Token，其它设备继续可用；与 revokeUserSessions 的
+ * "全部作废"是两种粒度，不能互相替代。返回 false 表示会话已被刷新淘汰或已过期，
+ * 页面应提示刷新列表而不是报失败。
+ */
+export function revokeUserSession(userUuid: string, sessionId: string): Promise<boolean> {
+  return apiRequest(
+    '/users/' + encodeURIComponent(userUuid) + '/sessions/' + encodeURIComponent(sessionId),
+    { method: 'DELETE' },
+  )
+}
+
+/**
  * 强制账号下线。
  *
  * 服务端只递增凭据版本，不碰账号状态与角色：该账号手上的 Access Token 与
