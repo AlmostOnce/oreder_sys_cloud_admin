@@ -38,8 +38,8 @@
 
 - Modify: `DESIGN.md`
 - Create: `UX-CONTRACT.md`
-- Modify: `docs/ADMIN_STRUCTURE.md`
-- Modify: `docs/LOGIN_IMPLEMENTATION_PLAN.md`（清除与当前交付相冲突的过期关机/推送项）
+- Modify: `docs/architecture/structure/ADMIN_STRUCTURE.md`
+- Modify: `docs/plans/foundation/LOGIN_IMPLEMENTATION_PLAN.md`（清除与当前交付相冲突的过期关机/推送项）
 - Modify: `README.md`
 - Create: `src/admin/permissions.ts`
 - Create: `src/layouts/AdminLayout.vue`
@@ -134,7 +134,7 @@
 
 **Files:**
 
-- Modify: `README.md`, `docs/ADMIN_STRUCTURE.md`, `docs/LOGIN_IMPLEMENTATION_PLAN.md`, `UX-CONTRACT.md`, this plan’s execution checkboxes.
+- Modify: `README.md`, `docs/architecture/structure/ADMIN_STRUCTURE.md`, `docs/plans/foundation/LOGIN_IMPLEMENTATION_PLAN.md`, `UX-CONTRACT.md`, this plan’s execution checkboxes.
 
 **Interfaces:**
 

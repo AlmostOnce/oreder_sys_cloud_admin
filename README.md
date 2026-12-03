@@ -18,13 +18,13 @@
 | STALL_MANAGER      | 自己范围内的档口、分类和菜品                    |
 | RESTAURANT_MANAGER | 自己范围内的餐厅资料、档口、分类和菜品          |
 | GENERAL_MANAGER    | 餐厅管理；创建和停用由后端校验平台范围          |
-| SYSTEM_ADMIN       | 运营概览；账号管理等待后端提供用户列表/检索接口 |
+| SYSTEM_ADMIN       | 运营概览；账号治理、昵称黑名单、系统日志、公告与售后工单 |
 
 前端导航不替代后端鉴权；所有接口仍由 Gateway 后的服务校验角色和数据范围。
 
 ## 暂缓能力
 
-用户管理暂缺用户列表/检索接口；订单管理暂缺商家数据范围的运营队列；库存、支付暂缺管理端接口；销量榜是没有数据范围过滤的全站累计结果，因此不展示给范围受限的经理。当前不新增后端 API，也不使用示例数据伪造功能。
+订单管理暂缺商家数据范围的运营队列；库存、支付暂缺管理端接口；销量榜是没有数据范围过滤的全站累计结果，因此不展示给范围受限的经理。当前不新增后端 API，也不使用示例数据伪造功能。
 
 ## 本机开发
 
@@ -45,11 +45,11 @@ npm run type-check 执行类型检查；npm run build 执行类型检查与生�
 
 ## 文档
 
-- 管理端功能、目录与请求链路：docs/ADMIN_STRUCTURE.md
+- 管理端功能、目录与请求链路：docs/architecture/structure/ADMIN_STRUCTURE.md
 - 运营模块规格：docs/superpowers/specs/2026-10-23-admin-operations.md
 - 运营模块计划：docs/superpowers/plans/2026-10-23-admin-operations.md
 - UX 行为契约：UX-CONTRACT.md
 - 设计约定：DESIGN.md
-- 登录阶段实施记录：docs/LOGIN_IMPLEMENTATION_PLAN.md
+- 登录阶段实施记录：docs/plans/foundation/LOGIN_IMPLEMENTATION_PLAN.md
 
 生产反向代理需同源转发 /api 并为 Vue Router history 路由配置 index.html 回退；不属于本次前端实施范围。

@@ -2,7 +2,7 @@
 
 ## 已确认范围
 
-在现有 Vue 3 + TypeScript + Pinia + Vue Router 项目中实现管理端登录入口，接入现有 JWT 双令牌认证，完成会话恢复、角色门禁、工作台外壳和注销。该阶段不实现注册、找回密码或业务管理页面，不创建测试账号或批量数据。当前后续阶段已获准继续实现现有后端支持的运营管理功能，见 [运营模块实施计划](superpowers/plans/2026-10-23-admin-operations.md)。
+在现有 Vue 3 + TypeScript + Pinia + Vue Router 项目中实现管理端登录入口，接入现有 JWT 双令牌认证，完成会话恢复、角色门禁、工作台外壳和注销。该阶段不实现注册、找回密码或业务管理页面，不创建测试账号或批量数据。当前后续阶段已获准继续实现现有后端支持的运营管理功能，见 [运营模块实施计划](../../superpowers/plans/2026-10-23-admin-operations.md)。
 
 管理角色为 `STALL_MANAGER`、`RESTAURANT_MANAGER`、`GENERAL_MANAGER`、`SYSTEM_ADMIN`；顾客不得进入管理端。角色和数据范围仍由后端最终授权。
 
@@ -34,7 +34,7 @@
 
 ### 3. 文档、构建和交付
 
-- [x] 创建 [管理端结构说明](ADMIN_STRUCTURE.md) 和 [设计约定](../DESIGN.md)。
+- [x] 创建 [管理端结构说明](../../architecture/structure/ADMIN_STRUCTURE.md) 和 [设计约定](../../../DESIGN.md)。
 - [x] 更新 README 和实施记录，说明本机运行、模块职责、安全边界及未实现范围。
 - [x] 运行 `npm run build`，类型检查和生产构建成功；按用户要求未运行测试。
 - [ ] 按用户最新要求在 `main` 分阶段提交并推送；此前定时推送及独立分支安排已作废。
