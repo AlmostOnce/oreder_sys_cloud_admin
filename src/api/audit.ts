@@ -92,6 +92,15 @@ export function listAuditLogs(
 }
 
 /**
+ * 读取审计流水的可查询保留天数。
+ *
+ * 超期记录仍在库中，但不进入页面与导出；前端只用它展示口径，不自行推算日期边界。
+ */
+export function fetchAuditRetentionDays(signal?: AbortSignal): Promise<number> {
+  return apiRequest<number>('/audit/admin/logs/retention', { signal })
+}
+
+/**
  * 按当前筛选条件导出审计流水 CSV。
  *
  * 与列表查询共用同一套条件，服务端还会再做一次脱敏并记录 AUDIT_EXPORT；

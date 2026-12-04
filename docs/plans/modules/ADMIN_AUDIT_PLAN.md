@@ -45,7 +45,7 @@
 | 入库与幂等 | ✅ | 2026-12-01 起由 `audit-service` 承担（MyBatis-Plus），`statistics-service` 已移除该职责 |
 | 接收接口 | ⛔ 已删除 | 原 `POST /internal/audit/events`，v2 改走 RocketMQ 消费 |
 | 查询接口 | ✅ | `GET /api/audit/admin/logs`（原 `/statistics/admin/audit-logs`，拆分后改路径） |
-| 管理端页面 | ✅ | `/audit`，导航归「账号治理」，仅 `SYSTEM_ADMIN` |
+| 管理端页面 | ✅ | `/audit`，导航归「账号与安全」，仅 `SYSTEM_ADMIN` |
 | **全量埋点** | ⏳ **未做** | 目前仍只有原有的 6 处调用会被记录 |
 
 埋点缺口是下一步的主要工作：全平台 143 个写接口、管理类约 40 个，当前只有改角色、启停账号、范围授予/撤销、订单状态推进、取餐核销这 5 类有记录。优先级按 §2 的顺序补：账号与范围 → 商品与档口 → 退款与券 → 评价与工单 → 自助安全操作。
@@ -375,7 +375,7 @@ export const AUDIT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
 { name: 'audit', label: '系统日志', description: '查看管理操作审计流水，只读、不可修改。', allowedRoles: AUDIT_ALLOWED_ROLES }
 ```
 
-导航分组归到「账号治理」——它回答的是「账号被谁动过」，和账号管理是同一件事的两面。
+导航分组归到「账号与安全」——它回答的是「账号被谁动过」，和账号管理是同一件事的两面。
 
 ### 6.2 页面结构（`src/pages/audit/AuditLogView.vue`）
 

@@ -19,6 +19,10 @@
       </div>
     </section>
 
+    <p v-if="retentionDays > 0" class="ops-inline-note">
+      审计记录保留 {{ retentionDays }} 天，超期记录不参与查询与导出；变更快照在页面与导出中均已脱敏。
+    </p>
+
     <!--
       时间窗口快捷筛选：进入页面先看最近 24 小时，排查时不用手填时间。
       点击任一窗口立即查询；手动改筛选后取消选中态，避免按钮状态与实际条件不一致。
@@ -64,19 +68,65 @@
         <div class="audit-toolbar__filters">
           <label class="audit-filter">
             <span>起始时间</span>
-            <input v-model="filters.from" type="datetime-local" class="ops-input" @change="markManualFilter" />
+            <!--
+              时间范围改用组件库日期面板：value 仍输出 YYYY-MM-DDTHH:mm，
+              与快捷范围 toLocalInput 的格式一致，筛选请求无需改动。
+            -->
+            <el-date-picker
+              v-model="filters.from"
+              class="audit-filter__control"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm"
+              format="YYYY-MM-DD HH:mm"
+              placeholder="起始时间"
+              aria-label="起始时间"
+              @change="markManualFilter"
+            />
           </label>
           <label class="audit-filter">
             <span>结束时间</span>
-            <input v-model="filters.to" type="datetime-local" class="ops-input" @change="markManualFilter" />
+            <el-date-picker
+              v-model="filters.to"
+              class="audit-filter__control"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm"
+              format="YYYY-MM-DD HH:mm"
+              placeholder="结束时间"
+              aria-label="结束时间"
+              @change="markManualFilter"
+            />
+          </label>
+          <label class="audit-filter">
+            <span>操作者用户 ID</span>
+            <!--
+              操作者筛选是精确匹配，与关键词的模糊检索互补：
+              追「谁把总经理降成顾客了」时先从列表点操作者带入，也可手填 ID。
+              只接受数字，避免把用户号或邮箱误填进精确条件后静默查空。
+            -->
+            <input
+              v-model="filters.actorUserId"
+              class="audit-filter__control ops-input"
+              type="text"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="全部操作者"
+              aria-label="操作者用户 ID"
+              @input="onActorInput"
+            />
           </label>
           <label class="audit-filter">
             <span>结果</span>
-            <select v-model="filters.outcome" class="ops-input" @change="markManualFilter">
-              <option value="">全部结果</option>
-              <option value="SUCCESS">成功</option>
-              <option value="FAILURE">失败</option>
-            </select>
+            <el-select
+              v-model="filters.outcome"
+              class="audit-filter__control"
+              placeholder="全部结果"
+              aria-label="结果"
+              @change="markManualFilter"
+            >
+              <el-option value="" label="全部结果" />
+              <el-option value="SUCCESS" label="成功" />
+              <el-option value="FAILURE" label="失败" />
+            </el-select>
           </label>
           <BaseButton type="submit" :disabled="loading">查询</BaseButton>
         </div>
@@ -111,7 +161,20 @@
                     <span class="ops-table__secondary">{{ entry.serviceName }}</span>
                   </th>
                   <td>
-                    <span class="ops-table__primary">{{ actorLabel(entry) }}</span>
+                    <!--
+                      操作者可直接点成筛选条件：排障时看到可疑操作，第一步就是
+                      把这个人当时间窗内的全部动作拉出来，不该让用户自己抄 ID。
+                    -->
+                    <button
+                      v-if="entry.actorUserId !== null"
+                      type="button"
+                      class="audit-actor"
+                      :title="`只看用户 #${entry.actorUserId} 的操作`"
+                      @click="filterByActor(entry.actorUserId)"
+                    >
+                      <span class="ops-table__primary">{{ actorLabel(entry) }}</span>
+                    </button>
+                    <span v-else class="ops-table__primary">{{ actorLabel(entry) }}</span>
                     <span class="ops-table__secondary">{{ roleLabel(entry.actorRole) }}</span>
                   </td>
                   <td>
@@ -209,7 +272,12 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
-import { exportAuditLogs, listAuditLogs, type AuditLogEntry } from '../../api/audit.ts'
+import {
+  exportAuditLogs,
+  fetchAuditRetentionDays,
+  listAuditLogs,
+  type AuditLogEntry,
+} from '../../api/audit.ts'
 import { describeApiError } from '../../api/http.ts'
 import { notify } from '../../admin/feedback.ts'
 import BaseButton from '../../components/BaseButton.vue'
@@ -225,6 +293,8 @@ import TableState from '../../components/TableState.vue'
  * 总经理即使有业务范围也看不到。
  */
 const records = ref<AuditLogEntry[]>([])
+/** 服务端下发的保留期；0 表示尚未读到，此时不展示口径提示。 */
+const retentionDays = ref(0)
 const loading = ref(false)
 const loadError = ref('')
 const total = ref(0)
@@ -241,6 +311,8 @@ const PAGE_SIZE = 20
 const filters = reactive({
   from: '',
   to: '',
+  /** 操作者用户 ID，精确匹配；空串表示不限操作者。 */
+  actorUserId: '',
   outcome: '',
   keyword: '',
 })
@@ -262,9 +334,16 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)
 
 onMounted(() => {
   void applyQuickRange('day')
+  void fetchAuditRetentionDays()
+    .then((days) => {
+      retentionDays.value = days
+    })
+    .catch(() => {
+      // 保留期只是说明信息，读取失败不影响日志查询。
+    })
 })
 
-/** 把 Date 转成 datetime-local 能识别的本地时间字符串。 */
+/** 把 Date 转成与时间控件 value-format 一致的本地时间字符串。 */
 function toLocalInput(value: Date): string {
   const pad = (input: number): string => String(input).padStart(2, '0')
   return (
@@ -309,6 +388,40 @@ function markManualFilter(): void {
   activeRange.value = ''
 }
 
+/**
+ * 操作者输入只保留数字。
+ *
+ * 审计的 actorUserId 是内部用户编号，不是用户号或邮箱；允许字母会让精确条件
+ * 悄悄查空。这里同时改写输入框与筛选状态，粘贴带空格的 ID 也能落到正确值。
+ */
+function onActorInput(event: Event): void {
+  const input = event.target as HTMLInputElement
+  const digits = input.value.replace(/\D/g, '')
+  if (digits !== input.value) input.value = digits
+  filters.actorUserId = digits
+  markManualFilter()
+}
+
+/**
+ * 读取操作者筛选值。
+ *
+ * 正常路径已被 onActorInput 清洗；这里再校验一次，避免程序化写入把 0 或超长数字
+ * 当成有效条件发给服务端。空串表示不限制操作者。
+ */
+function actorFilterValue(): number | undefined {
+  const raw = filters.actorUserId.trim()
+  if (!raw) return undefined
+  const value = Number(raw)
+  return Number.isSafeInteger(value) && value > 0 ? value : undefined
+}
+
+/** 点击行内操作者，直接按该用户重查第一页；时间窗口条件保持不变。 */
+function filterByActor(actorUserId: number): void {
+  filters.actorUserId = String(actorUserId)
+  page.value = 1
+  void reload()
+}
+
 /** 读取当前页。展开行在刷新后收起，避免指向已不在列表中的记录。 */
 async function reload(): Promise<void> {
   loading.value = true
@@ -317,6 +430,7 @@ async function reload(): Promise<void> {
     const result = await listAuditLogs({
       from: filters.from,
       to: filters.to,
+      actorUserId: actorFilterValue(),
       outcome: filters.outcome,
       keyword: filters.keyword,
       page: page.value,
@@ -352,6 +466,7 @@ async function exportCsv(): Promise<void> {
     const { blob, filename } = await exportAuditLogs({
       from: filters.from,
       to: filters.to,
+      actorUserId: actorFilterValue(),
       outcome: filters.outcome,
       keyword: filters.keyword,
     })
@@ -495,9 +610,34 @@ function formatJson(value: string | null): string {
   font-size: 12px;
 }
 
-.audit-filter .ops-input {
-  min-width: 168px;
+/* 时间与结果控件定宽：组件库默认撑满，在横向筛选条里会被拉长；高度统一 38px。 */
+.audit-filter .audit-filter__control {
+  width: 190px;
+}
+
+.audit-filter .audit-filter__control :deep(.el-input__wrapper),
+.audit-filter .audit-filter__control :deep(.el-select__wrapper) {
   min-height: 38px;
+}
+
+/*
+ * 操作者按钮：外观与普通单元格文字一致，只在悬停与聚焦时转主色提示可点。
+ * 不画下划线、不做成蓝色链接——这一列的主信息是「谁」，筛选是附带动作；
+ * 焦点环由全局 :focus-visible 统一提供。
+ */
+.audit-actor {
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.audit-actor:hover .ops-table__primary,
+.audit-actor:focus-visible .ops-table__primary {
+  color: var(--ops-primary);
 }
 
 /* 动作码是「值」不是正文：等宽字体 + 蜂蜜金软底小片，扫读时整列能对齐。 */
@@ -616,8 +756,8 @@ function formatJson(value: string | null): string {
     align-items: stretch;
   }
 
-  .audit-filter .ops-input {
-    min-width: 0;
+  .audit-filter .audit-filter__control {
+    width: 100%;
   }
 }
 </style>

@@ -4,14 +4,23 @@
       <div>
         <h1 id="page-title">通知中心</h1>
       </div>
-      <BaseButton
-        variant="neutral"
-        :loading="markingAll"
-        :disabled="markingAll || items.length === 0"
-        @click="markAll"
-      >
-        全部标为已读
-      </BaseButton>
+      <div class="notification-heading-actions">
+        <BaseButton
+          v-if="auth.profile?.roleCode === 'SYSTEM_ADMIN'"
+          variant="neutral"
+          @click="broadcastOpen = true"
+        >
+          群发站内信
+        </BaseButton>
+        <BaseButton
+          variant="neutral"
+          :loading="markingAll"
+          :disabled="markingAll || items.length === 0"
+          @click="markAll"
+        >
+          全部标为已读
+        </BaseButton>
+      </div>
     </section>
 
     <section class="ops-panel ops-list-panel" aria-label="收到的消息">
@@ -64,6 +73,7 @@
         </div>
       </TableState>
     </section>
+    <NotificationBroadcastDialog v-model:open="broadcastOpen" />
   </main>
 </template>
 
@@ -88,6 +98,7 @@ import {
 import { useAuthStore } from '../../stores/auth.ts'
 import { notify } from '../../admin/feedback.ts'
 import BaseButton from '../../components/BaseButton.vue'
+import NotificationBroadcastDialog from '../../components/NotificationBroadcastDialog.vue'
 import TableState from '../../components/TableState.vue'
 
 /**
@@ -103,6 +114,8 @@ const error = ref('')
 const loading = ref(false)
 const loadingMore = ref(false)
 const markingAll = ref(false)
+/** 群发对话框显隐；入口只对系统管理员展示，服务端仍做角色门禁。 */
+const broadcastOpen = ref(false)
 const nextCursor = ref<string | null>(null)
 const hasMore = ref(false)
 
@@ -314,5 +327,12 @@ onMounted(() => void load(true))
   display: flex;
   justify-content: center;
   padding-top: 12px;
+}
+
+.notification-heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 </style>
