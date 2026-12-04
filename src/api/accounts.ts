@@ -1,4 +1,4 @@
-import { apiRequest, fetchCursorPage, toQueryString, type CursorPage } from './http.ts'
+import { apiDownload, apiRequest, fetchCursorPage, toQueryString, type CursorPage } from './http.ts'
 
 /**
  * 账号管理与数据范围授予的管理端契约。
@@ -23,15 +23,142 @@ export interface AdminUserSummary {
   status: number
   /** 封禁截止时间（ISO 字符串）：仅封禁时可见；null 结合 status 判断是永久封禁或未封禁。 */
   bannedUntil: string | null
+  /** 注销生效时间（ISO 字符串）：仅 72 小时冷静期内非空，用于展示「注销中」和撤销入口。 */
+  deletionEffectiveAt: string | null
   /** 脱敏邮箱，历史账号或已注销账号为 null。 */
   email: string | null
   emailVerified: boolean
   createdAt: string
 }
 
+/**
+ * 管理端开通邀请账号的结果，与后端 AdminAccountCreateResultVO 对齐。
+ *
+ * 管理员不设定密码：账号创建后处于「启用但邮箱未验证」状态，服务端签发一次性
+ * 开通链接并直接返回，由管理员复制转交（不发送邮件）。inviteLink 为 null 表示
+ * 账号已创建但链接生成失败，可用 resendAccountActivation 重新生成，不需要重新开通。
+ */
+export interface AdminAccountCreateResult {
+  userUuid: string
+  userNo: string
+  username: string
+  roleCode: string
+  email: string
+  inviteLink: string | null
+}
+
+/**
+ * 开通邀请账号（仅系统管理员）。
+ *
+ * 只允许创建管理角色：学生账号由本人注册，服务端会拒绝 CUSTOMER。
+ * 创建与签发链接是两步：链接生成失败不回滚账号，返回 inviteLink=null。
+ */
+export function createAdminAccount(input: {
+  username: string
+  email: string
+  roleCode: Exclude<AccountRole, 'CUSTOMER'>
+}): Promise<AdminAccountCreateResult> {
+  return apiRequest('/users/admin/accounts', {
+    method: 'POST',
+    body: input,
+  })
+}
+
+/** 重新生成开通链接；新链接生效后旧链接作废，账号已激活或已停用时服务端返回 404。 */
+export function resendAccountActivation(userUuid: string): Promise<string> {
+  return apiRequest(
+    '/users/admin/accounts/' + encodeURIComponent(userUuid) + '/activation/resend',
+    { method: 'POST' },
+  )
+}
+
+/**
+ * 单个账号的余额视图，与后端 AdminUserBalanceVO 对齐。
+ *
+ * 只有余额与支付密码设置状态；流水由 getUserBalanceRecords 单独分页读取，
+ * 两者分开是因为余额只是一格数字，而流水可能很长，不适合塞进同一响应。
+ * 管理端按账号核对退款与申诉，不做资金台账导出，服务端不提供列表级余额。
+ */
+export interface UserBalance {
+  /** 账号当前余额（元），后端 BigDecimal 按 JSON 数字返回。 */
+  balance: number
+  /** 是否已设置支付密码；未设置时该账号不能使用余额支付。 */
+  payPasswordSet: boolean
+}
+
+/**
+ * 按账号查询余额（仅系统管理员）。
+ *
+ * 只读，不留审计；封禁中的账号同样可查——处理申诉时正需要看到这类账号。
+ * 已注销账号由服务端返回 404，因此页面用「余额查询」而非「查看余额」表达操作。
+ */
+export function getUserBalance(userUuid: string, signal?: AbortSignal): Promise<UserBalance> {
+  return apiRequest('/users/admin/accounts/' + encodeURIComponent(userUuid) + '/balance', {
+    signal,
+  })
+}
+
+/**
+ * 管理端可见的一条余额流水，与后端 AdminBalanceRecordVO 对齐。
+ *
+ * 金额恒为正数，收/支方向由 changeType 决定：RECHARGE / REFUND 入账，
+ * PAY / WRITE_OFF 出账。bizType 与 originalBizRef 是管理端判断
+ * 「这笔钱从哪来、退到哪去」的关键，本人端流水契约不包含这两项。
+ */
+export interface AdminBalanceRecord {
+  recordId: number
+  /** RECHARGE 充值 / PAY 消费 / REFUND 退款 / WRITE_OFF 注销清零。 */
+  changeType: 'RECHARGE' | 'PAY' | 'REFUND' | 'WRITE_OFF' | string
+  amount: number
+  balanceAfter: number
+  /** MOCK_RECHARGE / PAYMENT / PAYMENT_REFUND / ACCOUNT_DELETION。 */
+  bizType: string
+  bizRef: string
+  /** 退款对应的原支付单号；非退款流水为 null。 */
+  originalBizRef: string | null
+  remark: string
+  createdAt: string
+}
+
+/** 管理端余额流水分页；游标为上一页最后一条的 recordId。 */
+export interface AdminBalanceRecordPage {
+  items: AdminBalanceRecord[]
+  nextCursor: number | null
+  hasMore: boolean
+}
+
+/**
+ * 按账号分页查询余额流水（仅系统管理员）。
+ *
+ * 只读，不留审计；封禁账号同样可查。翻页必须用响应里的 nextCursor 作为
+ * beforeId 继续加载，不能用页码偏移——翻页期间新增流水会导致重复或漏项。
+ */
+export function getUserBalanceRecords(
+  userUuid: string,
+  query: { type?: string; beforeId?: number | null; limit?: number } = {},
+  signal?: AbortSignal,
+): Promise<AdminBalanceRecordPage> {
+  return apiRequest(
+    '/users/admin/accounts/' +
+      encodeURIComponent(userUuid) +
+      '/balance/records' +
+      toQueryString({
+        type: query.type,
+        beforeId: query.beforeId,
+        limit: query.limit ?? 20,
+      }),
+    { signal },
+  )
+}
+
 /** 账号目录筛选条件；切换任一筛选后必须丢弃旧游标。 */
 export interface AccountDirectoryQuery {
   keyword?: string
+  /**
+   * 账号对外标识的精确定位，仅用于从举报受理等页面跳转过来时锁定单个账号。
+   * 不作为页面上的常规检索维度；服务端按精确值匹配，找不到时返回空页。
+   */
+  userUuid?: string
   roleCode?: string
   status?: number
   cursor?: string | null
@@ -52,6 +179,7 @@ export function listAccountDirectory(
     '/users/admin/directory',
     {
       keyword: query.keyword,
+      userUuid: query.userUuid,
       roleCode: query.roleCode,
       status: query.status,
       cursor: query.cursor,
@@ -59,6 +187,131 @@ export function listAccountDirectory(
     },
     signal,
   )
+}
+
+/**
+ * 按当前筛选条件导出账号目录 CSV。
+ *
+ * 条件与列表完全一致，服务端仍输出脱敏邮箱并记录 ACCOUNT_EXPORT；
+ * 上限 5000 条，超出返回 409，调用方应提示缩小筛选条件而不是截断文件。
+ */
+export function exportAccountDirectory(
+  query: AccountDirectoryQuery = {},
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; filename: string | null }> {
+  return apiDownload(
+    '/users/admin/directory/export' +
+      toQueryString({
+        keyword: query.keyword,
+        userUuid: query.userUuid,
+        roleCode: query.roleCode,
+        status: query.status,
+      }),
+    { signal },
+  )
+}
+
+/**
+ * 按勾选账号导出账号信息 CSV。
+ *
+ * 与筛选导出共用脱敏规则，邮箱不可还原；账号集合用 POST 请求体传递，
+ * 避免几十个 UUID 拼进 URL。服务端按勾选顺序输出，超过 5000 个账号返回 409，
+ * 调用方应提示减少选择而不是截断文件。
+ */
+export function exportSelectedAccounts(
+  userUuids: string[],
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; filename: string | null }> {
+  return apiDownload('/users/admin/directory/export', {
+    method: 'POST',
+    body: { userUuids },
+    signal,
+  })
+}
+
+/**
+ * 流水导出允许勾选的最大账号数。
+ *
+ * 与服务端业务层保持一致，只用于页面提前提示；最终的账号数、行数上限仍由
+ * 服务端校验并以 400/409 返回，前端不得据此认为导出一定成功。
+ */
+export const LEDGER_EXPORT_ACCOUNT_LIMIT = 200
+
+/**
+ * 按勾选账号导出余额流水 CSV。
+ *
+ * 流水是资金明细，只允许逐个勾选账号后导出，不提供按筛选条件一次性导出；
+ * 服务端按账号数（200）与总行数（5000）双重设限，超限直接报错，不截断文件。
+ */
+export function exportAccountLedger(
+  userUuids: string[],
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; filename: string | null }> {
+  return apiDownload('/users/admin/ledger/export', {
+    method: 'POST',
+    body: { userUuids },
+    signal,
+  })
+}
+
+/**
+ * 批量导入的单行结果，与后端 AccountImportRowVO 对齐。
+ *
+ * 预览时 `applied` 恒为 false；执行时状态成功而角色失败也会保留 `applied=true`，
+ * 由 `errors` 说明哪一步没有完成。
+ */
+export interface AccountImportRow {
+  /** CSV 行号，表头为第 1 行。 */
+  line: number
+  identifier: string | null
+  username: string | null
+  currentRoleCode: string | null
+  currentStatusLabel: string | null
+  targetRoleCode: string | null
+  targetStatusLabel: string | null
+  /** 是否唯一匹配到账号；已注销或本人账号也会匹配，但会在 errors 中说明原因。 */
+  matched: boolean
+  /** 是否存在需要执行的变更。 */
+  changed: boolean
+  /** 是否已实际写入至少一项变更。 */
+  applied: boolean
+  errors: string[]
+}
+
+/** 批量导入整体结果，与后端 AccountImportResultVO 对齐。 */
+export interface AccountImportResult {
+  total: number
+  validCount: number
+  changeCount: number
+  errorCount: number
+  appliedCount: number
+  rows: AccountImportRow[]
+}
+
+/**
+ * 预览批量导入，不写库。
+ *
+ * 仅更新已有账号的角色与状态，不创建账号；单次最多 500 行。
+ * 表头错误、行数超限等问题由服务端按 400 返回，逐行问题在 `rows[].errors` 中给出。
+ */
+export function previewAccountImport(csv: string): Promise<AccountImportResult> {
+  return apiRequest('/users/admin/directory/import/preview', {
+    method: 'POST',
+    body: { csv },
+  })
+}
+
+/**
+ * 执行批量导入。
+ *
+ * 服务端会重新解析与校验；存在错误行时整份不执行并返回 400，
+ * 因此调用方必须先预览并把错误行修正到 0。
+ */
+export function applyAccountImport(csv: string): Promise<AccountImportResult> {
+  return apiRequest('/users/admin/directory/import', {
+    method: 'POST',
+    body: { csv },
+  })
 }
 
 /**
@@ -110,6 +363,32 @@ export function updateUserStatus(
   return apiRequest('/users/' + encodeURIComponent(userUuid) + '/status', {
     method: 'PATCH',
     body: status === 0 ? { status, ...(bannedUntil ? { bannedUntil } : {}) } : { status },
+  })
+}
+
+/**
+ * 管理员代为发起注销。
+ *
+ * 复用学生端的 72 小时冷静期：提交后目标账号全部登录令牌立即失效，冷静期内可撤销，
+ * 到期复核后匿名化并清零余额。只能对启用账号操作；封禁账号、本人账号、最后一个
+ * 启用的系统管理员，以及仍有未结订单/退款/工单或余额超限的账号会被服务端以 409
+ * 拒绝。已有待生效申请时返回原生效时间，不重置冷静期。
+ */
+export function initiateAccountDeletion(userUuid: string): Promise<{ effectiveAt: string }> {
+  return apiRequest('/users/admin/accounts/' + encodeURIComponent(userUuid) + '/deletion', {
+    method: 'POST',
+  })
+}
+
+/**
+ * 撤销待生效的注销申请。
+ *
+ * 没有待生效申请时按成功返回（幂等）；注销已生效返回 409，页面应提示已完成。
+ * 撤销不改变账号状态，也不恢复已失效的令牌——目标账号需要用密码重新登录。
+ */
+export function cancelAccountDeletion(userUuid: string): Promise<null> {
+  return apiRequest('/users/admin/accounts/' + encodeURIComponent(userUuid) + '/deletion', {
+    method: 'DELETE',
   })
 }
 
@@ -188,7 +467,7 @@ export function resetUserAvatar(userUuid: string): Promise<null> {
 
 /** 违规昵称处置结果，与后端 NicknameResetVO 对齐。 */
 export interface NicknameResetResult {
-  /** 处置后的昵称（原名#16位标记 或 管理员指定名）。 */
+  /** 处置后的昵称（固定「违规昵称#16位标记」，由服务端生成）。 */
   nickname: string
   /** 原昵称是否已进入黑名单。 */
   blacklisted: boolean
@@ -199,17 +478,13 @@ export interface NicknameResetResult {
 /**
  * 一键重置违规昵称（台账 B5）。
  *
- * 缺省生成「原名#16位标记」；`replacement` 为管理员指定的新昵称（2-64 字，豁免黑名单）。
+ * 新昵称固定由服务端生成「违规昵称#16位标记」，不保留原昵称，管理员不能指定；请求无请求体。
  * 处置同时把原昵称收进黑名单并作废目标账号全部令牌（所有端需重新登录），
  * 30 天内再次违规会由服务端自动封禁 7 天。
  */
-export function resetUserNickname(
-  userUuid: string,
-  replacement?: string,
-): Promise<NicknameResetResult> {
+export function resetUserNickname(userUuid: string): Promise<NicknameResetResult> {
   return apiRequest('/users/' + encodeURIComponent(userUuid) + '/nickname/reset', {
     method: 'POST',
-    body: replacement ? { replacement } : {},
   })
 }
 
@@ -309,4 +584,33 @@ export function revokeUserScope(userUuid: string, scopeId: number): Promise<null
   return apiRequest('/users/' + encodeURIComponent(userUuid) + '/scopes/' + scopeId, {
     method: 'DELETE',
   })
+}
+
+/**
+ * 批量账号摘要，与后端 UserAccountBriefVO 对齐。
+ *
+ * 只用于把其它管理页面里的用户 ID 解析成可读姓名。已注销账号也会返回，
+ * 页面据 deleted 显示「账号已注销」，避免只剩一个无法解释的数字。
+ */
+export interface AccountBrief {
+  userId: number
+  userUuid: string
+  userNo: string
+  username: string
+  roleCode: string
+  status: number
+  deleted: boolean
+}
+
+/**
+ * 按内部用户主键批量读取账号摘要（仅系统管理员）。
+ *
+ * 参数用逗号拼接：调用方单次不应超过 100 个 ID，服务端会再次校验。
+ * 空数组直接返回空结果，减少一次无意义的请求。
+ */
+export async function getAccountBriefs(ids: number[], signal?: AbortSignal): Promise<AccountBrief[]> {
+  const unique = [...new Set(ids.filter((id) => Number.isInteger(id) && id > 0))]
+  if (unique.length === 0) return []
+  const query = toQueryString({ ids: unique.join(',') })
+  return apiRequest('/users/admin/accounts/brief' + query, { signal })
 }

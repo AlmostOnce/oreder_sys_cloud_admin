@@ -6,13 +6,17 @@ vi.mock('../../auth/runtime.ts', () => ({ authSession: { request } }))
 
 import {
   addNicknameBlacklistTerm,
+  createAdminAccount,
   deleteNicknameBlacklistTerm,
+  getUserBalance,
+  getUserBalanceRecords,
   listAccountDirectory,
   listNicknameBlacklist,
   listScopeCandidates,
   listUserScopes,
   listUserSessions,
   replaceUserScopes,
+  resendAccountActivation,
   resetUserAvatar,
   resetUserNickname,
   revokeUserScope,
@@ -39,6 +43,14 @@ describe('accounts api', () => {
     await listAccountDirectory({ keyword: 'ali', roleCode: 'STALL_MANAGER', status: 1 })
     expect(request).toHaveBeenCalledWith(
       '/users/admin/directory?keyword=ali&roleCode=STALL_MANAGER&status=1&size=20',
+      { signal: undefined },
+    )
+  })
+
+  it('账号目录支持从其它页面带入的精确标识', async () => {
+    await listAccountDirectory({ userUuid: 'uuid-9' })
+    expect(request).toHaveBeenCalledWith(
+      '/users/admin/directory?userUuid=uuid-9&size=20',
       { signal: undefined },
     )
   })
@@ -119,23 +131,17 @@ describe('accounts api', () => {
     })
   })
 
-  it('昵称处置缺省不带请求体，指定名放在 replacement 字段', async () => {
+  it('昵称处置无请求体，新昵称由服务端生成', async () => {
     request.mockResolvedValue({
-      nickname: '原名#0123456789abcdef',
+      nickname: '违规昵称#0123456789abcdef',
       blacklisted: true,
       violation: 'WARN',
     })
     await resetUserNickname('uuid-1')
-    await resetUserNickname('uuid-1', '新昵称')
 
-    // 留空由服务端生成处置名；空对象让后端按「未指定」处理。
-    expect(request).toHaveBeenNthCalledWith(1, '/users/uuid-1/nickname/reset', {
+    // 新昵称固定由服务端生成，前端不传任何自定义字段。
+    expect(request).toHaveBeenCalledWith('/users/uuid-1/nickname/reset', {
       method: 'POST',
-      body: {},
-    })
-    expect(request).toHaveBeenNthCalledWith(2, '/users/uuid-1/nickname/reset', {
-      method: 'POST',
-      body: { replacement: '新昵称' },
     })
   })
 
@@ -162,6 +168,75 @@ describe('accounts api', () => {
     expect(request).toHaveBeenNthCalledWith(4, '/moderation/nickname-blacklist/7', {
       method: 'DELETE',
     })
+  })
+
+  it('开通账号只提交用户名、邮箱与角色，开通链接由服务端签发并返回', async () => {
+    request.mockResolvedValue({
+      userUuid: 'uuid-3',
+      userNo: '1234567890',
+      username: '餐厅经理甲',
+      roleCode: 'RESTAURANT_MANAGER',
+      email: 'manager@example.com',
+      inviteLink: 'http://localhost:5173/activate?token=' + 'a'.repeat(64),
+    })
+
+    const created = await createAdminAccount({
+      username: '餐厅经理甲',
+      email: 'manager@example.com',
+      roleCode: 'RESTAURANT_MANAGER',
+    })
+    // 重新生成接口直接返回最新链接，页面据此展示给管理员复制。
+    request.mockResolvedValue('http://localhost:5173/activate?token=' + 'b'.repeat(64))
+    const regenerated = await resendAccountActivation('uuid-3')
+
+    // 不含密码字段：管理员不设定他人密码，链接打开后由本人设置。
+    expect(request).toHaveBeenNthCalledWith(1, '/users/admin/accounts', {
+      method: 'POST',
+      body: {
+        username: '餐厅经理甲',
+        email: 'manager@example.com',
+        roleCode: 'RESTAURANT_MANAGER',
+      },
+    })
+    expect(request).toHaveBeenNthCalledWith(
+      2,
+      '/users/admin/accounts/uuid-3/activation/resend',
+      { method: 'POST' },
+    )
+    expect(created.inviteLink).toBe('http://localhost:5173/activate?token=' + 'a'.repeat(64))
+    expect(regenerated).toBe('http://localhost:5173/activate?token=' + 'b'.repeat(64))
+  })
+
+  it('余额查询按账号拼路径且为只读 GET', async () => {
+    request.mockResolvedValue({ balance: 12.5, payPasswordSet: true })
+
+    const balance = await getUserBalance('uuid-9')
+
+    // 不传 method 即 GET；查询只读，不带请求体。
+    expect(request).toHaveBeenCalledWith('/users/admin/accounts/uuid-9/balance', {
+      signal: undefined,
+    })
+    expect(balance.balance).toBe(12.5)
+    expect(balance.payPasswordSet).toBe(true)
+  })
+
+  it('余额流水按账号拼接路径并透传游标与条数', async () => {
+    request.mockResolvedValue({ items: [], nextCursor: null, hasMore: false })
+
+    await getUserBalanceRecords('uuid-9', { beforeId: 120, limit: 20 })
+    await getUserBalanceRecords('uuid-9')
+
+    // 游标与条数走查询串；缺省 limit 固定 20，未传类型时不拼接 type。
+    expect(request).toHaveBeenNthCalledWith(
+      1,
+      '/users/admin/accounts/uuid-9/balance/records?beforeId=120&limit=20',
+      { signal: undefined },
+    )
+    expect(request).toHaveBeenNthCalledWith(
+      2,
+      '/users/admin/accounts/uuid-9/balance/records?limit=20',
+      { signal: undefined },
+    )
   })
 
   it('覆盖保存范围发送完整列表，撤销走单条删除端点', async () => {

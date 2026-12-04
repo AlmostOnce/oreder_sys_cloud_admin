@@ -31,15 +31,15 @@
             autocomplete="off"
           />
         </label>
-        <select
+        <el-select
           v-model="filters.enabled"
-          class="ops-input blacklist-toolbar__select"
+          class="blacklist-toolbar__select"
           aria-label="按启停状态筛选"
         >
-          <option value="all">全部状态</option>
-          <option value="true">生效</option>
-          <option value="false">停用</option>
-        </select>
+          <el-option label="全部状态" value="all" />
+          <el-option label="生效" value="true" />
+          <el-option label="停用" value="false" />
+        </el-select>
         <BaseButton type="submit" :disabled="loading">查询</BaseButton>
       </form>
 
