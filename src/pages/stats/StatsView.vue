@@ -33,52 +33,78 @@
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 5l-5 5 5 5" /></svg>
           </button>
 
-          <input
+          <!--
+            日期与月份改用组件库选择器：面板带玻璃浮层与暖金选中态，且不再依赖
+            浏览器原生 date/month 输入的本地化格式。value-format 固定输出
+            YYYY-MM-DD / YYYY-MM，与 parseDateInput、monthInput 的既有口径一致，
+            看板取数逻辑不需要改动；clearable 关闭，避免清空后 anchor 失去基准。
+          -->
+          <el-date-picker
             v-if="tab === 'day' || tab === 'week'"
+            class="stats-date"
             type="date"
-            class="ops-input stats-date"
-            :value="dateInput(anchor)"
-            :max="dateInput(today)"
+            :model-value="dateInput(anchor)"
+            value-format="YYYY-MM-DD"
+            format="YYYY-MM-DD"
+            :disabled-date="isAfterToday"
+            :clearable="false"
             :aria-label="tab === 'day' ? '选择日期' : '选择周内任意一天'"
             @change="onDateChange"
           />
-          <input
+          <el-date-picker
             v-else-if="tab === 'month'"
+            class="stats-date"
             type="month"
-            class="ops-input stats-date"
-            :value="monthInput(anchor)"
+            :model-value="monthInput(anchor)"
+            value-format="YYYY-MM"
+            format="YYYY-MM"
+            :clearable="false"
+            placeholder="选择月份"
             aria-label="选择月份"
             @change="onMonthChange"
           />
           <template v-else-if="tab === 'quarter'">
-            <select
+            <el-select
               class="stats-select"
-              :value="anchor.getFullYear()"
+              :model-value="anchor.getFullYear()"
               aria-label="选择年份"
               @change="onYearChange"
             >
-              <option v-for="year in yearOptions" :key="year" :value="year">{{ year }} 年</option>
-            </select>
-            <select
+              <el-option
+                v-for="year in yearOptions"
+                :key="year"
+                :value="year"
+                :label="`${year} 年`"
+              />
+            </el-select>
+            <el-select
               class="stats-select"
-              :value="quarterOf(anchor)"
+              :model-value="quarterOf(anchor)"
               aria-label="选择季度"
               @change="onQuarterChange"
             >
-              <option v-for="quarter in QUARTERS" :key="quarter" :value="quarter">
-                第 {{ quarter }} 季度
-              </option>
-            </select>
+              <el-option
+                v-for="quarter in QUARTERS"
+                :key="quarter"
+                :value="quarter"
+                :label="`第 ${quarter} 季度`"
+              />
+            </el-select>
           </template>
-          <select
+          <el-select
             v-else
             class="stats-select"
-            :value="anchor.getFullYear()"
+            :model-value="anchor.getFullYear()"
             aria-label="选择年份"
             @change="onYearChange"
           >
-            <option v-for="year in yearOptions" :key="year" :value="year">{{ year }} 年</option>
-          </select>
+            <el-option
+              v-for="year in yearOptions"
+              :key="year"
+              :value="year"
+              :label="`${year} 年`"
+            />
+          </el-select>
 
           <button
             type="button"
@@ -100,12 +126,24 @@
 
         <label class="stats-scope">
           <span class="stats-scope__label">食堂</span>
-          <select :value="scopeRestaurantId" aria-label="选择食堂" @change="onScopeChange">
-            <option :value="0">全部食堂</option>
-            <option v-for="item in restaurants" :key="item.restaurantId" :value="item.restaurantId">
-              {{ item.restaurantName }}
-            </option>
-          </select>
+          <!--
+            食堂范围同样换成组件库下拉；0 是「全部食堂」哨兵值，
+            保持与 scopeParam() 的约定一致（0 时不附加 restaurantId 参数）。
+          -->
+          <el-select
+            class="stats-scope__select"
+            :model-value="scopeRestaurantId"
+            aria-label="选择食堂"
+            @change="onScopeChange"
+          >
+            <el-option :value="0" label="全部食堂" />
+            <el-option
+              v-for="item in restaurants"
+              :key="item.restaurantId"
+              :value="item.restaurantId"
+              :label="item.restaurantName"
+            />
+          </el-select>
         </label>
       </div>
     </section>
@@ -623,16 +661,22 @@ function jumpToLatest(): void {
   void load()
 }
 
-function onDateChange(event: Event): void {
-  const value = (event.target as HTMLInputElement).value
+/**
+ * 日期面板选中回调：value 已由 value-format 转成 YYYY-MM-DD 字符串。
+ * 清空（clearable 已关闭）或格式异常时直接忽略，anchor 保持原值，
+ * 避免看板在无基准日期的情况下重新取数。
+ */
+function onDateChange(value: string | null): void {
+  if (typeof value !== 'string') return
   const date = parseDateInput(value)
   if (!date) return
   anchor.value = date
   void load()
 }
 
-function onMonthChange(event: Event): void {
-  const value = (event.target as HTMLInputElement).value
+/** 月份面板回调：value 为 YYYY-MM，解析后把 anchor 落到该月 1 号。 */
+function onMonthChange(value: string | null): void {
+  if (typeof value !== 'string') return
   if (!/^\d{4}-\d{2}$/.test(value)) return
   const [yearText = '0', monthText = '1'] = value.split('-')
   anchor.value = new Date(Number(yearText), Number(monthText) - 1, 1)
@@ -640,8 +684,8 @@ function onMonthChange(event: Event): void {
 }
 
 /** 改年份时保留当前季度（季度视图）或直接落到年初（年视图）。 */
-function onYearChange(event: Event): void {
-  const year = Number((event.target as HTMLSelectElement).value)
+function onYearChange(value: number): void {
+  const year = Number(value)
   if (!Number.isFinite(year)) return
   if (tab.value === 'quarter') {
     anchor.value = new Date(year, (quarterOf(anchor.value) - 1) * 3, 1)
@@ -651,17 +695,22 @@ function onYearChange(event: Event): void {
   void load()
 }
 
-function onQuarterChange(event: Event): void {
-  const quarter = Number((event.target as HTMLSelectElement).value)
+function onQuarterChange(value: number): void {
+  const quarter = Number(value)
   if (!Number.isFinite(quarter)) return
   anchor.value = new Date(anchor.value.getFullYear(), (quarter - 1) * 3, 1)
   void load()
 }
 
-function onScopeChange(event: Event): void {
-  const value = Number((event.target as HTMLSelectElement).value)
-  scopeRestaurantId.value = Number.isFinite(value) ? value : 0
+function onScopeChange(value: number): void {
+  const next = Number(value)
+  scopeRestaurantId.value = Number.isFinite(next) ? next : 0
   void load()
+}
+
+/** 日期面板只允许选到今天：对应原先 date 输入框 max 属性的限制。 */
+function isAfterToday(date: Date): boolean {
+  return startOfDay(date).getTime() > today.value.getTime()
 }
 
 /** 只有选中食堂时才传 restaurantId；0 表示全部食堂，必须省略该参数。 */
@@ -1711,44 +1760,32 @@ function pad(value: number): string {
   stroke-linejoin: round;
 }
 
-.stats-date {
+/*
+ * 日期触发器压回控制条高度：全局皮肤按 38px 设计，这里与 34px 的翻页按钮对齐。
+ * 双类名是为了压过全局 `:root .el-date-editor.el-input { width: 100% }`。
+ */
+.stats-stepper .stats-date.stats-date {
   width: 158px;
+}
+
+.stats-stepper .stats-date.stats-date :deep(.el-input__wrapper) {
   min-height: 34px;
   font-variant-numeric: tabular-nums;
 }
 
 /*
- * 下拉箭头用内联 SVG 画，因为 appearance: none 之后浏览器不再提供系统箭头。
- * 这里的 %238a8177 就是 --ops-muted 的字节值：data URI 里无法读取 CSS 变量，
- * 改令牌时需同步替换这一处。
+ * 年份 / 季度下拉：组件库默认 width:100%，放进 flex 控制条会被拉满，
+ * 这里收窄到固定宽度并压到 34px，字号与相邻按钮一致。
  */
-.stats-select {
-  height: 34px;
-  padding: 0 30px 0 10px;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-control);
-  color: var(--ops-ink);
-  background: var(--ops-glass-strong)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8177' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
-    no-repeat right 10px center;
-  font: inherit;
+.stats-stepper .stats-select {
+  width: 104px;
+}
+
+.stats-select :deep(.el-select__wrapper) {
+  min-height: 34px;
+  padding: 2px 10px;
   font-size: 12.5px;
   font-variant-numeric: tabular-nums;
-  appearance: none;
-  transition:
-    border-color var(--ops-dur-fast) var(--ops-ease),
-    box-shadow var(--ops-dur-fast) var(--ops-ease);
-  cursor: pointer;
-}
-
-.stats-select:hover {
-  border-color: var(--ops-border-strong);
-}
-
-.stats-select:focus {
-  border-color: var(--ops-primary);
-  box-shadow: var(--ops-focus-ring-inset);
-  outline: none;
 }
 
 .stats-jump {
@@ -1792,33 +1829,15 @@ function pad(value: number): string {
   font-size: 12px;
 }
 
-/* 食堂范围下拉与控制条同高，箭头与上面的一致，注释见 .stats-select。 */
-.stats-scope select {
-  height: 34px;
-  padding: 0 30px 0 10px;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-control);
-  color: var(--ops-ink);
-  background: var(--ops-glass-strong)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238a8177' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E")
-    no-repeat right 10px center;
-  font: inherit;
+/* 食堂范围下拉与控制条同高；宽度固定，避免长食堂名把控制条挤换行。 */
+.stats-scope .stats-scope__select {
+  width: 168px;
+}
+
+.stats-scope .stats-scope__select :deep(.el-select__wrapper) {
+  min-height: 34px;
+  padding: 2px 10px;
   font-size: 12.5px;
-  appearance: none;
-  transition:
-    border-color var(--ops-dur-fast) var(--ops-ease),
-    box-shadow var(--ops-dur-fast) var(--ops-ease);
-  cursor: pointer;
-}
-
-.stats-scope select:hover {
-  border-color: var(--ops-border-strong);
-}
-
-.stats-scope select:focus {
-  border-color: var(--ops-primary);
-  box-shadow: var(--ops-focus-ring-inset);
-  outline: none;
 }
 
 /*

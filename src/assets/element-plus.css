@@ -2,13 +2,14 @@
  * Element Plus 主题桥接层。
  *
  * 目的：组件库默认主色是蓝色 #409eff，与运营端赭金主色割裂。
- * 这里只覆盖 CSS 变量，把主色、派生色、圆角和字体映射到现有设计令牌，
+ * 这里只覆盖 CSS 变量与外观，把主色、派生色、圆角、玻璃浮层映射到现有设计语言，
  * 不重写组件结构，也不推翻已有自研控件的视觉。
  *
- * 选择器使用 :root:root 而非 :root：按需加载时组件样式随异步路由分块注入，
- * 渲染顺序晚于入口样式，单靠 :root 无法保证覆盖生效；重复伪类提高优先级后
+ * 选择器使用 :root:root / :root 提权而非裸类名：按需加载时组件样式随异步路由
+ * 分块注入，渲染顺序晚于入口样式，同权重规则会被组件库后注入的默认样式覆盖。
+ * 变量用重复伪类提升优先级，组件皮肤用 :root 前缀多留一层类名，
  * 覆盖结果与样式注入顺序无关。--ops-* 令牌挂在 .operations-theme 上，
- * 而弹窗、消息会 teleport 到 body，因此这里使用与令牌相同的字面值。
+ * 而下拉、日期面板会 teleport 到 body，因此浮层颜色使用与令牌相同的字面值。
  */
 :root:root {
   /* 主色仍取 --ops-primary(#8a5a0b)；派生色按与白色逐级混合 30/50/70/80/90% 推算 */
@@ -41,5 +42,238 @@
   --el-border-radius-base: 8px;
   --el-border-radius-small: 6px;
   --el-border-radius-round: 999px;
+  /* 下拉、日期面板属于浮层，圆角比控件再大一档，与自研浮层保持一致。 */
+  --el-popper-border-radius: 12px;
   --el-font-family: var(--font-body);
+}
+
+/*
+ * 组件玻璃皮肤。
+ *
+ * 触发器留在页面内，能读到 .operations-theme 上的 --ops-* 令牌，直接引用；
+ * 浮层会被 teleport 到 body，读不到这些令牌，因此颜色用与令牌一致的字面值。
+ * 皮肤只改颜色、圆角、阴影、选项状态与进场动效，不改组件库的布局结构。
+ */
+
+/* 触发器：对齐 .ops-input 的 38px 高度、13px 字号与 88% 白底。 */
+:root .el-select {
+  font-size: 13px;
+}
+
+:root .el-select__wrapper {
+  min-height: 38px;
+  padding: 6px 11px;
+  border-radius: var(--ops-radius-control);
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 0 0 1px var(--ops-border) inset;
+  transition:
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease);
+}
+
+:root .el-select__wrapper:hover:not(.is-disabled) {
+  background: var(--ops-surface);
+  box-shadow: 0 0 0 1px var(--ops-border-strong) inset;
+}
+
+/* 聚焦只加内描边，不外发光：与自研输入框的焦点规则一致。 */
+:root .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 2px var(--ops-primary) inset;
+}
+
+:root .el-select__wrapper.is-disabled {
+  background: var(--ops-surface-sunken);
+  box-shadow: 0 0 0 1px var(--ops-border-soft) inset;
+}
+
+:root .el-select__placeholder.is-transparent {
+  color: var(--ops-muted);
+}
+
+/*
+ * 日期时间选择器：触发器与下拉同高同底，面板沿用浮层玻璃。
+ * 面板内部原本是实心白底，会盖掉 popper 的通透感，因此改为透明；
+ * 面板在 body 下拿不到令牌，文字与选中色用与令牌一致的字面值。
+ */
+:root .el-date-editor.el-input {
+  width: 100%;
+}
+
+:root .el-date-editor .el-input__wrapper {
+  /* 组件库给日期触发器固定了 32px 高度，这里回到由 min-height 决定，便于页面按控制条高度覆盖 */
+  height: auto;
+  min-height: 38px;
+  padding: 1px 11px;
+  border-radius: var(--ops-radius-control);
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 0 0 1px var(--ops-border) inset;
+}
+
+:root .el-date-editor .el-input__wrapper:hover:not(.is-disabled) {
+  background: var(--ops-surface);
+  box-shadow: 0 0 0 1px var(--ops-border-strong) inset;
+}
+
+:root .el-date-editor .el-input__wrapper.is-focus {
+  box-shadow: 0 0 0 2px var(--ops-primary) inset;
+}
+
+/* 禁用态与下拉触发器一致：暖色沉底 + 细边，不用组件库默认的冷灰底。 */
+:root .el-date-editor .el-input__wrapper.is-disabled {
+  background: var(--ops-surface-sunken);
+  box-shadow: 0 0 0 1px var(--ops-border-soft) inset;
+}
+
+:root .el-picker__popper .el-picker-panel {
+  border: 0;
+  background: transparent;
+  color: #2a2521;
+}
+
+:root .el-picker__popper .el-picker-panel__footer {
+  border-top-color: rgb(236 229 218 / 70%);
+  background: transparent;
+}
+
+/* 今天与选中日：今天只染文字，选中日才落蜂蜜金底，两级状态不互相抢。 */
+:root .el-date-table td.today .el-date-table-cell__text {
+  color: #8a5a0b;
+}
+
+:root .el-date-table td.current:not(.disabled) .el-date-table-cell__text {
+  color: #fff;
+  background: #8a5a0b;
+}
+
+/*
+ * 下拉浮层：86% 白 + 模糊，底部与右侧的内阴影压出玻璃厚度；
+ * 与自研的行操作浮层（--ops-glass-float）同一通光量，叠在表格行上也压得住文字。
+ */
+:root .el-select__popper.el-popper,
+:root .el-picker__popper.el-popper {
+  border: 1px solid rgb(255 255 255 / 62%);
+  border-radius: var(--el-popper-border-radius);
+  background: rgb(255 255 255 / 86%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 92%),
+    inset -1px -2px 4px rgb(42 37 33 / 7%),
+    0 18px 48px -12px rgb(42 37 33 / 22%),
+    0 2px 8px rgb(42 37 33 / 6%);
+  backdrop-filter: saturate(150%) blur(20px);
+  -webkit-backdrop-filter: saturate(150%) blur(20px);
+}
+
+/*
+ * 下拉浮层默认与触发器同宽，132px 的窄筛选器会把「全部状态」截成省略号。
+ * min-width 会压过组件写入的行内 width，窄触发器也能完整显示选项。
+ */
+:root .el-select__popper.el-popper {
+  min-width: 148px;
+}
+
+/* 箭头跟随浮层底色，否则白底箭头会在半透明白浮层上叠出一道亮边。 */
+:root .el-select__popper .el-popper__arrow::before,
+:root .el-picker__popper .el-popper__arrow::before {
+  border-color: rgb(255 255 255 / 68%);
+  background: rgb(255 255 255 / 90%);
+}
+
+/* 选项：列表两侧留出内边距形成悬浮胶囊，悬停与选中都用蜂蜜金，不引入第二套主色。 */
+:root .el-select-dropdown__list {
+  padding: 4px 6px;
+}
+
+/* 选项之间留 2px 间隙（搬 TDesign 的胶囊行距），视觉上更像可点条目而不是等高表格行。 */
+:root .el-select-dropdown__item {
+  height: 32px;
+  border-radius: var(--el-border-radius-base);
+  font-size: 13px;
+}
+
+:root .el-select-dropdown__item + .el-select-dropdown__item {
+  margin-top: 2px;
+}
+
+:root .el-select-dropdown__item.is-hovering {
+  background: rgb(212 162 76 / 18%);
+}
+
+:root .el-select-dropdown__item.is-selected {
+  padding-right: 36px;
+  color: #8a5a0b;
+  font-weight: 600;
+  background: #fbf2df;
+}
+
+/* 选中项再悬停时压深一档，否则悬停底色与选中底色相同，看不出指针位置。 */
+:root .el-select-dropdown__item.is-selected.is-hovering {
+  background: #f7e8c9;
+}
+
+/* 选中项右侧的对勾由组件库用 ::after 画，只调色不重画图标。 */
+:root .el-select-dropdown__item.is-selected::after {
+  right: 14px;
+  background-color: #8a5a0b;
+}
+
+/* 分组标题：比选项更小、更淡，只做分区提示，不参与悬停。 */
+:root .el-select-group__title {
+  padding: 6px 12px 4px;
+  color: #8a8177;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+/* 空态：居中一行灰字，与自研列表的空状态语义一致。 */
+:root .el-select-dropdown__empty {
+  padding: 14px 0;
+  color: #6f665c;
+  font-size: 12px;
+}
+
+/* 不支持模糊时退回接近不透明的白底，避免半透明浮层糊住底下表格文字。 */
+@media (prefers-reduced-transparency: reduce) {
+  :root .el-select__popper.el-popper,
+  :root .el-picker__popper.el-popper {
+    background: #ffffff;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+/*
+ * 下拉进场动效：搬 Ant Design 的 slide-up 配方。
+ *
+ * 组件库 2.14 的 select 浮层使用了 el-select-zoom-in-top 过渡名，但主题包里
+ * 没有对应样式，默认是直接出现；这里补上关键帧类，让下拉从顶部锚点纵向展开：
+ * scaleY 0.8 → 1，配合淡入，200ms 走本站统一曲线。
+ * 浮层在上方展开时原点改为底部，展开方向始终贴着触发器。
+ */
+.el-select-zoom-in-top-enter-active,
+.el-select-zoom-in-top-leave-active {
+  opacity: 1;
+  transform: scaleY(1);
+  transform-origin: top;
+  transition:
+    opacity var(--ops-dur-base) var(--ops-ease),
+    transform var(--ops-dur-base) var(--ops-ease);
+}
+
+.el-select-zoom-in-top-enter-active[data-popper-placement^='top'],
+.el-select-zoom-in-top-leave-active[data-popper-placement^='top'] {
+  transform-origin: bottom;
+}
+
+.el-select-zoom-in-top-enter-from,
+.el-select-zoom-in-top-leave-to {
+  opacity: 0;
+  transform: scaleY(0.8);
+}
+
+/* 减少动态：保留淡入淡出，去掉纵向缩放，避免前庭敏感用户看到拉伸。 */
+@media (prefers-reduced-motion: reduce) {
+  .el-select-zoom-in-top-enter-from,
+  .el-select-zoom-in-top-leave-to {
+    transform: none;
+  }
 }

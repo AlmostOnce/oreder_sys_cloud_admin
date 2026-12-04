@@ -5,7 +5,9 @@ import {
   AUDIT_ALLOWED_ROLES,
   CATALOG_ALLOWED_ROLES,
   COUPON_ALLOWED_ROLES,
+  FILE_GOVERNANCE_ALLOWED_ROLES,
   HOME_ALLOWED_ROLES,
+  IMAGE_BLACKLIST_ALLOWED_ROLES,
   NICKNAME_BLACKLIST_ALLOWED_ROLES,
   NOTIFICATION_ALLOWED_ROLES,
   ORDER_QUEUE_ALLOWED_ROLES,
@@ -27,6 +29,12 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/login', name: 'login', component: () => import('../pages/auth/LoginView.vue') },
+    {
+      // 开通链接落地页：匿名访问，凭据由地址栏 query 携带，不进入登录会话。
+      path: '/activate',
+      name: 'activate',
+      component: () => import('../pages/auth/ActivateAccountView.vue'),
+    },
     {
       path: '/',
       component: () => import('../layouts/AdminLayout.vue'),
@@ -111,6 +119,18 @@ const router = createRouter({
           meta: { allowedRoles: REPORT_QUEUE_ALLOWED_ROLES },
         },
         {
+          path: 'image-blacklist',
+          name: 'image-blacklist',
+          component: () => import('../pages/moderation/ImageBlacklistView.vue'),
+          meta: { allowedRoles: IMAGE_BLACKLIST_ALLOWED_ROLES },
+        },
+        {
+          path: 'file-governance',
+          name: 'file-governance',
+          component: () => import('../pages/moderation/FileGovernanceView.vue'),
+          meta: { allowedRoles: FILE_GOVERNANCE_ALLOWED_ROLES },
+        },
+        {
           path: 'notifications',
           name: 'notifications',
           component: () => import('../pages/notifications/NotificationCenterView.vue'),
@@ -193,6 +213,10 @@ router.afterEach((to) => {
   if (typeof document === 'undefined') return
   if (to.name === 'login') {
     document.title = '登录管理端 · 点滴食光'
+    return
+  }
+  if (to.name === 'activate') {
+    document.title = '设置登录密码 · 点滴食光'
     return
   }
   document.title = pageTitle(to.name) + ' — 点滴食光管理端'

@@ -28,14 +28,19 @@ const messages = useToasts()
 
 <style scoped>
 /* 组件私有样式：仅作用于本组件，公共样式保留在 src/assets 中。 */
+/*
+ * 位置搬 Ant / Arco 的 message：顶部居中，而不是右侧角落。
+ * 居中一条窄列让提示处在视线正上方，连续出现时向下堆叠，不遮挡页面主内容区。
+ */
 .ops-toast-host {
   position: fixed;
   z-index: 100;
-  top: 16px;
-  right: 16px;
+  top: 20px;
+  left: 50%;
   display: grid;
-  width: min(380px, calc(100vw - 32px));
+  width: min(420px, calc(100vw - 32px));
   gap: 8px;
+  transform: translateX(-50%);
   pointer-events: none;
 }
 
@@ -71,7 +76,7 @@ const messages = useToasts()
   background: var(--ops-danger, #d92d20);
 }
 
-/* 进场从右上方滑入并放大到 1，离场原路退回；曲线与其它浮层保持一致。 */
+/* 进场从上方落下并放大到 1，离场原路退回；曲线与其它浮层保持一致。 */
 .ops-toast-enter-active,
 .ops-toast-leave-active,
 .ops-toast-move {
@@ -83,7 +88,7 @@ const messages = useToasts()
 .ops-toast-enter-from,
 .ops-toast-leave-to {
   opacity: 0;
-  transform: translate3d(12px, -6px, 0) scale(0.97);
+  transform: translate3d(0, -14px, 0) scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {

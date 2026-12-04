@@ -68,6 +68,15 @@ withDefaults(
   opacity: 0.62;
 }
 
+/*
+ * 键盘聚焦画内描边，与输入框同一套焦点语言；鼠标点击不出现，
+ * 避免主按钮在点击后多出一圈看起来像选中态的边框。
+ */
+.ops-button:focus-visible {
+  outline: none;
+  box-shadow: var(--ops-focus-ring-inset);
+}
+
 /* 悬停统一上浮；禁用态不响应，避免看起来还能点。 */
 .ops-button:not(:disabled):hover {
   transform: translateY(-1px);

@@ -29,10 +29,17 @@ export function apiRequest<T>(path: string, options: ApiRequestOptions = {}): Pr
   return authSession.request<T>(path, options)
 }
 
+/** 下载二进制响应的选项；POST 导出用 body 传账号集合，避免 URL 过长。 */
+export interface ApiDownloadOptions {
+  method?: string
+  body?: unknown
+  signal?: AbortSignal
+}
+
 /** 下载二进制响应（CSV 等）；401 刷新与重放由会话层处理。 */
 export function apiDownload(
   path: string,
-  options: { signal?: AbortSignal } = {},
+  options: ApiDownloadOptions = {},
 ): Promise<{ blob: Blob; filename: string | null }> {
   return authSession.download(path, options)
 }

@@ -87,8 +87,13 @@
       </TableState>
     </section>
 
-    <dialog ref="formDialog" class="ops-dialog" @cancel="onFormCancel">
-      <form class="ops-dialog__form" novalidate @submit.prevent="saveForm">
+    <dialog
+      id="announcement-form-dialog"
+      ref="formDialog"
+      class="ops-dialog ops-dialog--float-host"
+      @cancel="onFormCancel"
+    >
+      <form v-if="dialogsReady" class="ops-dialog__form" novalidate @submit.prevent="saveForm">
         <div class="ops-dialog__header">
           <h2>{{ formTitle }}</h2>
         </div>
@@ -145,11 +150,19 @@
             :error="formErrors.startAt"
             required
           >
-            <input
+            <!--
+              输出格式固定为 YYYY-MM-DDTHH:mm，校验与提交仍按原字符串比较。
+              append-to 指回对话框：showModal 的原生 dialog 位于顶层，
+              挂到 body 的面板会被遮住。
+            -->
+            <el-date-picker
               id="announcement-startAt"
               v-model="form.startAt"
-              class="ops-input"
-              type="datetime-local"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm"
+              format="YYYY-MM-DD HH:mm"
+              append-to="#announcement-form-dialog"
+              placeholder="选择时间"
               :aria-invalid="!!formErrors.startAt"
               :aria-describedby="
                 formErrors.startAt
@@ -164,11 +177,14 @@
             description="留空表示长期有效。"
             :error="formErrors.endAt"
           >
-            <input
+            <el-date-picker
               id="announcement-endAt"
               v-model="form.endAt"
-              class="ops-input"
-              type="datetime-local"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm"
+              format="YYYY-MM-DD HH:mm"
+              append-to="#announcement-form-dialog"
+              placeholder="长期有效"
               :aria-invalid="!!formErrors.endAt"
               :aria-describedby="
                 formErrors.endAt
@@ -220,7 +236,7 @@ import {
 } from '../../api/announcements.ts'
 import { describeApiError } from '../../api/http.ts'
 
-/** 表单内部值：datetime-local 输入以空串表示"未填写"，提交时再转成 null。 */
+/** 表单内部值：时间控件以空串表示"未填写"，提交时再转成 null。 */
 interface FormValues {
   title: string
   content: string
@@ -297,7 +313,7 @@ async function loadRecords(): Promise<void> {
   }
 }
 
-/** 打开新建或编辑表单；编辑时把后端时间转换为 datetime-local 可识别的分钟精度。 */
+/** 打开新建或编辑表单；编辑时把后端时间转换为时间控件可识别的分钟精度。 */
 async function openForm(record?: AnnouncementAdmin): Promise<void> {
   editingRecord.value = record ?? null
   Object.assign(
@@ -333,7 +349,7 @@ function validateForm(): boolean {
   if (!content) formErrors.content = '此项为必填项。'
   else if (content.length > 500) formErrors.content = '最多输入 500 个字符。'
   if (!form.startAt) formErrors.startAt = '请选择生效开始时间。'
-  // datetime-local 的值是 YYYY-MM-DDTHH:mm，同一格式下可直接按字符串比较先后。
+  // 时间控件的值是 YYYY-MM-DDTHH:mm，同一格式下可直接按字符串比较先后。
   if (form.endAt && form.startAt && form.endAt <= form.startAt) {
     formErrors.endAt = '结束时间必须晚于开始时间；留空表示长期有效。'
   }
@@ -456,7 +472,7 @@ function formatTime(value: string | null): string {
   return normalized.length > 16 ? normalized.slice(0, 16) : normalized
 }
 
-/** 把后端时间裁剪到分钟，供 datetime-local 输入回显。 */
+/** 把后端时间裁剪到分钟，供时间控件回显。 */
 function toInputValue(value: string | null): string {
   if (!value) return ''
   return value.length > 16 ? value.slice(0, 16) : value
@@ -488,7 +504,21 @@ function errorMessage(error: unknown, fallback: string): string {
   return describeApiError(error, fallback)
 }
 
-onMounted(() => void loadRecords())
+/**
+ * 对话框内容延后到页面挂载后再渲染。
+ *
+ * 发布时间的日期面板在控件挂载时就解析 append-to 选择器，而原生 dialog 的子节点
+ * 先挂载、后插入文档：首帧渲染时 #announcement-form-dialog 还不在 document 中，
+ * 解析失败会丢失面板并报 teleport 目标错误。页面 mounted 时对话框已插入文档，
+ * 此后渲染内部控件即可稳定命中；对话框此时关闭，延后一个渲染周期不可见。
+ */
+const dialogsReady = ref(false)
+
+onMounted(() => {
+  // 先放开对话框内容：后续渲染的控件此时已能查到 append-to 目标。
+  dialogsReady.value = true
+  void loadRecords()
+})
 onBeforeUnmount(() => {
   loadSequence += 1
   formDialog.value?.close()

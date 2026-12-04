@@ -45,6 +45,13 @@
             <path v-for="path in navIcon(item.name)" :key="path" :d="path" />
           </svg>
           <span>{{ item.label }}</span>
+          <span
+            v-if="item.name === 'report-queue' && reportPending > 0"
+            class="ops-nav-badge"
+            :aria-label="`待受理 ${reportPending} 条`"
+          >
+            {{ reportPending > 99 ? '99+' : reportPending }}
+          </span>
         </RouterLink>
       </nav>
 
@@ -139,6 +146,69 @@
         </div>
 
         <div class="ops-topbar__actions">
+          <!-- 全屏只切换浏览器全屏状态，不改布局尺寸；Esc 退出时由 fullscreenchange 回写图标。 -->
+          <button
+            class="ops-icon-button"
+            type="button"
+            :aria-label="isFullscreen ? '退出全屏' : '进入全屏'"
+            :title="isFullscreen ? '退出全屏' : '进入全屏'"
+            :aria-pressed="isFullscreen"
+            @click="toggleFullscreen"
+          >
+            <svg v-if="isFullscreen" viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M3.5 7.5h4v-4M16.5 7.5h-4v-4M3.5 12.5h4v4M16.5 12.5h-4v4" />
+            </svg>
+            <svg v-else viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M7.5 3.5h-4v4M12.5 3.5h4v4M7.5 16.5h-4v-4M16.5 12.5v4h-4" />
+            </svg>
+          </button>
+
+          <div class="ops-theme">
+            <button
+              class="ops-icon-button"
+              type="button"
+              :aria-label="`主题：${currentThemeLabel}`"
+              :title="`主题：${currentThemeLabel}`"
+              :aria-expanded="themeOpen"
+              aria-controls="theme-panel"
+              @click="themeOpen = !themeOpen"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path
+                  d="M10 3.2a6.8 6.8 0 1 0 0 13.6h1.1a1.8 1.8 0 0 0 0-3.6h-.9a1.8 1.8 0 0 1 0-3.6h2.1a4.4 4.4 0 0 0 4.4-4.4 6.8 6.8 0 0 0-6.7-2Z"
+                />
+                <path d="M6.7 7.7h.01M9.5 6.3h.01M12.5 7.3h.01" />
+              </svg>
+            </button>
+            <div v-if="themeOpen" id="theme-panel" class="ops-theme-panel">
+              <span class="ops-theme-panel__title">主题</span>
+              <button
+                v-for="theme in ADMIN_THEMES"
+                :key="theme.id"
+                class="ops-theme-option"
+                :class="{ 'is-active': currentTheme === theme.id }"
+                type="button"
+                :aria-pressed="currentTheme === theme.id"
+                @click="selectTheme(theme.id)"
+              >
+                <span
+                  class="ops-theme-option__swatch"
+                  :style="{ background: theme.swatch }"
+                  aria-hidden="true"
+                ></span>
+                <span>{{ theme.label }}</span>
+                <svg
+                  v-if="currentTheme === theme.id"
+                  class="ops-theme-option__check"
+                  viewBox="0 0 20 20"
+                  aria-hidden="true"
+                >
+                  <path d="M4 10.5 8 14.5 16 6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
           <div class="ops-notice">
             <button
               class="ops-icon-button"
@@ -189,6 +259,41 @@
             </div>
           </div>
 
+          <!--
+            设置入口收纳低频的账号级设置（当前只有通知设置），
+            避免每加一类设置就在业务页头多一个按钮。
+          -->
+          <div class="ops-settings">
+            <button
+              class="ops-icon-button"
+              type="button"
+              aria-label="设置"
+              title="设置"
+              :aria-expanded="settingsOpen"
+              aria-controls="settings-panel"
+              @click="settingsOpen = !settingsOpen"
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path d="M3.5 6.5h13M3.5 13.5h13" />
+                <circle cx="7.8" cy="6.5" r="1.7" />
+                <circle cx="12.2" cy="13.5" r="1.7" />
+              </svg>
+            </button>
+            <div v-if="settingsOpen" id="settings-panel" class="ops-settings-panel">
+              <span class="ops-settings-panel__title">设置</span>
+              <button type="button" class="ops-settings-item" @click="openPreferenceDialog">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <path d="M5.5 8a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1H4.2L5.5 11.2Z" />
+                  <path d="M8.4 16a1.7 1.7 0 0 0 3.2 0" />
+                </svg>
+                <span class="ops-settings-item__copy">
+                  <strong>通知设置</strong>
+                  <small>选择接收哪些提醒</small>
+                </span>
+              </button>
+            </div>
+          </div>
+
           <div class="ops-account">
             <button
               class="ops-account__trigger"
@@ -224,6 +329,8 @@
 
       <RouterView />
     </div>
+
+    <NotificationPreferenceDialog v-model:open="preferenceOpen" />
   </div>
 </template>
 
@@ -235,7 +342,10 @@ import {
   pageTitle,
   type AdminNavigationItem,
 } from '../admin/permissions.ts'
+import { ADMIN_THEMES, applyAdminTheme, getStoredAdminTheme, type AdminTheme } from '../admin/theme.ts'
+import { notify } from '../admin/feedback.ts'
 import { describeApiError } from '../api/http.ts'
+import { fetchReportSummary } from '../api/contentReports.ts'
 import {
   fetchUnreadNotificationCount,
   listNotifications,
@@ -245,6 +355,7 @@ import {
 import { roleLabel } from '../auth/policy.ts'
 import { useAuthStore } from '../stores/auth.ts'
 import BaseButton from '../components/BaseButton.vue'
+import NotificationPreferenceDialog from '../components/NotificationPreferenceDialog.vue'
 
 /**
  * 管理端布局壳：整高米色侧栏 + 顶部搜索/待办/账号。
@@ -263,6 +374,22 @@ const navigationOpen = ref(false)
 const accountMenuOpen = ref(false)
 /** 待办入口浮层是否展开，与账号菜单互不联动。 */
 const noticeOpen = ref(false)
+/** 主题选择浮层是否展开；选中后立即收起。 */
+const themeOpen = ref(false)
+/** 顶栏设置浮层是否展开；设置项打开对话框后自动收起。 */
+const settingsOpen = ref(false)
+/** 通知设置对话框显隐；由顶栏设置入口打开，页面内不再单独放入口。 */
+const preferenceOpen = ref(false)
+/** 当前主题；启动时已由 main.ts 写到根节点，这里只保留选择器的选中态。 */
+const currentTheme = ref<AdminTheme>(getStoredAdminTheme())
+/** 当前主题名，用于按钮的无障碍标签与悬停提示。 */
+const currentThemeLabel = computed(
+  () => ADMIN_THEMES.find((theme) => theme.id === currentTheme.value)?.label ?? '',
+)
+/** 浏览器是否允许全屏；iframe 或旧浏览器会禁用该能力。 */
+const fullscreenSupported = typeof document !== 'undefined' && Boolean(document.fullscreenEnabled)
+/** 当前是否处于全屏；由 fullscreenchange 同步，用户按 Esc 退出时也能更新图标。 */
+const isFullscreen = ref(false)
 /** 全局搜索输入值；空值时结果浮层收起。 */
 const searchKeyword = ref('')
 /** 搜索框是否持有焦点；失焦后稍作延迟再收起，保证结果按钮可点。 */
@@ -302,6 +429,12 @@ const NAV_ICONS: Record<string, string[]> = {
   reports: ['M4 3.5h12v13H4Z', 'M7 8h6M7 11h6M7 14h3'],
   notifications: ['M5.5 8a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1H4.2L5.5 11.2Z', 'M8.4 16a1.7 1.7 0 0 0 3.2 0'],
   'report-queue': ['M4 3.5h12v13H4Z', 'M7 8h6M7 11h6', 'M12.5 12.5 15 15l2.5-2.5'],
+  'file-governance': ['M4 3.5h8l4 4v9H4Z', 'M12 3.5v4h4', 'M7 11h6M7 14h4'],
+  'image-blacklist': [
+    'M3.5 4.5h13v11h-13Z',
+    'M6 12.5 8.5 10l2 2 1.7-1.7 1.8 1.8',
+    'M12.3 8.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4',
+  ],
 }
 
 /** 未知页面返回中性方框图标，避免导航行出现空缺。 */
@@ -360,6 +493,35 @@ const searchResults = computed(() => {
     .slice(0, 6)
 })
 
+/**
+ * 举报受理侧栏角标：显示按对象去重的待受理数。
+ *
+ * 只有系统管理员能看到举报入口，也只为该角色请求概览；请求失败时保留旧值，
+ * 角标是增强信息，不应让导航不可用。
+ */
+const reportPending = ref(0)
+
+/** 是否系统管理员；侧栏角标与请求都以此收敛。 */
+const isSystemAdmin = computed(() => auth.profile?.roleCode === 'SYSTEM_ADMIN')
+
+/** 读取待受理数；举报受理页处置成功后会派发事件触发刷新。 */
+async function loadReportPending(): Promise<void> {
+  if (!isSystemAdmin.value) {
+    reportPending.value = 0
+    return
+  }
+  try {
+    reportPending.value = (await fetchReportSummary()).pending
+  } catch {
+    // 角标失败不打断导航，保留上一次成功读取的计数。
+  }
+}
+
+/** 举报受理页处置成功后统一通知布局刷新角标。 */
+function onReportSummaryChanged(): void {
+  void loadReportPending()
+}
+
 /** 顶栏通知快捷入口的未读数与最近消息。 */
 const unreadCount = ref(0)
 const recentNotifications = ref<NotificationItem[]>([])
@@ -402,6 +564,12 @@ function toggleNotifications(): void {
   if (noticeOpen.value) void loadRecentNotifications()
 }
 
+/** 从设置浮层打开通知设置：先收起浮层，避免浮层压在模态对话框下。 */
+function openPreferenceDialog(): void {
+  settingsOpen.value = false
+  preferenceOpen.value = true
+}
+
 /** 快捷消息点击进入完整通知中心；未读消息先落已读状态。 */
 async function openRecentNotification(item: NotificationItem): Promise<void> {
   noticeOpen.value = false
@@ -430,13 +598,48 @@ function formatShortTime(value: string): string {
   }).format(date)
 }
 
+/** 切换主题：写根节点属性并记住选择，无需刷新页面。 */
+function selectTheme(theme: AdminTheme): void {
+  currentTheme.value = theme
+  applyAdminTheme(theme)
+  themeOpen.value = false
+}
+
+/** 同步全屏状态；浏览器 UI 退出全屏时同样会触发该事件。 */
+function syncFullscreenState(): void {
+  isFullscreen.value = Boolean(document.fullscreenElement)
+}
+
+/** 进入或退出浏览器全屏；权限被拒时给出一次性提示，不改页面布局。 */
+async function toggleFullscreen(): Promise<void> {
+  if (!fullscreenSupported) {
+    notify('当前浏览器不支持全屏。', 'error')
+    return
+  }
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen()
+    } else {
+      await document.documentElement.requestFullscreen()
+    }
+  } catch {
+    notify('全屏切换失败，请重试。', 'error')
+  }
+}
+
 onMounted(() => {
   void loadUnreadCount()
+  void loadReportPending()
   window.addEventListener('admin-notifications-changed', onNotificationsChanged)
+  window.addEventListener('admin-report-summary-changed', onReportSummaryChanged)
+  document.addEventListener('fullscreenchange', syncFullscreenState)
+  syncFullscreenState()
 })
 
 onUnmounted(() => {
   window.removeEventListener('admin-notifications-changed', onNotificationsChanged)
+  window.removeEventListener('admin-report-summary-changed', onReportSummaryChanged)
+  document.removeEventListener('fullscreenchange', syncFullscreenState)
 })
 
 /** 收起搜索：清空输入并释放焦点，避免结果浮层在切页后残留。 */
@@ -479,12 +682,23 @@ watch(
     navigationOpen.value = false
     accountMenuOpen.value = false
     noticeOpen.value = false
+    themeOpen.value = false
+    settingsOpen.value = false
     void loadUnreadCount()
+    void loadReportPending()
     searchKeyword.value = ''
     searchFocused.value = false
     if (shouldReturnFocus) {
       void nextTick(() => navigationButton.value?.focus())
     }
+  },
+)
+
+/** 角色切换（刷新登录态或注销）后重新判断是否需要待受理角标。 */
+watch(
+  () => auth.profile?.roleCode,
+  () => {
+    void loadReportPending()
   },
 )
 
@@ -510,6 +724,14 @@ async function logout(): Promise<void> {
 
 /** 按 Escape 关闭移动导航并将键盘焦点交还给打开按钮。 */
 function onNavigationKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && settingsOpen.value) {
+    settingsOpen.value = false
+    return
+  }
+  if (event.key === 'Escape' && themeOpen.value) {
+    themeOpen.value = false
+    return
+  }
   if (event.key === 'Escape' && navigationOpen.value) {
     closeNavigation()
     return

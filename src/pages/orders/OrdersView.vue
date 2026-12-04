@@ -26,25 +26,35 @@
         <div class="order-toolbar__filters">
           <label class="order-filter">
             <span>档口</span>
-            <select
-              v-model.number="selectedWindowId"
-              class="ops-input"
+            <el-select
+              v-model="selectedWindowId"
+              class="order-filter__select order-filter__select--window"
               :disabled="windowsLoading"
               @change="reload"
             >
-              <option :value="0">请选择档口</option>
-              <option v-for="window in windows" :key="window.windowId" :value="window.windowId">
-                {{ window.windowName }}{{ window.status === 1 ? '' : '（已停用）' }}
-              </option>
-            </select>
+              <el-option :value="0" label="请选择档口" />
+              <el-option
+                v-for="window in windows"
+                :key="window.windowId"
+                :value="window.windowId"
+                :label="`${window.windowName}${window.status === 1 ? '' : '（已停用）'}`"
+              />
+            </el-select>
           </label>
           <label class="order-filter">
             <span>状态</span>
-            <select v-model="statusFilter" class="ops-input" @change="reload">
-              <option v-for="option in statusOptions" :key="option.value" :value="option.value">
-                {{ option.label }}
-              </option>
-            </select>
+            <el-select
+              v-model="statusFilter"
+              class="order-filter__select order-filter__select--status"
+              @change="reload"
+            >
+              <el-option
+                v-for="option in statusOptions"
+                :key="option.value"
+                :value="option.value"
+                :label="option.label"
+              />
+            </el-select>
           </label>
         </div>
         <span class="ops-list-count">已加载 {{ orders.length }} 条</span>
@@ -374,10 +384,21 @@ function formatTime(value: string | null): string {
   flex: 0 0 auto;
 }
 
-/* 下拉宽度交给内容决定，只给下限：状态筛选的最长选项自带换行语义，压窄会截字。 */
-.order-filter .ops-input {
-  min-width: 150px;
-  max-width: 260px;
+/*
+ * 组件库下拉不再按内容自适应，改为固定宽度：档口列容纳「名称 +（已停用）」，
+ * 状态列容纳最长的一项文案；窄屏媒体查询里再放开到 100%。
+ */
+.order-filter .order-filter__select--window {
+  width: 240px;
+}
+
+.order-filter .order-filter__select--status {
+  width: 260px;
+}
+
+.order-filter .order-filter__select :deep(.el-select__wrapper) {
+  min-height: 36px;
+  font-size: 12.5px;
 }
 
 /*
@@ -469,7 +490,7 @@ function formatTime(value: string | null): string {
     flex: 1 1 100%;
   }
 
-  .order-filter .ops-input {
+  .order-filter .order-filter__select {
     width: 100%;
     min-width: 0;
     max-width: none;

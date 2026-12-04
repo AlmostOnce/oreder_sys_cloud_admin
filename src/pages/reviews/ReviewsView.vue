@@ -23,19 +23,31 @@
     <section class="ops-panel reviews-filter-panel" aria-label="评价筛选条件">
       <div class="reviews-filter">
         <FormField id="review-window" label="档口" :error="windowsError ? '' : undefined">
-          <select
+          <!--
+            0 表示尚未选档口；加载中 / 无档口时下拉处于禁用态，
+            用占位提示交代当前状态，不占用可选条目。
+          -->
+          <el-select
             id="review-window"
-            v-model.number="selectedWindowId"
-            class="ops-input review-window-select"
+            v-model="selectedWindowId"
+            class="review-window-select"
+            :placeholder="
+              windowsLoading
+                ? '正在读取档口…'
+                : windows.length === 0
+                  ? '当前没有可选档口'
+                  : '请选择档口'
+            "
             :disabled="windowsLoading || windows.length === 0 || reviewsLoading"
             @change="onWindowChange"
           >
-            <option v-if="windowsLoading" :value="0">正在读取档口…</option>
-            <option v-else-if="windows.length === 0" :value="0">当前没有可选档口</option>
-            <option v-for="window in windows" :key="window.windowId" :value="window.windowId">
-              {{ window.windowName }}{{ window.location ? ` · ${window.location}` : '' }}
-            </option>
-          </select>
+            <el-option
+              v-for="window in windows"
+              :key="window.windowId"
+              :value="window.windowId"
+              :label="`${window.windowName}${window.location ? ` · ${window.location}` : ''}`"
+            />
+          </el-select>
         </FormField>
 
         <fieldset class="reviews-filter__group">
@@ -712,8 +724,13 @@ function formatTime(value: string): string {
   gap: 14px 20px;
 }
 
+/* 组件库下拉默认撑满一行，这里定宽收在筛选条左端，窄屏再放开。 */
 .review-window-select {
-  min-width: 260px;
+  width: 300px;
+}
+
+.review-window-select :deep(.el-select__wrapper) {
+  min-height: 38px;
 }
 
 .reviews-filter__group {
@@ -1214,7 +1231,7 @@ function formatTime(value: string): string {
 
 @media (max-width: 560px) {
   .review-window-select {
-    min-width: 100%;
+    width: 100%;
   }
 
   .reviews-summary {

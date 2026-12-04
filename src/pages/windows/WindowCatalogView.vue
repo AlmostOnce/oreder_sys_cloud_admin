@@ -251,11 +251,12 @@
     </template>
 
     <dialog
+      id="catalog-category-dialog"
       ref="categoryDialog"
-      class="ops-dialog"
+      class="ops-dialog ops-dialog--float-host"
       @cancel="preventCloseWhileBusy($event, categoryBusy)"
     >
-      <form class="ops-dialog__form" novalidate @submit.prevent="saveCategory">
+      <form v-if="dialogsReady" class="ops-dialog__form" novalidate @submit.prevent="saveCategory">
         <div class="ops-dialog__header">
           <h2>{{ editingCategory ? '编辑分类' : '新建分类' }}</h2>
         </div>
@@ -294,10 +295,15 @@
             />
           </FormField>
           <FormField id="category-status" label="分类状态">
-            <select id="category-status" v-model.number="categoryForm.status" class="ops-input">
-              <option :value="1">启用</option>
-              <option :value="0">停用</option>
-            </select>
+            <el-select
+              id="category-status"
+              v-model="categoryForm.status"
+              class="catalog-dialog-select"
+              append-to="#catalog-category-dialog"
+            >
+              <el-option :value="1" label="启用" />
+              <el-option :value="0" label="停用" />
+            </el-select>
           </FormField>
         </div>
         <div class="ops-dialog__actions">
@@ -312,11 +318,12 @@
     </dialog>
 
     <dialog
+      id="catalog-product-dialog"
       ref="productDialog"
-      class="ops-dialog"
+      class="ops-dialog ops-dialog--float-host"
       @cancel="preventCloseWhileBusy($event, productBusy)"
     >
-      <form class="ops-dialog__form" novalidate @submit.prevent="saveProduct">
+      <form v-if="dialogsReady" class="ops-dialog__form" novalidate @submit.prevent="saveProduct">
         <div class="ops-dialog__header">
           <h2>{{ editingProduct ? '编辑菜品' : '新建菜品' }}</h2>
         </div>
@@ -360,20 +367,27 @@
             />
           </FormField>
           <FormField id="product-categoryId" label="所属分类">
-            <select
+            <!--
+              「未分类」用 0 作为哨兵值：组件库把 null 视作空值，直接绑定 null 会
+              退化成占位提示、选中后显示不出「未分类」；categoryIdModel 负责在
+              0 与提交用的 null 之间转换。
+              append-to 指回对话框：showModal 的原生 dialog 位于顶层，
+              挂到 body 的浮层会被遮住。
+            -->
+            <el-select
               id="product-categoryId"
-              v-model.number="productForm.categoryId"
-              class="ops-input"
+              v-model="categoryIdModel"
+              class="catalog-dialog-select"
+              append-to="#catalog-product-dialog"
             >
-              <option :value="null">未分类</option>
-              <option
+              <el-option :value="0" label="未分类" />
+              <el-option
                 v-for="category in categories"
                 :key="category.categoryId"
                 :value="category.categoryId"
-              >
-                {{ category.categoryName }}{{ category.status === 0 ? '（已停用）' : '' }}
-              </option>
-            </select>
+                :label="`${category.categoryName}${category.status === 0 ? '（已停用）' : ''}`"
+              />
+            </el-select>
           </FormField>
           <FormField
             id="product-price"
@@ -395,14 +409,15 @@
             />
           </FormField>
           <FormField id="product-saleStatus" label="售卖状态">
-            <select
+            <el-select
               id="product-saleStatus"
-              v-model.number="productForm.saleStatus"
-              class="ops-input"
+              v-model="productForm.saleStatus"
+              class="catalog-dialog-select"
+              append-to="#catalog-product-dialog"
             >
-              <option :value="1">在售</option>
-              <option :value="0">下架</option>
-            </select>
+              <el-option :value="1" label="在售" />
+              <el-option :value="0" label="下架" />
+            </el-select>
           </FormField>
           <FormField id="product-sortOrder" label="展示排序" :error="productErrors.sortOrder">
             <input
@@ -582,6 +597,17 @@ const productForm = reactive({
   price: 0,
   saleStatus: 1,
   sortOrder: 0,
+})
+/**
+ * 分类下拉的代理值：0 表示「未分类」。
+ * 组件库把 null 当空值处理，选中后不会显示选项文字，因此界面上用 0 承载
+ * 「未分类」，写回表单时再还原成提交接口约定的 null。
+ */
+const categoryIdModel = computed<number>({
+  get: () => productForm.categoryId ?? 0,
+  set: (value) => {
+    productForm.categoryId = value === 0 ? null : value
+  },
 })
 const confirmTitle = computed(() =>
   pendingAction.value?.kind === 'product' ? '下架这道菜品？' : '停用这个分类？',
@@ -1059,7 +1085,22 @@ function contentUrl(url: string | null): string {
   return imageContentUrl(url)
 }
 
-onMounted(() => void loadRecords())
+/**
+ * 对话框内容延后到页面挂载后再渲染。
+ *
+ * 分类与菜品对话框里的下拉在控件挂载时就解析 append-to 选择器，而原生 dialog
+ * 的子节点先挂载、后插入文档：首帧渲染时 #catalog-category-dialog /
+ * #catalog-product-dialog 还不存在于 document，解析失败会丢失浮层并报错。
+ * 页面 mounted 时两个对话框已随页面插入文档，此后渲染内部控件即可稳定命中；
+ * 对话框此时都是关闭状态，延后一个渲染周期对用户不可见。
+ */
+const dialogsReady = ref(false)
+
+onMounted(() => {
+  // 先放开对话框内容：后续渲染的控件此时已能查到 append-to 目标。
+  dialogsReady.value = true
+  void loadRecords()
+})
 onBeforeUnmount(() => {
   loadSequence += 1
   categoryDialog.value?.close()
@@ -1080,6 +1121,11 @@ onBeforeUnmount(() => {
   margin: 0 0 10px;
   color: var(--ops-muted);
   font-size: 11px;
+}
+
+/* 对话框内下拉撑满栅格单元，与相邻输入框同宽。 */
+.catalog-dialog-select {
+  width: 100%;
 }
 
 .ops-breadcrumb a {

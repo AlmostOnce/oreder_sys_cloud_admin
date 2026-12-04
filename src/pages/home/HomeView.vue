@@ -1,26 +1,5 @@
 <template>
-  <main class="ops-page ops-home" :aria-busy="loading" aria-labelledby="page-title">
-    <!--
-      问候区：只回答「谁在用、今天是什么日子、什么角色」。
-      右侧火焰是纯装饰，不承载指标；真正的业务数字放在下面的指标卡里。
-    -->
-    <section class="home-hero ops-panel--rise" style="--i: 0">
-      <div class="home-hero__copy">
-        <h1 id="page-title" class="home-hero__title">{{ greeting }}，{{ displayName }}</h1>
-        <span class="home-hero__meta">{{ dateText }} · {{ roleName }}</span>
-      </div>
-      <span class="home-hero__flame" aria-hidden="true">
-        <svg viewBox="0 0 32 32">
-          <path
-            d="M16.4 4.5c.6 4.2-2.5 5.8-2.5 8.4 0 1.4.9 2.3 2 2.3 1.7 0 2.7-1.7 2.3-3.6 2.6 1.7 4.3 4.3 4.3 7.2 0 4.3-3.5 7.7-8 7.7s-8-3.4-8-7.7c0-4.6 3.9-8.1 9.9-14.3Z"
-          />
-          <path
-            class="home-hero__flame-core"
-            d="M16 18.2c.4 2.1-1.1 3-1.1 4.4 0 1.2 1 2 2.1 2 1.5 0 2.5-1.2 2.5-2.8 0-1.4-.9-2.6-3.5-3.6Z"
-          />
-        </svg>
-      </span>
-    </section>
+  <main class="ops-page ops-home" :aria-busy="loading" aria-label="工作台">
 
     <p v-if="loadError" class="home-load-note" role="alert">
       {{ loadError }}
@@ -192,26 +171,8 @@ const groups = computed(() => navigationGroupsForRole(auth.profile?.roleCode))
 const primaryTasks = computed(() => primaryTasksForRole(auth.profile?.roleCode))
 const isSystemAdmin = computed(() => auth.profile?.roleCode === 'SYSTEM_ADMIN')
 
-/** 当前账号的展示名；资料尚未加载时用「管理员」兜底。 */
-const displayName = computed(() => auth.profile?.username || '管理员')
 /** 头像占位字符。 */
 const avatarInitial = computed(() => auth.profile?.username.trim().charAt(0).toUpperCase() || '管')
-
-/** 工作台问候只按本地时间分段，不影响任何业务判断。 */
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-  if (hour < 6) return '夜深了'
-  if (hour < 12) return '早上好'
-  if (hour < 18) return '下午好'
-  return '晚上好'
-})
-
-/** 日期固定为「M 月 D 日 星期X」，避免浏览器区域设置混用格式。 */
-const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六']
-const dateText = computed(() => {
-  const now = new Date()
-  return `${now.getMonth() + 1} 月 ${now.getDate()} 日 ${WEEKDAYS[now.getDay()]}`
-})
 
 /* ---------- 远程数据 ---------- */
 
@@ -588,7 +549,7 @@ function formatDateTime(value: string): string {
 
 <style scoped>
 /*
- * 工作台版面：问候区 → 四张指标卡 → 趋势 + 环图 → 常用功能 + 当前账号。
+ * 工作台版面：页头 → 四张指标卡 → 趋势 + 环图 → 常用功能 + 当前账号。
  * 所有间距由 16/20px 两档组成，避免每一块都自定一个数值。
  */
 .ops-home {
@@ -622,90 +583,11 @@ function formatDateTime(value: string): string {
   cursor: pointer;
 }
 
-/* 问候区：暖金渐变 + 右侧火焰圆章，是整个工作台唯一的装饰性大色块。 */
-.home-hero {
-  position: relative;
-  display: flex;
-  min-height: 116px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  overflow: hidden;
-  padding: 26px 30px;
-  border: 1px solid rgb(236 217 177 / 72%);
-  border-radius: var(--ops-radius-card);
-  background:
-    radial-gradient(360px 180px at 88% 18%, rgb(255 255 255 / 58%), transparent 72%),
-    linear-gradient(118deg, #fdf5e2, #f8e9c8 56%, #f2daa8);
-  box-shadow: var(--ops-shadow-panel);
-}
-
-.home-hero::before {
-  position: absolute;
-  top: -46px;
-  right: 148px;
-  width: 180px;
-  height: 180px;
-  border: 1px solid rgb(192 138 46 / 14%);
-  border-radius: 50%;
-  content: '';
-  pointer-events: none;
-}
-
-.home-hero__copy {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 7px;
-}
-
-.home-hero__title {
-  margin: 0;
-  color: var(--ops-ink);
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-.home-hero__meta {
-  color: var(--ops-ink-secondary);
-  font-size: 12.5px;
-}
-
-.home-hero__flame {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  width: 62px;
-  height: 62px;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid rgb(255 255 255 / 62%);
-  border-radius: 50%;
-  background: rgb(255 255 255 / 46%);
-  box-shadow:
-    inset 0 0 0 1px rgb(236 217 177 / 46%),
-    0 10px 24px -14px rgb(138 90 11 / 58%);
-}
-
-.home-hero__flame svg {
-  width: 30px;
-  height: 30px;
-  fill: var(--ops-honey-strong);
-}
-
-.home-hero__flame-core {
-  fill: var(--ops-honey-soft);
-  opacity: 0.9;
-}
-
 /* 指标卡：四列等宽，卡片内的图标只做类别提示，不承担数值语义。 */
 .home-metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
-  margin-top: 16px;
 }
 
 .home-metric {
@@ -714,16 +596,26 @@ function formatDateTime(value: string): string {
   padding: 18px;
   border: 1px solid var(--ops-glass-border);
   border-radius: var(--ops-radius-card);
-  background: linear-gradient(165deg, rgb(255 255 255 / 96%), rgb(255 251 244 / 84%));
-  box-shadow: var(--ops-shadow-panel);
+  background: linear-gradient(165deg, rgb(255 255 255 / 26%), rgb(255 255 255 / 16%));
+  box-shadow: var(--ops-glass-edge), var(--ops-shadow-panel);
+  backdrop-filter: blur(8px) saturate(140%);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
   transition:
     box-shadow var(--ops-dur-base) var(--ops-ease),
     transform var(--ops-dur-base) var(--ops-ease);
 }
 
 .home-metric:hover {
-  box-shadow: var(--ops-shadow-hover);
+  box-shadow: var(--ops-glass-edge), var(--ops-shadow-hover);
   transform: translateY(-2px);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .home-metric {
+    background: var(--ops-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 .home-metric__head {
@@ -935,7 +827,7 @@ function formatDateTime(value: string): string {
   border: 1px solid var(--ops-glass-border);
   border-radius: 11px;
   color: var(--ops-ink);
-  background: rgb(255 255 255 / 72%);
+  background: rgb(255 255 255 / 56%);
   font-size: 12.5px;
   text-decoration: none;
   transition:
@@ -1096,20 +988,6 @@ function formatDateTime(value: string): string {
 }
 
 @media (max-width: 760px) {
-  .home-hero {
-    min-height: 104px;
-    padding: 22px 20px;
-  }
-
-  .home-hero__title {
-    font-size: 22px;
-  }
-
-  .home-hero__flame {
-    width: 52px;
-    height: 52px;
-  }
-
   .home-utilities {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 16px;

@@ -79,19 +79,34 @@ export class ApiClient {
    * 与 {@link request} 分开的原因：正常响应不是统一 JSON 包，不能按 JSON 解析；
    * 但失败响应仍是统一包，必须解析出后端文案后再抛 ApiError，否则 409「导出上限」
    * 这类提示会退化成「HTTP 409」。
+   *
+   * 默认 GET；按勾选账号导出时账号集合可能很长，改用 POST 加 JSON 请求体传递，
+   * 避免把几十个 UUID 拼进查询串触发 URL 长度限制。
    */
   async requestBlob(
     path: string,
-    options: { accessToken?: string; signal?: AbortSignal } = {},
+    options: {
+      accessToken?: string
+      signal?: AbortSignal
+      method?: string
+      body?: unknown
+    } = {},
   ): Promise<{ blob: Blob; filename: string | null }> {
     const headers = new Headers({ Accept: 'text/csv, application/octet-stream' })
     if (options.accessToken) headers.set('Authorization', `Bearer ${options.accessToken}`)
 
+    let requestBody: string | undefined
+    if (options.body !== undefined) {
+      headers.set('Content-Type', 'application/json')
+      requestBody = JSON.stringify(options.body)
+    }
+
     let response: Response
     try {
       response = await this.fetcher(`${this.baseUrl}${path}`, {
-        method: 'GET',
+        method: options.method ?? 'GET',
         headers,
+        body: requestBody,
         signal: options.signal,
         cache: 'no-store',
       })

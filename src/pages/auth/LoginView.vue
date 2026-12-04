@@ -191,7 +191,9 @@
             <span v-if="auth.busy" class="button-spinner" aria-hidden="true"></span>
             <span>{{ auth.busy ? '正在验证' : '登录管理端' }}</span>
           </button>
-          <button class="text-action" type="button" @click="openRecovery">忘记密码？</button>
+          <div class="aux-actions">
+            <button class="text-action" type="button" @click="openRecovery">忘记密码？</button>
+          </div>
         </form>
 
         <!--
@@ -560,6 +562,8 @@ const recoverySubmitLabel = computed(() => {
   return '重置密码'
 })
 
+// ---- 找回密码：登录前的三步匿名流程 ----
+
 /** 打开找回视图；邮箱预填登录框里已输入的值，减少重复录入。 */
 function openRecovery(): void {
   recoveryOpen.value = true
@@ -679,7 +683,7 @@ async function submitRecovery(): Promise<void> {
 
 <style scoped>
 /*
- * 登录页：单列、居中的表单卡；暖白画布 + 磨砂白卡 + 深赭主按钮。
+ * 登录页：单列、居中的表单卡；暖金丝带画布 + 磨砂玻璃卡 + 深赭主按钮。
  * 页面只有一个视觉焦点，不铺装饰线、点阵或两侧业务索引。
  *
  * 令牌对齐：这里的局部变量只是给下面的规则一个短名字，
@@ -711,8 +715,8 @@ async function submitRecovery(): Promise<void> {
   flex-direction: column;
   color: var(--ink-primary);
   /*
-   * 背景由 .operations-theme 提供：暖白底 + 三团极淡暖金晕。
-   * 玻璃卡半透明，背后那层晕会透上来，卡片才有厚度。
+   * 背景由 .operations-theme 提供：暖白底 + 四团暖金光晕 + 极淡点阵。
+   * 玻璃卡半透明，背后那层晕与纹理被模糊后透上来，卡片才有磨砂的厚度。
    */
 }
 
@@ -778,7 +782,8 @@ async function submitRecovery(): Promise<void> {
  * 中央认证主卡片：磨砂白玻璃，与运营区 .ops-panel 同一手感，
  * 但圆角用浮层那档 16px（DESIGN.md 约定：登录页只有这一块，圆一档更像卡片而不是面板）。
  * 进场只做一次：向下 12px 淡入并回收到 1 倍，时长取令牌的「页面进场」档；
- * 不支持 backdrop-filter 时，底色是 94% 白，仍然读得清。
+ * 不支持 backdrop-filter 时，底色是 94% 白，仍然读得清；
+ * 支持模糊时降到 58%–44%，与运营区面板同一个通光量，登录页也是一块全屏玻璃。
  */
 .auth-card {
   width: 100%;
@@ -790,9 +795,23 @@ async function submitRecovery(): Promise<void> {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 85%),
     var(--ops-shadow-float);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
   animation: login-card-in var(--ops-dur-slow) var(--ease-out) both;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .auth-card {
+    background: linear-gradient(170deg, rgb(255 255 255 / 58%), rgb(255 255 255 / 44%));
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .auth-card {
+    background: var(--ops-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 @keyframes login-card-in {
@@ -1009,6 +1028,15 @@ async function submitRecovery(): Promise<void> {
 .text-action:disabled {
   color: var(--ink-muted);
   cursor: wait;
+}
+
+/* 登录按钮下方的两条辅助入口：左右分开，避免挤成一段连续文字。 */
+.aux-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: -4px;
 }
 
 .captcha-row {

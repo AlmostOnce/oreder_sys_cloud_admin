@@ -152,8 +152,13 @@
       </TableState>
     </section>
 
-    <dialog ref="formDialog" class="ops-dialog" @cancel="onFormCancel">
-      <form class="ops-dialog__form" novalidate @submit.prevent="saveWindow">
+    <dialog
+      id="window-form-dialog"
+      ref="formDialog"
+      class="ops-dialog ops-dialog--float-host"
+      @cancel="onFormCancel"
+    >
+      <form v-if="dialogsReady" class="ops-dialog__form" novalidate @submit.prevent="saveWindow">
         <div class="ops-dialog__header">
           <h2>{{ editingWindow ? '编辑档口资料' : '新建档口' }}</h2>
         </div>
@@ -166,10 +171,18 @@
             :error="fieldErrors.restaurantId"
             required
           >
-            <select
+            <!--
+              餐厅下拉改用组件库：null 表示未选择，直接作为占位状态，
+              v-model 收到的是数字 id，与 form.restaurantId 的类型一致。
+              append-to 指回对话框：showModal 的原生 dialog 位于顶层，
+              挂到 body 的浮层会被遮住。
+            -->
+            <el-select
               id="window-restaurantId"
-              v-model.number="form.restaurantId"
-              class="ops-input"
+              v-model="form.restaurantId"
+              class="window-dialog-select"
+              append-to="#window-form-dialog"
+              placeholder="请选择餐厅"
               :aria-invalid="!!fieldErrors.restaurantId"
               :aria-describedby="
                 fieldErrors.restaurantId
@@ -177,15 +190,13 @@
                   : 'window-restaurantId-hint'
               "
             >
-              <option :value="null" disabled>请选择餐厅</option>
-              <option
+              <el-option
                 v-for="restaurant in restaurants"
                 :key="restaurant.restaurantId"
                 :value="restaurant.restaurantId"
-              >
-                {{ restaurant.restaurantName }} · {{ restaurant.location }}
-              </option>
-            </select>
+                :label="`${restaurant.restaurantName} · ${restaurant.location}`"
+              />
+            </el-select>
           </FormField>
           <FormField
             id="window-windowCode"
@@ -259,16 +270,26 @@
             />
           </FormField>
           <FormField id="window-status" label="启停状态">
-            <select id="window-status" v-model.number="form.status" class="ops-input">
-              <option :value="1">启用</option>
-              <option :value="0">停用</option>
-            </select>
+            <el-select
+              id="window-status"
+              v-model="form.status"
+              class="window-dialog-select"
+              append-to="#window-form-dialog"
+            >
+              <el-option :value="1" label="启用" />
+              <el-option :value="0" label="停用" />
+            </el-select>
           </FormField>
           <FormField id="window-isOpen" label="营业状态">
-            <select id="window-isOpen" v-model.number="form.isOpen" class="ops-input">
-              <option :value="1">营业中</option>
-              <option :value="0">休息中</option>
-            </select>
+            <el-select
+              id="window-isOpen"
+              v-model="form.isOpen"
+              class="window-dialog-select"
+              append-to="#window-form-dialog"
+            >
+              <el-option :value="1" label="营业中" />
+              <el-option :value="0" label="休息中" />
+            </el-select>
           </FormField>
           <FormField id="window-description" label="档口简介" :error="fieldErrors.description">
             <textarea
@@ -597,7 +618,21 @@ function clearSearch(): void {
   searchText.value = ''
 }
 
-onMounted(() => void loadRecords())
+/**
+ * 对话框内容延后到页面挂载后再渲染。
+ *
+ * 下拉与日期浮层在控件挂载时就解析 append-to 选择器，而原生 dialog 的子节点
+ * 先挂载、后插入文档：首帧渲染时 #window-form-dialog 还不在 document 中，
+ * 解析失败会丢失浮层并报 teleport 目标错误。页面 mounted 时对话框已插入文档，
+ * 此后渲染内部控件即可命中；对话框此时关闭，延后一个渲染周期不可见。
+ */
+const dialogsReady = ref(false)
+
+onMounted(() => {
+  // 先放开对话框内容：后续渲染的控件此时已能查到 append-to 目标。
+  dialogsReady.value = true
+  void loadRecords()
+})
 onBeforeUnmount(() => {
   loadSequence += 1
   formDialog.value?.close()
@@ -612,6 +647,11 @@ onBeforeUnmount(() => {
 .window-stats {
   margin-top: 0;
   margin-bottom: 16px;
+}
+
+/* 对话框内下拉撑满栅格单元，与相邻输入框同宽。 */
+.window-dialog-select {
+  width: 100%;
 }
 
 .window-list {

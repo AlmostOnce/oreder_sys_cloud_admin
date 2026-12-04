@@ -39,9 +39,9 @@
 }
 
 /*
- * 侧栏是页面的左边界，不再是浮在工作面上的玻璃板：
- * 整高、贴边、只有右侧一条分隔线，米色底与顶栏的纯白形成清楚的前后关系。
- * 这与效果图一致，也去掉了上一版残留的卡片式导航观感。
+ * 侧栏是页面的左边界：整高、贴边、只有右侧一条分隔线，
+ * 但在支持模糊时整块换成磨砂玻璃（见文末毛玻璃层），底景光晕会从导航下方透出。
+ * 它仍然是结构边界，所以不做浮动卡片、不加投影，避免读成第二块内容面板。
  */
 .ops-sidebar {
   position: fixed;
@@ -51,7 +51,8 @@
   width: var(--ops-sidebar-width);
   flex-direction: column;
   padding: 18px 12px 14px;
-  border-right: 1px solid var(--ops-nav-line);
+  /* 侧栏右沿改用半透明白：在玻璃上读作光边，而不是一条实色分隔条。 */
+  border-right: 1px solid rgb(255 255 255 / 55%);
   color: var(--ops-nav-text);
   background: var(--ops-sidebar-bg);
   box-shadow: none;
@@ -64,7 +65,7 @@
   gap: 11px;
   margin: 0 6px 18px;
   padding: 0 4px 18px;
-  border-bottom: 1px solid var(--ops-nav-line);
+  border-bottom: 1px solid rgb(255 255 255 / 38%);
   color: inherit;
   text-decoration: none;
 }
@@ -180,16 +181,38 @@
   background: rgb(255 255 255 / 78%);
 }
 
+/* 选中导航也走玻璃：半透明白胶囊 + 顶部高光，不再用不透明米底，避免在透明侧栏里贴成一块实色。 */
 .ops-nav-link.is-active {
   color: #6b4a12;
-  background: #f3e8d5;
-  box-shadow: inset 0 0 0 1px rgb(236 217 177 / 62%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 66%), rgb(255 255 255 / 44%));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 70%),
+    inset 0 0 0 1px rgb(192 138 46 / 22%);
   font-weight: 600;
 }
 
 .ops-nav-link.is-active .ops-nav-link__icon {
   color: var(--ops-honey-strong);
   opacity: 1;
+}
+
+/*
+ * 队列计数角标：贴在导航文字右侧而不是覆盖图标，使用主色软底表达「有活要做」，
+ * 不用危险色——待受理是正常工作量，不是异常告警。
+ */
+.ops-nav-badge {
+  min-width: 20px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: var(--ops-radius-pill);
+  color: var(--ops-primary);
+  background: var(--ops-primary-soft);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  flex: 0 0 auto;
 }
 
 /* 侧栏底部账号卡：与导航保持同一条内边距，顶部用分隔线收住。 */
@@ -199,7 +222,7 @@
   gap: 10px;
   margin-top: auto;
   padding: 16px 8px 2px;
-  border-top: 1px solid var(--ops-nav-line);
+  border-top: 1px solid rgb(255 255 255 / 38%);
 }
 
 .ops-sidebar-account__copy {
@@ -269,7 +292,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(240px, 460px) minmax(0, 1fr);
   gap: 20px;
   padding: 0 24px;
-  border-bottom: 1px solid var(--ops-border-soft);
+  border-bottom: 1px solid rgb(255 255 255 / 42%);
   background: rgb(255 255 255 / 92%);
 }
 
@@ -316,9 +339,10 @@
   align-items: center;
   gap: 9px;
   padding: 0 12px;
-  border: 1px solid transparent;
+  /* 玻璃顶栏上的搜索框用半透明白光边划出范围，不靠实色底块。 */
+  border: 1px solid rgb(255 255 255 / 38%);
   border-radius: 10px;
-  background: #f7f4ee;
+  background: rgb(255 255 255 / 38%);
   transition:
     border-color var(--ops-dur-fast) var(--ops-ease),
     background-color var(--ops-dur-fast) var(--ops-ease),
@@ -326,12 +350,12 @@
 }
 
 .ops-global-search:hover {
-  background: #f4f0e8;
+  background: rgb(255 255 255 / 48%);
 }
 
 .ops-global-search:focus-within {
   border-color: var(--ops-honey-line);
-  background: #fff;
+  background: rgb(255 255 255 / 66%);
   box-shadow: inset 0 0 0 1px var(--ops-honey-line);
 }
 
@@ -720,10 +744,11 @@
   width: min(270px, calc(100vw - 24px));
   gap: 12px;
   padding: 16px;
-  border: 1px solid var(--ops-glass-border);
+  /* 白边白底在玻璃顶栏上分不出边界，改用深色发丝边 + 顶部内高光 + 86% 浮层白。 */
+  border: 1px solid var(--ops-glass-float-border);
   border-radius: var(--ops-radius-popover);
-  background: var(--ops-glass-strong);
-  box-shadow: var(--ops-shadow-float);
+  background: var(--ops-glass-float);
+  box-shadow: var(--ops-glass-highlight), var(--ops-shadow-float);
 }
 
 .ops-account-menu__identity {
@@ -745,6 +770,166 @@
 .ops-account-menu__error {
   margin: 0;
   color: var(--ops-danger);
+}
+
+/* 主题选择器：与账号菜单同一层浮层，宽度只容纳当前的主题列表。 */
+/*
+ * 设置入口：与主题、通知并列在顶栏右侧，收纳低频的账号级设置项。
+ * 面板配方与主题面板一致（浮层玻璃 + 16px 圆角 + 右上锚点展开）。
+ */
+.ops-settings {
+  position: relative;
+}
+
+.ops-settings-panel {
+  position: absolute;
+  z-index: 45;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  width: min(236px, calc(100vw - 24px));
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--ops-glass-float-border);
+  border-radius: var(--ops-radius-popover);
+  background: var(--ops-glass-float);
+  box-shadow: var(--ops-glass-highlight), var(--ops-shadow-float);
+  transform-origin: top right;
+  animation: ops-popover-enter var(--ops-dur-base) var(--ops-ease) both;
+}
+
+.ops-settings-panel__title {
+  padding: 2px 8px 4px;
+  color: var(--ops-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.ops-settings-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--ops-radius-control);
+  color: var(--ops-ink-secondary);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-settings-item:hover {
+  color: var(--ops-ink);
+  background: var(--ops-primary-soft);
+}
+
+.ops-settings-item svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.ops-settings-item__copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ops-settings-item__copy strong {
+  color: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.ops-settings-item__copy small {
+  color: var(--ops-muted);
+  font-size: 11px;
+}
+
+.ops-theme {
+  position: relative;
+}
+
+.ops-theme-panel {
+  position: absolute;
+  z-index: 45;
+  top: calc(100% + 8px);
+  right: 0;
+  display: grid;
+  width: min(200px, calc(100vw - 24px));
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--ops-glass-float-border);
+  border-radius: var(--ops-radius-popover);
+  background: var(--ops-glass-float);
+  box-shadow: var(--ops-glass-highlight), var(--ops-shadow-float);
+  transform-origin: top right;
+  animation: ops-popover-enter var(--ops-dur-base) var(--ops-ease) both;
+}
+
+.ops-theme-panel__title {
+  padding: 2px 8px 4px;
+  color: var(--ops-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.ops-theme-option {
+  display: flex;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 9px;
+  color: var(--ops-ink-secondary);
+  background: transparent;
+  cursor: pointer;
+  font-size: 12.5px;
+  text-align: left;
+  transition:
+    color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-theme-option:hover {
+  color: var(--ops-ink);
+  background: var(--ops-primary-soft);
+}
+
+.ops-theme-option.is-active {
+  color: var(--ops-primary);
+  background: var(--ops-primary-soft);
+  font-weight: 600;
+}
+
+.ops-theme-option__swatch {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgb(31 30 29 / 12%);
+}
+
+.ops-theme-option__check {
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
 }
 
 .ops-menu-trigger,
@@ -824,9 +1009,13 @@
   border: 1px solid var(--ops-glass-border);
   border-radius: var(--ops-radius-panel);
   background: linear-gradient(170deg, rgb(255 255 255 / 96%), var(--ops-glass));
-  box-shadow: var(--ops-shadow-panel);
-  backdrop-filter: blur(18px) saturate(135%);
-  -webkit-backdrop-filter: blur(18px) saturate(135%);
+  /*
+   * 顶部内高光 + 外侧发丝线组成玻璃的厚度与轮廓；叠在暖白页面上时，
+   * 单靠白色边框和阴影会糊成一块，这两条 1px 线是唯一稳定的分界。
+   */
+  box-shadow: var(--ops-glass-edge), var(--ops-shadow-panel);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
 }
 
 .ops-list-panel {
@@ -933,72 +1122,9 @@
 /*
  * ---------- 工作台共用构件 ----------
  *
- * 问候区、指标卡、分节标题由工作台与业务页共用，保证「一屏多块」的版面
- * 用同一套圆角、阴影与留白。蜂蜜金只出现在问候区底色、图标底和趋势线，
- * 数值与标题仍是深墨色，避免整屏发黄导致正文对比度下降。
+ * 指标卡与分节标题由工作台与业务页共用，保证「一屏多块」的版面
+ * 用同一套圆角、阴影与留白。
  */
-.ops-hero {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 28px;
-  overflow: hidden;
-  padding: 26px 30px;
-  border: 1px solid rgb(236 217 177 / 72%);
-  border-radius: var(--ops-radius-card);
-  background:
-    radial-gradient(380px 220px at 92% 16%, rgb(255 255 255 / 62%), transparent 72%),
-    linear-gradient(120deg, #fdf5e2, #f8e9c8 58%, #f3dcae);
-  box-shadow: var(--ops-shadow-panel);
-}
-
-/* 右侧一枚极淡的同心圆，只做暖金的延伸，不承载信息。 */
-.ops-hero::after {
-  position: absolute;
-  top: 50%;
-  right: 42px;
-  width: 132px;
-  height: 132px;
-  border: 1px solid rgb(192 138 46 / 22%);
-  border-radius: 50%;
-  box-shadow:
-    0 0 0 18px rgb(192 138 46 / 6%),
-    0 0 0 40px rgb(192 138 46 / 3%);
-  content: '';
-  pointer-events: none;
-  transform: translateY(-50%);
-}
-
-.ops-hero__copy {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  min-width: 0;
-  gap: 6px;
-}
-
-.ops-hero__eyebrow {
-  color: var(--ops-accent);
-  font-size: 11.5px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-}
-
-.ops-hero__title {
-  margin: 0;
-  color: var(--ops-ink);
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-.ops-hero__meta {
-  color: var(--ops-ink-secondary);
-  font-size: 12.5px;
-}
-
 .ops-stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1103,19 +1229,6 @@
 }
 
 @media (max-width: 560px) {
-  .ops-hero {
-    align-items: flex-start;
-    padding: 22px 20px;
-  }
-
-  .ops-hero::after {
-    display: none;
-  }
-
-  .ops-hero__title {
-    font-size: 22px;
-  }
-
   .ops-stat-grid {
     grid-template-columns: 1fr;
   }
@@ -1400,15 +1513,42 @@
   max-height: min(90vh, 840px);
   overflow: auto;
   padding: 0;
-  border: 1px solid var(--ops-glass-border);
+  /*
+   * 对话框叠在压暗的遮罩上，边框改用深色发丝线、底色用更实的浮层玻璃，
+   * 让面板从遮罩里「立起来」；顶部内高光负责厚度，阴影负责与遮罩的距离。
+   */
+  border: 1px solid var(--ops-glass-float-border);
   border-radius: var(--ops-radius-popover);
   color: var(--ops-ink);
-  background: var(--ops-glass-strong);
-  box-shadow: var(--ops-shadow-float);
+  background: var(--ops-glass-float);
+  box-shadow: var(--ops-glass-highlight), var(--ops-shadow-float);
 }
 
 .ops-dialog::backdrop {
   background: rgb(42 37 33 / 40%);
+}
+
+/*
+ * 浮层宿主对话框：内部有组件库下拉或日期面板。
+ *
+ * 这类面板用 append-to 挂在本对话框元素里（原生 dialog 以 showModal 打开时
+ * 位于浏览器顶层，挂到 body 会被对话框遮住）。但对话框原本靠自身 overflow
+ * 滚动、并按 600px 收窄，面板一开到边缘就会被裁掉、贴边字段也会出现滚动条。
+ * 因此这里把裁剪与滚动下移到表单层：对话框本身不裁剪溢出，面板可以完整
+ * 越过表单边缘展开；内容超长时仍由表单在视口内滚动，不会把对话框撑出屏幕。
+ */
+.ops-dialog--float-host {
+  width: min(700px, calc(100vw - 24px));
+  max-height: none;
+  overflow: visible;
+}
+
+.ops-dialog--float-host > .ops-dialog__form {
+  /* 预留对话框自身的内边距与边框，表单滚动条始终落在视口内 */
+  max-height: min(88vh, 860px);
+  overflow: auto;
+  border-radius: inherit;
+  overscroll-behavior: contain;
 }
 
 .ops-dialog__form {
@@ -1646,28 +1786,74 @@
 /*
  * ---------- 毛玻璃层 ----------
  *
- * 只给「有东西会从它下面经过」或「浮在页面之上」的层加模糊：
- * 顶栏、页签栏、侧栏、卡片、账号下拉、对话框遮罩、提示条。
- * 每处都保留前面定义的不透明底色，浏览器不支持 backdrop-filter 时
- * 自动退化成实色，不做 JS 探测也不打补丁。
+ * 全屏玻璃，配方对齐 Glass-UI / superdesign 一类成熟毛玻璃页面：
+ * 玻璃本体只用 16%–30% 白，背后是自绘的丝带底图，模糊把丝带与光斑揉成柔雾，
+ * 透过面板仍能看见底图的色彩走向——这才有「透」的观感。
+ * 白度按文字密度分层：导航层 20%，顶栏 18%，内容面板 18%–30%，统计卡 16%–26%，浮层与粘性表头 60% 以上。
+ * 每层都补 Glass-UI 的内阴影：顶部 1px 白光 + 右下 1px 内阴影（--ops-glass-edge），
+ * 玻璃因此有厚度；不支持 backdrop-filter 时沿用前面定义的不透明底色。
  */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  /*
-   * 侧栏保持实色米底：它是结构边界而不是浮层，模糊只会让导航与页面底色混在一起。
-   * 顶栏仍保留玻璃质感，内容滚动时从它下方经过会有轻微的透出。
-   */
+  /* 侧栏：20% 白 + 10px 模糊，底图的丝带从导航行之间清晰透出。 */
+  .ops-sidebar {
+    background: var(--ops-glass-pane);
+    backdrop-filter: saturate(130%) blur(10px);
+    -webkit-backdrop-filter: saturate(130%) blur(10px);
+  }
+
+  /* 顶栏：18% 白，内容从下方滚过时整条顶栏透出移动的色带。 */
   .ops-topbar {
-    background: rgb(255 255 255 / 88%);
+    background: rgb(255 255 255 / 18%);
+    backdrop-filter: saturate(130%) blur(10px);
+    -webkit-backdrop-filter: saturate(130%) blur(10px);
+  }
+
+  /*
+   * 内容面板：30% → 18% 渐变 + 8px 模糊。
+   * 白度只留薄雾，模糊半径同步收小，底图与人物是主角；
+   * 顶部略实以托住表头文字，底部最透，丝带在表格下方最明显。
+   */
+  .ops-panel {
+    background: linear-gradient(165deg, rgb(255 255 255 / 30%), var(--ops-glass-sheet));
+    backdrop-filter: saturate(140%) blur(8px);
+    -webkit-backdrop-filter: saturate(140%) blur(8px);
+  }
+
+  /* 概览页统计卡：比面板再透一档（26% → 16%），数值仍落在最实的位置。 */
+  .ops-stat-card {
+    background: linear-gradient(165deg, rgb(255 255 255 / 26%), rgb(255 255 255 / 16%));
+    box-shadow: var(--ops-glass-edge), var(--ops-shadow-panel);
+    backdrop-filter: saturate(140%) blur(8px);
+    -webkit-backdrop-filter: saturate(140%) blur(8px);
+  }
+
+  /*
+   * 粘性表头：滚动的行内容会从它底下经过，必须比面板实一档并用模糊吃掉文字重影；
+   * 62% 白是「能压住重影」与「仍看得出是玻璃」之间的上限，再低就会透出错位灰字。
+   */
+  .ops-table thead th {
+    background: rgb(255 255 255 / 62%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%);
+    backdrop-filter: saturate(140%) blur(10px);
+    -webkit-backdrop-filter: saturate(140%) blur(10px);
+  }
+
+  .ops-account-menu,
+  .ops-theme-panel {
     backdrop-filter: saturate(180%) blur(24px);
     -webkit-backdrop-filter: saturate(180%) blur(24px);
   }
 
-  .ops-account-menu {
-    backdrop-filter: saturate(180%) blur(24px);
-    -webkit-backdrop-filter: saturate(180%) blur(24px);
+  /* 搜索与通知浮层：常叠在表格与顶栏之上，白度取浮层白，模糊吃掉下层文字的边缘。 */
+  .ops-search-results,
+  .ops-notice-panel {
+    background: var(--ops-glass-float);
+    backdrop-filter: saturate(170%) blur(24px);
+    -webkit-backdrop-filter: saturate(170%) blur(24px);
   }
 
   .ops-dialog {
+    background: rgb(255 253 249 / 90%);
     backdrop-filter: saturate(140%) blur(28px);
     -webkit-backdrop-filter: saturate(140%) blur(28px);
   }
@@ -1682,6 +1868,38 @@
     background: rgb(255 255 255 / 90%);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
+  }
+}
+
+/*
+ * 系统要求降低透明度时退成实色：此时玻璃透不出任何东西，模糊也一并关掉。
+ * 只覆盖玻璃层，按钮、表格行等本来就不透明的元素不受影响。
+ */
+@media (prefers-reduced-transparency: reduce) {
+  .ops-sidebar,
+  .ops-topbar,
+  .ops-account-menu,
+  .ops-search-results,
+  .ops-notice-panel,
+  .ops-dialog,
+  .ops-panel,
+  .ops-stat-card,
+  .ops-toast {
+    background: var(--ops-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .ops-table thead th {
+    background: #faf6ee;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .ops-dialog::backdrop {
+    background: rgb(42 37 33 / 40%);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 
@@ -1750,19 +1968,39 @@
   }
 }
 
+/*
+ * 对话框进场：搬大厂浮层的缩放配方。
+ * 只做 0.96 → 1 的轻微放大与淡入，不做位移——对话框从遮罩中心「浮起来」，
+ * 比整块面板从下方滑入更克制，也和下拉、浮层的曲线保持同一套节奏。
+ */
 .ops-dialog[open] {
   animation: ops-dialog-enter var(--ops-dur-base) var(--ops-ease) both;
+}
+
+/* 遮罩同步淡入，避免面板已经出现、背景还停在全黑的一帧跳变。 */
+.ops-dialog[open]::backdrop {
+  animation: ops-dialog-backdrop-enter var(--ops-dur-base) var(--ops-ease) both;
 }
 
 @keyframes ops-dialog-enter {
   from {
     opacity: 0;
-    transform: translateY(12px) scale(0.98);
+    transform: scale(0.96);
   }
 
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes ops-dialog-backdrop-enter {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
   }
 }
 
@@ -1798,7 +2036,9 @@
   .ops-search-results,
   .ops-notice-panel,
   .ops-account-menu,
-  .ops-dialog[open] {
+  .ops-theme-panel,
+  .ops-dialog[open],
+  .ops-dialog[open]::backdrop {
     animation: none;
   }
 

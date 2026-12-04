@@ -137,14 +137,16 @@ export class AuthSession {
   }
 
   /**
-   * 下载二进制文件（审计导出等）。
+   * 下载二进制文件（审计导出、账号与流水导出等）。
    *
    * 刷新逻辑与 {@link request} 完全一致：401 时先尝试复用已刷新的令牌，再刷新一次并重放。
    * 不复用 request 是因为它固定按 JSON 解析响应，CSV 会被当成解析失败。
+   * 勾选账号数量较多时用 POST 加 JSON 请求体传递账号集合；重放时沿用同一
+   * method/body，保证 401 恢复后请求内容不变。
    */
   async download(
     path: string,
-    options: { signal?: AbortSignal } = {},
+    options: { method?: string; body?: unknown; signal?: AbortSignal } = {},
   ): Promise<{ blob: Blob; filename: string | null }> {
     const revision = this.revision
     const accessToken = await this.getValidAccessToken()

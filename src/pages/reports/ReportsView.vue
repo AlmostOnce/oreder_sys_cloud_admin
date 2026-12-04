@@ -21,11 +21,30 @@
       <form class="report-filter-form" @submit.prevent="applyRange">
         <label class="report-field">
           <span>开始日期</span>
-          <input v-model="fromDate" type="date" class="ops-input" :max="toDate" />
+          <!-- 日期面板输出 YYYY-MM-DD，与 dateInput 口径一致；起止互斥交给 disabled-date。 -->
+          <el-date-picker
+            v-model="fromDate"
+            class="report-field__date"
+            type="date"
+            value-format="YYYY-MM-DD"
+            format="YYYY-MM-DD"
+            :clearable="false"
+            :disabled-date="laterThanEnd"
+            aria-label="开始日期"
+          />
         </label>
         <label class="report-field">
           <span>结束日期（含当天）</span>
-          <input v-model="toDate" type="date" class="ops-input" :min="fromDate" />
+          <el-date-picker
+            v-model="toDate"
+            class="report-field__date"
+            type="date"
+            value-format="YYYY-MM-DD"
+            format="YYYY-MM-DD"
+            :clearable="false"
+            :disabled-date="earlierThanStart"
+            aria-label="结束日期"
+          />
         </label>
         <BaseButton type="submit" :disabled="loading">查询</BaseButton>
         <span class="report-range-hint">最长 92 天</span>
@@ -146,6 +165,19 @@ const rangeError = ref('')
 const report = ref<SalesReport | null>(null)
 const loading = ref(false)
 const loadError = ref('')
+
+/**
+ * 开始日期上限：不得晚于结束日期；结束日期未填时不做限制。
+ * 面板按天渲染，逐个调用该判定。
+ */
+function laterThanEnd(date: Date): boolean {
+  return !!toDate.value && dateInput(date) > toDate.value
+}
+
+/** 结束日期下限：不得早于开始日期。 */
+function earlierThanStart(date: Date): boolean {
+  return !!fromDate.value && dateInput(date) < fromDate.value
+}
 
 /** 当前区间说明，展示实际生效的完整时间边界。 */
 const rangeCaption = computed(() => {
@@ -275,8 +307,9 @@ function formatDateTime(value: string): string {
   font-size: 12px;
 }
 
-.report-field .ops-input {
-  min-width: 150px;
+/* 日期触发器定宽：组件库默认撑满，放在横向筛选条里会把查询按钮挤远。 */
+.report-field .report-field__date {
+  width: 158px;
 }
 
 .report-range-hint {

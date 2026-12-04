@@ -146,21 +146,20 @@
 
               <div class="scope-add-grid">
                 <FormField id="scope-type" label="范围类型" required>
-                  <select
+                  <el-select
                     id="scope-type"
                     v-model="draftType"
-                    class="ops-input"
+                    class="scope-select"
                     :disabled="saveBusy"
                     @change="onTypeChange"
                   >
-                    <option
+                    <el-option
                       v-for="option in scopeTypeOptions"
                       :key="option.value"
                       :value="option.value"
-                    >
-                      {{ option.label }}
-                    </option>
-                  </select>
+                      :label="option.label"
+                    />
+                  </el-select>
                 </FormField>
 
                 <FormField
@@ -170,21 +169,24 @@
                   :description="restaurantHint"
                   required
                 >
-                  <select
+                  <!--
+                    0 是「未选择」哨兵：提交校验按 0 判定未选，直接绑定数字即可，
+                    组件库不需要额外的空值代理。
+                  -->
+                  <el-select
                     id="scope-restaurant"
-                    v-model.number="draftRestaurantId"
-                    class="ops-input"
+                    v-model="draftRestaurantId"
+                    class="scope-select"
                     :disabled="saveBusy || restaurants.length === 0"
                   >
-                    <option :value="0">请选择餐厅</option>
-                    <option
+                    <el-option :value="0" label="请选择餐厅" />
+                    <el-option
                       v-for="restaurant in restaurants"
                       :key="restaurant.restaurantId"
                       :value="restaurant.restaurantId"
-                    >
-                      {{ restaurant.restaurantName }}
-                    </option>
-                  </select>
+                      :label="restaurant.restaurantName"
+                    />
+                  </el-select>
                 </FormField>
 
                 <FormField
@@ -194,21 +196,20 @@
                   :description="windowHint"
                   required
                 >
-                  <select
+                  <el-select
                     id="scope-window"
-                    v-model.number="draftWindowId"
-                    class="ops-input"
+                    v-model="draftWindowId"
+                    class="scope-select"
                     :disabled="saveBusy || draftRestaurantId === 0"
                   >
-                    <option :value="0">请选择档口</option>
-                    <option
+                    <el-option :value="0" label="请选择档口" />
+                    <el-option
                       v-for="window in windowOptions"
                       :key="window.windowId"
                       :value="window.windowId"
-                    >
-                      {{ window.windowName }}
-                    </option>
-                  </select>
+                      :label="window.windowName"
+                    />
+                  </el-select>
                 </FormField>
               </div>
 
@@ -665,6 +666,11 @@ function roleLabel(roleCode: string): string {
   grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.4fr);
   gap: 16px;
   align-items: start;
+}
+
+/* 添加范围区的下拉撑满栅格单元，与相邻输入框同宽。 */
+.scope-select {
+  width: 100%;
 }
 
 /* 编辑面板只有内容没有工具栏，内边距直接给在面板上。 */

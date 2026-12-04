@@ -32,25 +32,38 @@
         <div class="ticket-toolbar__right">
           <label class="ticket-status-filter">
             <span>类型</span>
-            <select
+            <!--
+              「全部类型」的取值是空串：组件库把空串视为未选择，因此把同一段
+              文字设成占位提示，选中后再看回「全部类型」时视觉不变。
+            -->
+            <el-select
               v-model="typeSelection"
-              class="ops-input"
+              class="ticket-filter-select"
+              placeholder="全部类型"
               :disabled="isSystemAdmin"
               :title="isSystemAdmin ? '系统管理员只能查看软件问题工单' : ''"
               @change="reload"
             >
-              <option v-if="!isSystemAdmin" value="">全部类型</option>
-              <option value="SOFTWARE">软件问题</option>
-              <option v-if="!isSystemAdmin" value="DINING">用餐问题</option>
-            </select>
+              <el-option v-if="!isSystemAdmin" value="" label="全部类型" />
+              <el-option value="SOFTWARE" label="软件问题" />
+              <el-option v-if="!isSystemAdmin" value="DINING" label="用餐问题" />
+            </el-select>
           </label>
           <label class="ticket-status-filter">
             <span>状态</span>
-            <select v-model="statusFilter" class="ops-input" @change="reload">
-              <option v-for="option in statusOptions" :key="option.value" :value="option.value">
-                {{ option.label }}
-              </option>
-            </select>
+            <el-select
+              v-model="statusFilter"
+              class="ticket-filter-select"
+              placeholder="全部状态"
+              @change="reload"
+            >
+              <el-option
+                v-for="option in statusOptions"
+                :key="option.value"
+                :value="option.value"
+                :label="option.label"
+              />
+            </el-select>
           </label>
           <span class="ops-list-count">已加载 {{ tickets.length }} 条</span>
         </div>
@@ -728,8 +741,15 @@ function formatTime(value: string | null): string {
   flex: 0 0 auto;
 }
 
-.ticket-status-filter select {
-  min-width: 120px;
+/* 筛选下拉定宽：容纳「全部状态」等最长选项，窄屏再收窄。 */
+.ticket-status-filter .ticket-filter-select {
+  width: 132px;
+}
+
+.ticket-status-filter .ticket-filter-select :deep(.el-select__wrapper) {
+  min-height: 36px;
+  padding: 2px 10px;
+  font-size: 12.5px;
 }
 
 /* 八列在窄屏依次压缩会把中文标题挤成竖排，给一个下限让横向滚动接管。 */
@@ -1054,8 +1074,8 @@ function formatTime(value: string | null): string {
     max-width: 200px;
   }
 
-  .ticket-status-filter select {
-    min-width: 100px;
+  .ticket-status-filter .ticket-filter-select {
+    width: 100px;
   }
 }
 

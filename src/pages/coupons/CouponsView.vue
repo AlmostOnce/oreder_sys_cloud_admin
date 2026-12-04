@@ -143,8 +143,13 @@
       </TableState>
     </section>
 
-    <dialog ref="createDialog" class="ops-dialog coupon-create" @cancel="onCreateCancel">
-      <form class="ops-dialog__form" novalidate @submit.prevent="submitCreate">
+    <dialog
+      id="coupon-create-dialog"
+      ref="createDialog"
+      class="ops-dialog coupon-create ops-dialog--float-host"
+      @cancel="onCreateCancel"
+    >
+      <form v-if="dialogsReady" class="ops-dialog__form" novalidate @submit.prevent="submitCreate">
         <div class="ops-dialog__header">
           <h2>新建优惠券草稿</h2>
         </div>
@@ -236,22 +241,36 @@
             :error="formErrors.claimTime"
             required
           >
-            <input
+            <!--
+              四个时间字段统一输出 YYYY-MM-DDTHH:mm，保持与 toDateInput 一致的
+              本地时间口径；先后校验仍按同一格式的字符串比较。
+              append-to 指回对话框：showModal 的原生 dialog 位于顶层，
+              挂到 body 的面板会被遮住。
+            -->
+            <el-date-picker
               id="coupon-claim-start"
               v-model="form.claimStartAt"
-              class="ops-input"
-              type="datetime-local"
+              class="coupon-date-picker"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm"
+              format="YYYY-MM-DD HH:mm"
+              append-to="#coupon-create-dialog"
+              placeholder="选择时间"
               :disabled="createBusy"
               :aria-invalid="!!formErrors.claimTime"
             />
           </FormField>
 
           <FormField id="coupon-claim-end" label="结束领取时间" required>
-            <input
+            <el-date-picker
               id="coupon-claim-end"
               v-model="form.claimEndAt"
-              class="ops-input"
-              type="datetime-local"
+              class="coupon-date-picker"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm"
+              format="YYYY-MM-DD HH:mm"
+              append-to="#coupon-create-dialog"
+              placeholder="选择时间"
               :disabled="createBusy"
               :aria-invalid="!!formErrors.claimTime"
             />
@@ -263,22 +282,30 @@
             :error="formErrors.validTime"
             required
           >
-            <input
+            <el-date-picker
               id="coupon-valid-from"
               v-model="form.validFrom"
-              class="ops-input"
-              type="datetime-local"
+              class="coupon-date-picker"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm"
+              format="YYYY-MM-DD HH:mm"
+              append-to="#coupon-create-dialog"
+              placeholder="选择时间"
               :disabled="createBusy"
               :aria-invalid="!!formErrors.validTime"
             />
           </FormField>
 
           <FormField id="coupon-valid-until" label="可用截止时间" required>
-            <input
+            <el-date-picker
               id="coupon-valid-until"
               v-model="form.validUntil"
-              class="ops-input"
-              type="datetime-local"
+              class="coupon-date-picker"
+              type="datetime"
+              value-format="YYYY-MM-DDTHH:mm"
+              format="YYYY-MM-DD HH:mm"
+              append-to="#coupon-create-dialog"
+              placeholder="选择时间"
               :disabled="createBusy"
               :aria-invalid="!!formErrors.validTime"
             />
@@ -465,7 +492,20 @@ const statCards = computed(() => {
   ]
 })
 
+/**
+ * 对话框内容延后到页面挂载后再渲染。
+ *
+ * 新建对话框里有四个日期时间面板，控件挂载时就会解析 append-to 选择器，
+ * 而原生 dialog 的子节点先挂载、后插入文档：首帧渲染时
+ * #coupon-create-dialog 还不存在于 document，解析失败会丢失面板并报错。
+ * 页面 mounted 时对话框已随页面插入文档，此后渲染内部控件即可稳定命中；
+ * 对话框此时关闭，延后一个渲染周期对用户不可见。
+ */
+const dialogsReady = ref(false)
+
 onMounted(() => {
+  // 先放开对话框内容：后续渲染的控件此时已能查到 append-to 目标。
+  dialogsReady.value = true
   void reloadTemplates()
   void loadWindows()
 })
@@ -722,7 +762,7 @@ function formatDate(value: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-/** 把 Date 转为 datetime-local 需要的本地时间字符串。 */
+/** 把 Date 转为与时间控件 value-format 一致的本地时间字符串。 */
 function toDateInput(date: Date): string {
   const pad = (part: number) => String(part).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
@@ -797,18 +837,22 @@ function isMoneyInput(value: string): boolean {
 /*
  * 新建对话框只放宽宽度上限：内边距由 .ops-dialog__form 统一提供，
  * 这里再写一层会叠成 48px，表单贴边距离与其他对话框不一致。
+ * 滚动与溢出交给全局 .ops-dialog--float-host（时间面板挂在对话框内，不能被裁剪）。
  */
 .coupon-create {
-  width: min(680px, calc(100vw - 24px));
-  max-height: calc(100vh - 32px);
+  width: min(760px, calc(100vw - 24px));
   padding: 0;
-  overflow: auto;
 }
 
 .coupon-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
+}
+
+/* 时间选择器撑满所在栅格单元，与同列输入框同宽。 */
+.coupon-date-picker {
+  width: 100%;
 }
 
 .coupon-form-grid__full {

@@ -135,6 +135,22 @@ export const AUDIT_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
 export const REPORT_QUEUE_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
 
 /**
+ * 图片黑名单仅系统管理员可访问。
+ *
+ * 封禁按图片内容在全平台生效，影响所有引用该内容的头像、评论图与经营图片，
+ * 属于平台级内容治理；后端 FileBlacklistAdminController 同样限定 SYSTEM_ADMIN。
+ */
+export const IMAGE_BLACKLIST_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
+
+/**
+ * 文件治理仅系统管理员可访问。
+ *
+ * 这里是排障兜底入口：按文件键定位并逻辑删除任意文件，属于高风险运维动作。
+ * 后端 FileController.delete 已对系统管理员写 FILE_DELETE 审计，前端必须二次确认。
+ */
+export const FILE_GOVERNANCE_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
+
+/**
  * 通知中心开放给全部运营角色。
  *
  * 消息本身由通知服务按 JWT 用户编号收敛到当前账号，前端不按角色过滤内容；
@@ -224,6 +240,18 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     allowedRoles: REPORT_QUEUE_ALLOWED_ROLES,
   },
   {
+    name: 'image-blacklist',
+    label: '图片黑名单',
+    description: '查看被封图片与来源，预览证据、手动拉黑或解封。',
+    allowedRoles: IMAGE_BLACKLIST_ALLOWED_ROLES,
+  },
+  {
+    name: 'file-governance',
+    label: '文件治理',
+    description: '按文件键定位并逻辑删除文件，用于排障兜底；每次删除都会留下审计记录。',
+    allowedRoles: FILE_GOVERNANCE_ALLOWED_ROLES,
+  },
+  {
     name: 'notifications',
     label: '通知中心',
     description: '查看当前账号收到的系统消息，并标记已读。',
@@ -309,14 +337,20 @@ const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]
     { key: 'authorization', label: '授权', names: ['scopes'] },
     { key: 'data', label: '数据', names: ['stats', 'reports'] },
   ],
+  // 系统管理员按职责收口：账号与安全 → 内容治理 → 平台运营，消息是通用入口放最后。
   SYSTEM_ADMIN: [
-    { key: 'messages', label: '消息', names: ['notifications'] },
     {
       key: 'accounts',
-      label: '账号治理',
-      names: ['accounts', 'nickname-blacklist', 'audit'],
+      label: '账号与安全',
+      names: ['accounts', 'audit'],
     },
-    { key: 'content', label: '内容与支持', names: ['announcements', 'tickets', 'report-queue'] },
+    {
+      key: 'content',
+      label: '内容治理',
+      names: ['report-queue', 'image-blacklist', 'nickname-blacklist', 'file-governance'],
+    },
+    { key: 'operations', label: '平台运营', names: ['announcements', 'tickets'] },
+    { key: 'messages', label: '消息', names: ['notifications'] },
   ],
 }
 

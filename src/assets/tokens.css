@@ -50,8 +50,9 @@
 .operations-theme {
   --ops-nav: #f6f0e5;
   --ops-nav-raised: #ebe3d4;
-  --ops-nav-text: #6e6459;
-  --ops-nav-muted: #a49a8d;
+  /* 导航文字压深一档：玻璃底不再是不透明白，照片中调色块上仍要保住 4.5:1。 */
+  --ops-nav-text: #574d43;
+  --ops-nav-muted: #7b7164;
   --ops-nav-line: #e7dfd1;
   --ops-primary: #8a5a0b;
   --ops-primary-hover: #744a0a;
@@ -72,7 +73,8 @@
   --ops-border-strong: #ded5c6;
   --ops-ink: #2a2521;
   --ops-ink-secondary: #57504a;
-  --ops-muted: #8a8177;
+  /* 辅助文字从 #8A8177 压深两档：照片透上来后，11–12px 的灰字要在中调底上仍接近 4.5:1。 */
+  --ops-muted: #6f665c;
   --ops-danger: #b42318;
   --ops-danger-soft: #fdf2f0;
   --ops-danger-line: #f5d0c9;
@@ -95,25 +97,65 @@
   --ops-radius-pill: 999px;
 
   /*
-   * 玻璃与阴影：卡片是「磨砂白纸」，不是实心白块。
-   * 半透明底 + 模糊让页面底部的暖金晕染透出来，卡片才不像贴上去的色块；
+   * 玻璃与阴影：卡片是「磨砂玻璃」，不是实心白块。
+   * 半透明底 + 模糊让背后的暖金丝带底图透出来，卡片才不像贴上去的色块；
    * 阴影分三档（贴地/悬停/浮层），层级靠阴影深浅区分，而不是靠加深边框。
    * 阴影色相带一点赭棕，不用纯黑，避免暖底上出现一圈发灰的脏边。
    */
   --ops-glass: rgb(255 255 255 / 80%);
   --ops-glass-strong: rgb(255 255 255 / 94%);
   --ops-glass-border: rgb(255 255 255 / 62%);
+  /*
+   * 行操作等小型浮层的专用玻璃：白度 86%，浮层常叠在表格行上方，
+   * 需要比内容面板实一档才能压住行文字，同时保留底图色带透出的玻璃感；
+   * 外侧 10% 暖黑发丝线负责在浅色行上划出边界。
+   */
+  --ops-glass-float: rgb(255 255 255 / 86%);
+  --ops-glass-float-border: rgb(42 37 33 / 10%);
+  /*
+   * 全屏玻璃：对齐成熟毛玻璃站的通光量（如 Glass-UI 的 20% 白底 + 照片背景）。
+   * pane 用于侧栏、顶栏这类大面积导航层，白度 20%，背后照片的丝带与光斑清晰可辨；
+   * sheet 用于内容面板，白度 18%，卡片再低一档到 16%–26%，只留一层薄雾，
+   * 底图与人物是主角，玻璃负责把文字托起来。再往上加白就会盖成一块雾白。
+   * 两者都必须配合 backdrop-filter 使用；不支持模糊时各层回退到前面的不透明底色。
+   */
+  --ops-glass-pane: rgb(255 255 255 / 20%);
+  --ops-glass-sheet: rgb(255 255 255 / 18%);
+  /*
+   * 玻璃「厚度」与「轮廓」，取自 setproduct / superdesign / Glass-UI 的玻璃配方：
+   * 顶部 1px 内高光模拟光落在上沿；右下 1px 内阴影压出玻璃的厚度；
+   * 外侧 1px 深色发丝线在白纸上补出边界。三者都不承担状态语义，
+   * 只组合进玻璃面板、浮层与对话框，不用于按钮等实色控件。
+   */
+  --ops-glass-highlight: inset 0 1px 0 rgb(255 255 255 / 92%);
+  --ops-glass-edge:
+    inset 0 1px 0 rgb(255 255 255 / 58%),
+    inset -1px -2px 4px rgb(42 37 33 / 7%),
+    0 0 0 1px rgb(42 37 33 / 6%);
   --ops-shadow-panel: 0 1px 2px rgb(42 37 33 / 4%), 0 14px 40px -28px rgb(90 68 35 / 24%);
   --ops-shadow-hover: 0 2px 6px rgb(42 37 33 / 5%), 0 22px 48px -28px rgb(90 68 35 / 32%);
   --ops-shadow-float: 0 18px 48px -12px rgb(42 37 33 / 22%), 0 2px 8px rgb(42 37 33 / 6%);
   /*
    * 全站统一曲线：起步快、收尾慢，落位时没有回弹感。
-   * 动效时长只有三档——140ms 交互反馈、200ms 浮层进出、260ms 页面进场。
+   * 动效时长只有四档——140ms 交互反馈、200ms 浮层收起与子项入场、
+   * 260ms 页面进场、360ms 浮层展开（走回弹曲线，慢一档才能看清收尾）。
    */
   --ops-ease: cubic-bezier(0.22, 0.68, 0.32, 1);
+  /*
+   * 浮层进场专用回弹曲线：终点前轻微越过再回落，让弹出框有「弹到位」的收尾。
+   * 只用于浮层本体与触发图标的展开，不用于任何状态反馈动效，
+   * 避免按钮、输入框等高频交互出现晃动。
+   */
+  --ops-ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
   --ops-dur-fast: 140ms;
   --ops-dur-base: 200ms;
   --ops-dur-slow: 260ms;
+  /*
+   * 浮层展开专用：比页面进场再慢一档，给回弹曲线留出「越过再回落」的可见时间；
+   * 只用于浮层本体与触发图标的展开。子项逐条入场仍走 200ms 并靠短延迟错峰，
+   * 保证在浮层展开结束前收完；收起也保持 200ms，避免关闭显得拖沓。
+   */
+  --ops-dur-float: 360ms;
   /*
    * 控件焦点统一用内描边，不向外发光：外发光会向控件外部多扩几像素，视觉上
    * 变成一圈比控件本身更大的粗边框，圆角也对不上。内描边叠在 1px 真实边框
@@ -126,7 +168,9 @@
    */
   --ops-sidebar-width: 232px;
   --ops-sidebar-gap: 0px;
-  --ops-sidebar-bg: #fbf7f0;
+  /* 侧栏底色保留 82% 作为不支持模糊时的兜底；支持 backdrop-filter 时在
+     operations.css 里换成 --ops-glass-pane 并加模糊，整块导航变成磨砂玻璃。 */
+  --ops-sidebar-bg: rgb(251 247 240 / 82%);
   --ops-shell-offset: var(--ops-sidebar-width);
   --ops-topbar-height: 64px;
   /*
@@ -151,13 +195,424 @@
   min-height: 100vh;
   color: var(--ops-ink);
   /*
-   * 背景不是纯色：三团极淡的暖金晕分别落在左上、右上与底部，
-   * 卡片半透明后能透出这层色，玻璃才有「有东西被它挡住」的实感。
-   * 浓度控制在 12% 以内，不影响正文对比度。
+   * 全屏玻璃的底景：玻璃只有 26%–34% 白，背后必须是一张有色彩、有明暗、有纹理的图，
+   * 磨砂感才成立——纯色或极淡渐变被模糊后等于没变，只会读成降低白度的白板。
+   * 底图是自绘的暖金丝带柔焦图（不引用第三方素材），上面压一层 18%–22% 暖白纱，
+   * 把照片统一到暖调、压掉过亮处，但不盖住丝带：正文深墨色在柔焦中调底上稳定可读，
+   * 纱太薄会花，太厚又变回白板。
+   * fixed 让底图相对视口停住，滚动内容时玻璃里的光斑不跟着文字跑。
    */
   background:
-    radial-gradient(1120px 560px at 6% -10%, rgb(212 162 76 / 12%), transparent 60%),
-    radial-gradient(920px 500px at 100% -4%, rgb(161 98 7 / 7%), transparent 58%),
-    radial-gradient(720px 420px at 50% 112%, rgb(212 162 76 / 5%), transparent 62%),
+    linear-gradient(180deg, rgb(255 250 242 / 18%), rgb(255 245 229 / 22%)),
+    url('./admin-glass-backdrop.jpg') center / cover no-repeat,
     var(--ops-background);
+  background-attachment: fixed;
+}
+
+/*
+ * 主题「克劳德」：取自 Claude Code 虚拟像素形象 Clawd 的橙色身体与
+ * Anthropic 界面的奶油底色。Clawd 身体的官方色值是 #D97757（见 Clawdmeter
+ * 项目的 CLAWD_ART_BODY 注释），但它在白底上只有约 3.1:1，不能直接承载
+ * 13px 正文或按钮白字；因此主操作改用同色相压深一档的 #B85427（白字约
+ * 4.8:1），#D97757 只承担装饰、图表、色点与选中强调。深赭与亮橙的职责
+ * 划分和默认主题一致：亮色负责「看得见的品牌」，暗色负责「点得动的操作」。
+ * 覆盖挂在根节点的 data-admin-theme 上，登录、激活、错误页与运营区共用；
+ * 以后新增主题只需复制本块并换色值，不改组件。
+ */
+:root[data-admin-theme='claude'] {
+  --color-primary: #b85427;
+  --color-primary-hover: #9c431c;
+  --color-brand: #d97757;
+  --color-accent: #c15f3c;
+  --color-honey: #d97757;
+  --color-ink: #1f1e1d;
+  --color-muted: #6e6a63;
+  --color-surface: #ffffff;
+  --color-background: #f4f3ee;
+  --color-border: #e4dfd5;
+  --color-danger: #b3261e;
+  --color-success: #4f7a5a;
+  --color-panel: #ede9e0;
+  --color-panel-soft: #f6f4ee;
+}
+
+:root[data-admin-theme='claude'] .operations-theme {
+  --ops-nav: #f0eee6;
+  --ops-nav-raised: #e6e1d6;
+  --ops-nav-text: #4a463f;
+  --ops-nav-muted: #6f6a62;
+  --ops-nav-line: #e0dbd0;
+  --ops-primary: #b85427;
+  --ops-primary-hover: #9c431c;
+  --ops-primary-soft: #fae7de;
+  --ops-honey: #d97757;
+  --ops-honey-strong: #c15f3c;
+  --ops-honey-soft: #fbede6;
+  --ops-honey-line: #f0cfc0;
+  --ops-accent: #c15f3c;
+  --ops-accent-strong: #b85427;
+  --ops-background: #f4f3ee;
+  --ops-surface: #ffffff;
+  --ops-surface-sunken: #faf8f3;
+  --ops-border: #e4dfd5;
+  --ops-border-soft: #efece5;
+  --ops-border-strong: #d6d1c6;
+  --ops-ink: #1f1e1d;
+  --ops-ink-secondary: #4d4a45;
+  --ops-muted: #6e6a63;
+  --ops-danger: #b3261e;
+  --ops-danger-soft: #fcedeb;
+  --ops-danger-line: #f2cec9;
+  --ops-success: #4f7a5a;
+  --ops-success-soft: #eef4ef;
+  --ops-success-line: #d2e1d6;
+  /* 提醒色压到偏金，与橙色主操作拉开色相，否则「待处理」和普通按钮会读成同一类。 */
+  --ops-warning: #8f6400;
+  --ops-warning-soft: #faf3e2;
+  --ops-warning-line: #ecd9b0;
+  --ops-info-soft: #f6f1ea;
+  --ops-sidebar-bg: rgb(240 238 230 / 82%);
+  --ops-chart-1: #d97757;
+  /* 头像第一档与 Clawd 身体同源，身份标识不会和状态标签抢色。 */
+  --ops-avatar-1: #f8e5de;
+  --ops-avatar-1-ink: #9c431c;
+}
+
+/*
+ * 主题底图不能挂在所有 .operations-theme 上：Toast 层同样是
+ * .ops-toast-layer.operations-theme，且 position: fixed、inset: 0、z-index: 95，
+ * 一旦继承这张底图就会把整页内容盖住，表现为「屏幕只剩一张图」。
+ * 因此这里显式排除 Toast 层，并保留它自己的透明背景规则。
+ */
+:root[data-admin-theme='claude'] .operations-theme:not(.ops-toast-layer) {
+  /*
+   * 底图 = 奶油橙丝带 + Claude 动漫形象。角色放在右半区并略偏左下，
+   * 向左、右、下淡出，左侧三分之一保留丝带折痕给固定侧栏做明暗参照；
+   * 夜景照片先提亮、降饱和并叠奶油薄纱，避免冷色街景把整站色温拉走。
+   */
+  background:
+    linear-gradient(180deg, rgb(244 243 238 / 18%), rgb(240 238 230 / 22%)),
+    url('./admin-glass-backdrop-claude-v5.jpg') right center / cover no-repeat,
+    var(--ops-background);
+  background-attachment: fixed;
+}
+
+/*
+ * 主题「大肥鱼」：DeepSeek 虚拟形象「大肥鱼」的蓝发 + DeepSeek 品牌蓝。
+ * #4D6BFE 在白色文字下约 4.3:1，达不到 13px 正文与按钮白字的 4.5:1，
+ * 因此主操作压深为 #3B5BDB（白字约 5.7:1）；#4D6BFE 只做装饰、图表与色点。
+ * 中性色整体从暖灰换成冷灰，避免蓝色主色旁边出现米黄的脏边；工作面保持
+ * 高亮冷白，让深蓝丝带底图透上来时正文仍能一次读清。
+ */
+:root[data-admin-theme='dafeiyu'] {
+  --color-primary: #3b5bdb;
+  --color-primary-hover: #2f49c4;
+  --color-brand: #4d6bfe;
+  --color-accent: #4d6bfe;
+  --color-honey: #4d6bfe;
+  --color-ink: #1b1f2a;
+  --color-muted: #646c7e;
+  --color-surface: #ffffff;
+  --color-background: #f3f5fb;
+  --color-border: #e0e5f0;
+  --color-danger: #b3261e;
+  --color-success: #4f7a5a;
+  --color-panel: #e9eefa;
+  --color-panel-soft: #f5f7fd;
+}
+
+:root[data-admin-theme='dafeiyu'] .operations-theme {
+  --ops-nav: #edf1fa;
+  --ops-nav-raised: #e1e8f6;
+  --ops-nav-text: #3f4656;
+  --ops-nav-muted: #697184;
+  --ops-nav-line: #dbe2ef;
+  --ops-primary: #3b5bdb;
+  --ops-primary-hover: #2f49c4;
+  --ops-primary-soft: #e8edff;
+  --ops-honey: #4d6bfe;
+  --ops-honey-strong: #3b5bdb;
+  --ops-honey-soft: #eef1ff;
+  --ops-honey-line: #ccd6ff;
+  --ops-accent: #4d6bfe;
+  --ops-accent-strong: #3b5bdb;
+  --ops-background: #f3f5fb;
+  --ops-surface: #ffffff;
+  --ops-surface-sunken: #f7f9fe;
+  --ops-border: #e0e5f0;
+  --ops-border-soft: #edf0f7;
+  --ops-border-strong: #cdd5e6;
+  --ops-ink: #1b1f2a;
+  --ops-ink-secondary: #495062;
+  --ops-muted: #646c7e;
+  --ops-danger: #b3261e;
+  --ops-danger-soft: #fcedeb;
+  --ops-danger-line: #f2cec9;
+  --ops-success: #4f7a5a;
+  --ops-success-soft: #eef4ef;
+  --ops-success-line: #d2e1d6;
+  /* 提醒色保持偏金：蓝色主操作旁边，琥珀色比第二档蓝更容易被读成「待处理」。 */
+  --ops-warning: #8f6400;
+  --ops-warning-soft: #faf3e2;
+  --ops-warning-line: #ecd9b0;
+  --ops-info-soft: #eef2ff;
+  --ops-sidebar-bg: rgb(237 241 250 / 82%);
+  --ops-chart-1: #4d6bfe;
+  /* 头像第一档取品牌蓝的浅底，与主操作同源但不与状态标签抢色。 */
+  --ops-avatar-1: #e7ecff;
+  --ops-avatar-1-ink: #2f49c4;
+}
+
+/*
+ * 「大肥鱼」底图与「克劳德」同构：左侧深蓝丝带折痕给固定侧栏做明暗参照，
+ * 右侧是经过降饱和与冷色薄纱处理的角色。角色按画布高度整张缩放，
+ * 只向左、右淡出接回丝带，上下不裁切，保证裙摆完整；
+ * 同样排除 Toast 层，避免 fixed 全屏层把整页内容盖住。
+ */
+:root[data-admin-theme='dafeiyu'] .operations-theme:not(.ops-toast-layer) {
+  background:
+    linear-gradient(180deg, rgb(243 245 251 / 18%), rgb(238 242 252 / 22%)),
+    url('./admin-glass-backdrop-dafeiyu-v2.jpg') right center / cover no-repeat,
+    var(--ops-background);
+  background-attachment: fixed;
+}
+
+/*
+ * 主题「哈基米」：Gemini 虚拟形象「哈基米」的紫发 + Gemini 渐变的
+ * 蓝 #4285F4、紫 #9B72CB、玫 #D96570。紫色 #9B72CB 在白字下约 3.5:1，
+ * 不能承载按钮白字；主操作压深为 #6D4AC7（白字约 6:1），#9B72CB 只做装饰、
+ * 图表与色点。中性色向冷紫灰偏移，背景保持淡紫白，与蓝色主题拉开区分。
+ */
+:root[data-admin-theme='hakimi'] {
+  --color-primary: #6d4ac7;
+  --color-primary-hover: #5c3eb0;
+  --color-brand: #9b72cb;
+  --color-accent: #4285f4;
+  --color-honey: #9b72cb;
+  --color-ink: #1d1b24;
+  --color-muted: #666174;
+  --color-surface: #ffffff;
+  --color-background: #f5f3fb;
+  --color-border: #e3ddf0;
+  --color-danger: #b3261e;
+  --color-success: #4f7a5a;
+  --color-panel: #eae5f7;
+  --color-panel-soft: #f7f5fc;
+}
+
+:root[data-admin-theme='hakimi'] .operations-theme {
+  --ops-nav: #efebfa;
+  --ops-nav-raised: #e3dcf5;
+  --ops-nav-text: #403a4f;
+  --ops-nav-muted: #6b647c;
+  --ops-nav-line: #ddd5ef;
+  --ops-primary: #6d4ac7;
+  --ops-primary-hover: #5c3eb0;
+  --ops-primary-soft: #eee8fb;
+  --ops-honey: #9b72cb;
+  --ops-honey-strong: #7b52b8;
+  --ops-honey-soft: #f1ebfb;
+  --ops-honey-line: #d9cbee;
+  /* Gemini 的蓝作为第二强调，用于链接与图表，不抢紫色主操作。 */
+  --ops-accent: #4285f4;
+  --ops-accent-strong: #9b72cb;
+  --ops-background: #f5f3fb;
+  --ops-surface: #ffffff;
+  --ops-surface-sunken: #f8f6fd;
+  --ops-border: #e3ddf0;
+  --ops-border-soft: #eeebf7;
+  --ops-border-strong: #d2cae5;
+  --ops-ink: #1d1b24;
+  --ops-ink-secondary: #4b4656;
+  --ops-muted: #666174;
+  --ops-danger: #b3261e;
+  --ops-danger-soft: #fcedeb;
+  --ops-danger-line: #f2cec9;
+  --ops-success: #4f7a5a;
+  --ops-success-soft: #eef4ef;
+  --ops-success-line: #d2e1d6;
+  /* 提醒仍用琥珀：蓝紫主色旁边，暖黄是唯一不会被误读成链接的状态色。 */
+  --ops-warning: #8f6400;
+  --ops-warning-soft: #faf3e2;
+  --ops-warning-line: #ecd9b0;
+  --ops-info-soft: #f2eefc;
+  --ops-sidebar-bg: rgb(239 235 250 / 82%);
+  --ops-chart-1: #9b72cb;
+  /* 头像第一档取 Gemini 紫的浅底，与主操作同源。 */
+  --ops-avatar-1: #ede6fa;
+  --ops-avatar-1-ink: #5c3eb0;
+}
+
+/*
+ * 「哈基米」底图：左侧蓝紫玫三色丝带折痕，右侧是完整保留的角色图，
+ * 只淡出左右边缘的街景，上下不裁切，尽量保住人物从头到裙摆的完整构图。
+ * 同样排除 Toast 层，避免 fixed 全屏层把整页内容盖住。
+ */
+:root[data-admin-theme='hakimi'] .operations-theme:not(.ops-toast-layer) {
+  background:
+    linear-gradient(180deg, rgb(245 243 251 / 18%), rgb(240 237 250 / 22%)),
+    url('./admin-glass-backdrop-hakimi-v1.jpg') right center / cover no-repeat,
+    var(--ops-background);
+  background-attachment: fixed;
+}
+
+/*
+ * 主题「龙娘」：GPT 侧白银龙娘的银白长发、白裙与浅粉底色。角色本身是
+ * 藕粉、月白与银灰，因此主色跟随人物取藕粉，而不是套用厂商品牌色。
+ * 装饰粉 #D98CA4 在白字下约 2.4:1，不能承载 13px 正文与按钮白字，
+ * 主操作压深为 #A3436A（白字约 5.9:1）；#D98CA4 只做图标底、图表与色点。
+ * 中性色向暖粉灰偏移，背景保持粉白；紫瞳作为第二强调 #8C7ACB，
+ * 只用于链接与图表点缀，不抢藕粉主操作。
+ */
+:root[data-admin-theme='longniang'] {
+  --color-primary: #a3436a;
+  --color-primary-hover: #8c3559;
+  --color-brand: #d98ca4;
+  --color-accent: #8c7acb;
+  --color-honey: #d98ca4;
+  --color-ink: #241a1f;
+  --color-muted: #6f5c66;
+  --color-surface: #ffffff;
+  --color-background: #faf3f6;
+  --color-border: #ebdce4;
+  --color-danger: #b3261e;
+  --color-success: #4f7a5a;
+  --color-panel: #f3e4ea;
+  --color-panel-soft: #fbf6f8;
+}
+
+:root[data-admin-theme='longniang'] .operations-theme {
+  --ops-nav: #f6eaf0;
+  --ops-nav-raised: #eedce6;
+  --ops-nav-text: #4a363f;
+  --ops-nav-muted: #6f5c66;
+  --ops-nav-line: #ead9e2;
+  --ops-primary: #a3436a;
+  --ops-primary-hover: #8c3559;
+  --ops-primary-soft: #f7e6ec;
+  --ops-honey: #d98ca4;
+  --ops-honey-strong: #8c3559;
+  --ops-honey-soft: #fbeef3;
+  --ops-honey-line: #f0d3de;
+  /* 紫瞳只做第二强调：链接与图表里的小面积点缀，不与藕粉主操作争夺注意力。 */
+  --ops-accent: #8c7acb;
+  --ops-accent-strong: #8c3559;
+  --ops-background: #faf3f6;
+  --ops-surface: #ffffff;
+  --ops-surface-sunken: #fcf7f9;
+  --ops-border: #ebdce4;
+  --ops-border-soft: #f6eaef;
+  --ops-border-strong: #dcc6d2;
+  --ops-ink: #241a1f;
+  --ops-ink-secondary: #4c3a43;
+  --ops-muted: #6f5c66;
+  --ops-danger: #b3261e;
+  --ops-danger-soft: #fcedeb;
+  --ops-danger-line: #f2cec9;
+  --ops-success: #4f7a5a;
+  --ops-success-soft: #eef4ef;
+  --ops-success-line: #d2e1d6;
+  /* 提醒保持琥珀：藕粉主操作旁边，暖黄不会被读成可点击的粉色链接。 */
+  --ops-warning: #8f6400;
+  --ops-warning-soft: #faf3e2;
+  --ops-warning-line: #ecd9b0;
+  --ops-info-soft: #f6edf2;
+  --ops-sidebar-bg: rgb(246 234 240 / 82%);
+  --ops-chart-1: #d98ca4;
+  /* 头像第一档取藕粉浅底，与主操作同源。 */
+  --ops-avatar-1: #f7e3ea;
+  --ops-avatar-1-ink: #8c3559;
+}
+
+/*
+ * 「龙娘」底图：左侧银白丝带带藕粉与浅紫折痕，右侧是完整保留的白发龙娘，
+ * 照片先轻微提亮、叠粉白薄纱，只淡出左右边缘的街景，上下不裁切。
+ * 同样排除 Toast 层，避免 fixed 全屏层把整页内容盖住。
+ */
+:root[data-admin-theme='longniang'] .operations-theme:not(.ops-toast-layer) {
+  background:
+    linear-gradient(180deg, rgb(250 243 246 / 18%), rgb(246 234 240 / 22%)),
+    url('./admin-glass-backdrop-longniang-v1.jpg') right center / cover no-repeat,
+    var(--ops-background);
+  background-attachment: fixed;
+}
+
+/*
+ * 主题「找片仙人」：Grok 侧金发黑裙角色的金黑配色。角色主色是金发金饰的
+ * #C9A227，但它在白字下只有约 2.3:1，不能承载按钮白字与 13px 正文，
+ * 因此主操作压深为 #8A6A10（白字约 5:1）；#C9A227 只做图标底、图表与色点。
+ * 中性色向暖金灰偏移，背景保持象牙金白；黑裙与酒红只留在底图里，
+ * 不把整站压暗。危险色保持标准红 #B3261E，与金色操作区分。
+ */
+:root[data-admin-theme='zhaopian'] {
+  --color-primary: #8a6a10;
+  --color-primary-hover: #74590b;
+  --color-brand: #c9a227;
+  --color-accent: #8a6a10;
+  --color-honey: #c9a227;
+  --color-ink: #201a0f;
+  --color-muted: #6e6350;
+  --color-surface: #ffffff;
+  --color-background: #f7f2e9;
+  --color-border: #e7dcc4;
+  --color-danger: #b3261e;
+  --color-success: #4f7a5a;
+  --color-panel: #f0e6d0;
+  --color-panel-soft: #faf6ec;
+}
+
+:root[data-admin-theme='zhaopian'] .operations-theme {
+  --ops-nav: #f2ebda;
+  --ops-nav-raised: #e9dfc9;
+  --ops-nav-text: #4a3f2a;
+  --ops-nav-muted: #6e6350;
+  --ops-nav-line: #e2d5b9;
+  --ops-primary: #8a6a10;
+  --ops-primary-hover: #74590b;
+  --ops-primary-soft: #f7edcc;
+  --ops-honey: #c9a227;
+  --ops-honey-strong: #8a6a10;
+  --ops-honey-soft: #faf3e0;
+  --ops-honey-line: #ecd9ae;
+  /* 金色正文会掉到 2:1 左右，需要可读的金色一律使用压深后的 #8A6A10。 */
+  --ops-accent: #8a6a10;
+  --ops-accent-strong: #74590b;
+  --ops-background: #f7f2e9;
+  --ops-surface: #ffffff;
+  --ops-surface-sunken: #fbf7ef;
+  --ops-border: #e7dcc4;
+  --ops-border-soft: #f2eadb;
+  --ops-border-strong: #d8c9a8;
+  --ops-ink: #201a0f;
+  --ops-ink-secondary: #4c4330;
+  --ops-muted: #6e6350;
+  --ops-danger: #b3261e;
+  --ops-danger-soft: #fcedeb;
+  --ops-danger-line: #f2cec9;
+  --ops-success: #4f7a5a;
+  --ops-success-soft: #eef4ef;
+  --ops-success-line: #d2e1d6;
+  /* 提醒改用偏橙的 #B45309：主操作已是金色，同色系琥珀会让「待处理」失去区分。 */
+  --ops-warning: #b45309;
+  --ops-warning-soft: #fdf0e0;
+  --ops-warning-line: #f0d3b3;
+  --ops-info-soft: #f4efdf;
+  --ops-sidebar-bg: rgb(242 235 218 / 82%);
+  --ops-chart-1: #c9a227;
+  /* 头像第一档取金色浅底，与主题装饰同源。 */
+  --ops-avatar-1: #f3e6c3;
+  --ops-avatar-1-ink: #6f5406;
+}
+
+/*
+ * 「找片仙人」底图：左侧烟褐丝带叠酒红与金线，右侧是完整保留的金发角色，
+ * 照片先提亮、降饱和并叠暖金薄纱，只淡出左右边缘的街景，上下不裁切。
+ * 同样排除 Toast 层，避免 fixed 全屏层把整页内容盖住。
+ */
+:root[data-admin-theme='zhaopian'] .operations-theme:not(.ops-toast-layer) {
+  background:
+    linear-gradient(180deg, rgb(247 242 233 / 18%), rgb(242 235 218 / 22%)),
+    url('./admin-glass-backdrop-zhaopian-v1.jpg') right center / cover no-repeat,
+    var(--ops-background);
+  background-attachment: fixed;
 }
