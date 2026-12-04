@@ -29,6 +29,23 @@ export async function uploadManagedImage(
   })
 }
 
+/** 文件元数据，与后端 FileMetaVO 对齐；上传者内部编号不在公开视图中。 */
+export interface FileMeta {
+  fileKey: string
+  bizType: string
+  originalName: string
+  fileExt: string
+  contentType: string
+  fileSize: number
+  sha256: string
+  createdAt: string
+}
+
+/** 按文件键读取元数据；管理端文件治理页用它确认删除对象后再调用删除。 */
+export function fetchFileMeta(fileKey: string, signal?: AbortSignal): Promise<FileMeta> {
+  return apiRequest<FileMeta>('/files/' + encodeURIComponent(fileKey), { signal })
+}
+
 /** 绑定失败后尝试逻辑删除本次新上传的文件。 */
 export function deleteManagedFile(fileKey: string): Promise<null> {
   return apiRequest<null>('/files/' + encodeURIComponent(fileKey), {

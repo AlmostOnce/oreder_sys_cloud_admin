@@ -4,7 +4,11 @@ const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 
 vi.mock('../../auth/runtime.ts', () => ({ authSession: { request } }))
 
-import { listContentReports, resolveContentReports } from '../contentReports.ts'
+import {
+  fetchReportSummary,
+  listContentReports,
+  resolveContentReports,
+} from '../contentReports.ts'
 
 /** 举报接口契约：筛选走查询串，状态更新走独立 PATCH，不在前端重算次数。 */
 describe('content reports api', () => {
@@ -18,6 +22,13 @@ describe('content reports api', () => {
     expect(request).toHaveBeenCalledWith('/moderation/reports?status=PENDING&targetType=COMMENT', {
       signal: undefined,
     })
+  })
+
+  it('概览读取按对象去重的待处理计数', async () => {
+    request.mockResolvedValue({ pending: 3, processing: 1, resolvedToday: 5, totalReports: 40 })
+    const result = await fetchReportSummary()
+    expect(request).toHaveBeenCalledWith('/moderation/reports/summary', { signal: undefined })
+    expect(result.pending).toBe(3)
   })
 
   it('状态更新按对象整体提交', async () => {

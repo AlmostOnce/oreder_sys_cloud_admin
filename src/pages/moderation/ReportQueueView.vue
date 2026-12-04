@@ -3,8 +3,12 @@
     <section class="ops-page-heading">
       <div>
         <h1 id="page-title">举报受理</h1>
+        <span class="ops-list-count">
+          待受理 {{ summary.pending }} · 处理中 {{ summary.processing }} · 今日已处置
+          {{ summary.resolvedToday }}
+        </span>
       </div>
-      <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="load">
+      <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
         刷新
       </BaseButton>
     </section>
@@ -15,22 +19,23 @@
       <form class="report-filters__form" @submit.prevent="load">
         <label class="ops-search report-filters__field">
           <span>举报对象</span>
-          <select v-model="targetType" class="ops-input" @change="load">
-            <option value="">全部对象</option>
-            <option value="COMMENT">评论</option>
-            <option value="AVATAR">头像</option>
-            <option value="NICKNAME">昵称</option>
-          </select>
+          <!-- 「全部对象」取空串，组件库按未选择处理，因此同一文案同时用作占位提示。 -->
+          <el-select v-model="targetType" placeholder="全部对象" @change="load">
+            <el-option value="" label="全部对象" />
+            <el-option value="COMMENT" label="评论" />
+            <el-option value="AVATAR" label="头像" />
+            <el-option value="NICKNAME" label="昵称" />
+          </el-select>
         </label>
         <label class="ops-search report-filters__field">
           <span>处理状态</span>
-          <select v-model="status" class="ops-input" @change="load">
-            <option value="">全部状态</option>
-            <option value="PENDING">待受理</option>
-            <option value="PROCESSING">处理中</option>
-            <option value="RESOLVED">已处置</option>
-            <option value="REJECTED">已驳回</option>
-          </select>
+          <el-select v-model="status" placeholder="全部状态" @change="load">
+            <el-option value="" label="全部状态" />
+            <el-option value="PENDING" label="待受理" />
+            <el-option value="PROCESSING" label="处理中" />
+            <el-option value="RESOLVED" label="已处置" />
+            <el-option value="REJECTED" label="已驳回" />
+          </el-select>
         </label>
       </form>
     </section>
@@ -50,6 +55,7 @@
               <tr>
                 <th scope="col">对象</th>
                 <th scope="col">被举报内容</th>
+                <th scope="col">被举报账号</th>
                 <th scope="col">对象标识</th>
                 <th scope="col">举报类型</th>
                 <th scope="col">累计次数</th>
@@ -71,9 +77,23 @@
                   <span v-else-if="item.targetContent" :title="item.targetContent">{{ item.targetContent }}</span>
                   <span v-else>—</span>
                 </td>
+                <td class="report-account">
+                  <template v-if="item.targetUserUuid">
+                    <span class="ops-table__primary">{{ item.targetUserName || '未命名账号' }}</span>
+                    <span class="ops-table__secondary" :title="item.targetUserUuid">
+                      {{ shortUuid(item.targetUserUuid) }}
+                    </span>
+                  </template>
+                  <span v-else class="ops-table__secondary" title="举报未带回作者标识，可按昵称到账号页检索">
+                    未定位
+                  </span>
+                </td>
                 <td class="report-target-id" :title="item.targetId">{{ item.targetId }}</td>
                 <td>{{ item.reportTypes.join('、') || '—' }}</td>
-                <td><strong class="report-count">{{ item.reportCount }}</strong></td>
+                <td>
+                  <strong class="report-count">{{ item.reportCount }}</strong>
+                  <span class="ops-table__secondary">{{ item.reporterCount }} 人举报</span>
+                </td>
                 <td>{{ formatTime(item.lastReportedAt) }}</td>
                 <td>
                   <span class="report-status" :class="`report-status--${item.status.toLowerCase()}`">
@@ -82,6 +102,13 @@
                 </td>
                 <td>
                   <div class="report-actions">
+                    <BaseButton
+                      v-if="item.targetUserUuid"
+                      variant="quiet"
+                      @click="goModerate(item)"
+                    >
+                      去处置
+                    </BaseButton>
                     <BaseButton
                       v-if="item.status !== 'PROCESSING'"
                       variant="quiet"
@@ -129,11 +156,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import {
+  fetchReportSummary,
   listContentReports,
   resolveContentReports,
   type ReportItem,
   type ReportStatus,
+  type ReportSummary,
 } from '../../api/contentReports.ts'
 import { describeApiError } from '../../api/http.ts'
 import { notify } from '../../admin/feedback.ts'
@@ -152,6 +182,9 @@ const loading = ref(false)
 const error = ref('')
 const status = ref('')
 const targetType = ref('')
+/** 概览计数：按对象去重，与队列行数一致。 */
+const summary = ref<ReportSummary>({ pending: 0, processing: 0, resolvedToday: 0, totalReports: 0 })
+const router = useRouter()
 
 const confirmOpen = ref(false)
 const busy = ref(false)
@@ -181,6 +214,17 @@ function formatTime(value: string | null): string {
   }).format(date)
 }
 
+/** UUID 只展示前 8 位：完整值放 title，够辨认又不会把表格撑开。 */
+function shortUuid(value: string): string {
+  return value.length > 8 ? value.slice(0, 8) + '…' : value
+}
+
+/** 跳到账号页并按该账号定位；账号页负责把 uuid 换成检索条件。 */
+function goModerate(item: ReportItem): void {
+  if (!item.targetUserUuid) return
+  void router.push({ name: 'accounts', query: { userUuid: item.targetUserUuid } })
+}
+
 async function load(): Promise<void> {
   if (loading.value) return
   loading.value = true
@@ -193,6 +237,21 @@ async function load(): Promise<void> {
   } finally {
     loading.value = false
   }
+}
+
+/** 概览失败不阻断列表：计数是增强信息，队列本身仍可处理。 */
+async function loadSummary(): Promise<void> {
+  try {
+    summary.value = await fetchReportSummary()
+  } catch {
+    // 保留上一次计数，不弹错打断受理操作。
+  }
+}
+
+/** 列表与概览一起刷新；状态更新后计数必须同步。 */
+function reload(): void {
+  void load()
+  void loadSummary()
 }
 
 function askResolve(item: ReportItem, next: ReportStatus): void {
@@ -212,6 +271,9 @@ async function submitResolve(): Promise<void> {
     pending.value = null
     notify(`已将该对象的举报状态改为「${statusLabels[target.status]}」。`)
     await load()
+    await loadSummary()
+    // 侧栏角标由布局独立维护，处置后主动通知它刷新，不必等下一次切页。
+    window.dispatchEvent(new CustomEvent('admin-report-summary-changed'))
   } catch (reason) {
     actionError.value = describeApiError(reason, '举报状态更新失败，请稍后重试。')
   } finally {
@@ -219,7 +281,7 @@ async function submitResolve(): Promise<void> {
   }
 }
 
-onMounted(load)
+onMounted(reload)
 </script>
 
 <style scoped>
@@ -239,6 +301,12 @@ onMounted(load)
 
 .report-content {
   max-width: 320px;
+  overflow-wrap: anywhere;
+}
+
+/* 被举报账号列：昵称在上、UUID 前缀在下，未定位时只显示弱提示。 */
+.report-account {
+  max-width: 180px;
   overflow-wrap: anywhere;
 }
 

@@ -19,11 +19,30 @@ export interface ReportItem {
   targetTypeLabel: string
   targetId: string
   targetContent: string
+  /** 被举报内容作者的对外标识；反查失败时为 null，表示未定位。 */
+  targetUserUuid: string | null
+  /** 作者昵称快照，仅用于列表辨认。 */
+  targetUserName: string
+  /** 参与举报的去重人数，与累计条数不同。 */
+  reporterCount: number
   reportTypes: string[]
   reportCount: number
   status: ReportStatus | string
   statusLabel: string
   lastReportedAt: string | null
+}
+
+/** 队列概览：前三个按对象去重，totalReports 是明细条数。 */
+export interface ReportSummary {
+  pending: number
+  processing: number
+  resolvedToday: number
+  totalReports: number
+}
+
+/** 读取队列概览；页头与侧栏角标共用。 */
+export function fetchReportSummary(signal?: AbortSignal): Promise<ReportSummary> {
+  return apiRequest('/moderation/reports/summary', { signal })
 }
 
 /** 读取举报队列；筛选条件留空表示不过滤。 */
