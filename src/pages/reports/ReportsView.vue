@@ -19,6 +19,23 @@
       aria-label="报表时间筛选"
     >
       <form class="report-filter-form" @submit.prevent="applyRange">
+        <label v-if="canFilterWindow" class="report-field">
+          <span>档口</span>
+          <el-select
+            v-model="selectedWindowId"
+            class="report-field__window"
+            :disabled="windowsLoading"
+            @change="loadReport"
+          >
+            <el-option :value="0" :label="isGeneralManager ? '全部档口' : '请选择档口'" />
+            <el-option
+              v-for="window in windows"
+              :key="window.windowId"
+              :value="window.windowId"
+              :label="`${window.windowName}${window.status === 0 ? '（已停用）' : ''}`"
+            />
+          </el-select>
+        </label>
         <label class="report-field">
           <span>开始日期</span>
           <!-- 日期面板输出 YYYY-MM-DD，与 dateInput 口径一致；起止互斥交给 disabled-date。 -->
@@ -49,6 +66,7 @@
         <BaseButton type="submit" :disabled="loading">查询</BaseButton>
         <span class="report-range-hint">最长 92 天</span>
       </form>
+      <p v-if="windowsError" class="ops-field__error" role="alert">{{ windowsError }}</p>
       <p v-if="rangeError" class="ops-field__error" role="alert">{{ rangeError }}</p>
     </section>
 
@@ -147,17 +165,31 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { fetchSalesReport, type SalesReport } from '../../api/order-admin.ts'
+import { listWindows } from '../../api/catalog.ts'
+import { listBrowseWindows } from '../../api/reviews.ts'
 import { describeApiError } from '../../api/http.ts'
+import { useAuthStore } from '../../stores/auth.ts'
 import BaseButton from '../../components/BaseButton.vue'
 import TableState from '../../components/TableState.vue'
 
 /**
  * 经营报表页（档口负责人、餐厅经理、总经理）。
  *
- * 职责：选择日期区间，展示服务端按当前管理范围聚合的销售额、订单数、客单价与份数。
- * 边界：页面不传档口范围，也不根据明细重算总额；范围完全由服务端从操作者快照解析。
+ * 职责：选择档口与日期区间，展示服务端按当前管理范围聚合的销售额、订单数、客单价与份数。
+ * 边界：档口选项来自服务端可见范围，查询仍由服务端复核；页面不根据明细重算总额。
  * 单均份数与平均单价仅对服务端已返回的聚合值做除法展示，保留两位小数。
  */
+const auth = useAuthStore()
+const isGeneralManager = computed(() => auth.profile?.roleCode === 'GENERAL_MANAGER')
+/** 档口筛选选项；总经理用顾客侧启用档口列表，其余角色用管理端列表。 */
+const windows = ref<{ windowId: number; windowName: string; status: number }[]>([])
+const windowsLoading = ref(false)
+const windowsError = ref('')
+/** 0 表示不按单档口筛选（总经理为全部档口）。 */
+const selectedWindowId = ref(0)
+/** 没有可选档口时不显示下拉，避免店主看到空选择器。 */
+const canFilterWindow = computed(() => isGeneralManager.value || windows.value.length > 0)
+
 const today = new Date()
 const fromDate = ref(dateInput(addDays(today, -6)))
 const toDate = ref(dateInput(today))
@@ -186,8 +218,46 @@ const rangeCaption = computed(() => {
 })
 
 onMounted(() => {
-  void loadReport()
+  void bootstrap()
 })
+
+/** 先取档口再查报表，让默认视图带上店主可管理的第一个档口。 */
+async function bootstrap(): Promise<void> {
+  await loadWindows()
+  await loadReport()
+}
+
+/** 读取可选档口；失败时保留「按全部授权范围汇总」的查询能力。 */
+async function loadWindows(): Promise<void> {
+  windowsLoading.value = true
+  windowsError.value = ''
+  try {
+    if (isGeneralManager.value) {
+      windows.value = (await listBrowseWindows()).map((window) => ({
+        windowId: window.windowId,
+        windowName: window.windowName,
+        status: 1,
+      }))
+    } else {
+      windows.value = (await listWindows()).map((window) => ({
+        windowId: window.windowId,
+        windowName: window.windowName,
+        status: window.status,
+      }))
+      const firstWindow = windows.value[0]
+      if (firstWindow && selectedWindowId.value === 0) {
+        selectedWindowId.value = firstWindow.windowId
+      }
+    }
+  } catch (error) {
+    windows.value = []
+    windowsError.value = describeApiError(error, '档口列表加载失败，报表按全部授权范围统计。', {
+      forbidden: '当前账号没有读取档口列表的权限，报表按全部授权范围统计。',
+    })
+  } finally {
+    windowsLoading.value = false
+  }
+}
 
 /** 校验日期后重新查询；非法区间不发请求。 */
 function applyRange(): void {
@@ -229,6 +299,7 @@ async function loadReport(): Promise<void> {
     report.value = await fetchSalesReport({
       from: `${fromDate.value}T00:00:00`,
       to: `${dateInput(addDays(new Date(toDate.value + 'T00:00:00'), 1))}T00:00:00`,
+      windowId: selectedWindowId.value > 0 ? selectedWindowId.value : undefined,
     })
   } catch (error) {
     loadError.value = describeApiError(error, '经营报表加载失败，请稍后重试。', {
@@ -310,6 +381,15 @@ function formatDateTime(value: string): string {
 /* 日期触发器定宽：组件库默认撑满，放在横向筛选条里会把查询按钮挤远。 */
 .report-field .report-field__date {
   width: 158px;
+}
+
+/* 档口下拉定宽，容纳「名称 +（已停用）」；窄屏由表单自身换行接管。 */
+.report-field .report-field__window {
+  width: 200px;
+}
+
+.report-field .report-field__window :deep(.el-select__wrapper) {
+  min-height: 32px;
 }
 
 .report-range-hint {
