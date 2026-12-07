@@ -19,6 +19,7 @@ declare module 'vue' {
     ElOption: typeof import('element-plus/es')['ElOption']
     ElSelect: typeof import('element-plus/es')['ElSelect']
     FormField: typeof import('./components/FormField.vue')['default']
+    ImageGalleryUpload: typeof import('./components/ImageGalleryUpload.vue')['default']
     ImageUpload: typeof import('./components/ImageUpload.vue')['default']
     NotificationBroadcastDialog: typeof import('./components/NotificationBroadcastDialog.vue')['default']
     NotificationPreferenceDialog: typeof import('./components/NotificationPreferenceDialog.vue')['default']

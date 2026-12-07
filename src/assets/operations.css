@@ -1487,6 +1487,58 @@
   resize: none;
 }
 
+/*
+ * 文件选择按钮：把原生 file input 视觉隐藏，用 label 承载按钮外观。
+ *
+ * 单图（ImageUpload）与多图图库（ImageGalleryUpload）共用同一份定义，
+ * 两处选择器的尺寸、描边与聚焦反馈才能一致；隐藏用 clip-path 而不是 display:none，
+ * 键盘仍可聚焦到真实 input，:focus-within 才能画出焦点环。
+ */
+.ops-file-picker {
+  position: relative;
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-control);
+  color: var(--ops-ink);
+  background: var(--ops-surface);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    color var(--ops-dur-fast) var(--ops-ease);
+}
+
+.ops-file-picker:hover {
+  border-color: var(--ops-primary);
+  color: var(--ops-primary);
+}
+
+.ops-file-picker:focus-within {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+/* 选满或提交中时禁用：保留可见性，只用透明度与光标表达不可用。 */
+.ops-file-picker.is-disabled {
+  border-color: var(--ops-border);
+  color: var(--ops-muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ops-file-picker__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .ops-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

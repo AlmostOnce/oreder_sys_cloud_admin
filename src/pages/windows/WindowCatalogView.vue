@@ -14,7 +14,7 @@
     </section>
 
     <p v-if="!canWriteCatalog" class="ops-inline-note" role="status">
-      餐厅经理对菜单只读，可查看菜品并对违规菜品紧急下架；改价、新建与换图请联系档口负责人。
+      餐厅经理对菜单只读，可查看菜品并对违规菜品紧急下架；新建、改价、改分类与更换菜品图请联系档口负责人。档口图片仍可自行维护。
     </p>
 
     <TableState
@@ -66,20 +66,29 @@
             </span>
             <h2 id="window-image-title">档口图片</h2>
           </div>
-          <BaseButton v-if="windowImageFile" :loading="windowImageBusy" @click="saveWindowImage">
-            上传并应用
+          <BaseButton
+            v-if="galleryDirty"
+            :loading="galleryBusy"
+            :disabled="galleryBusy"
+            @click="saveGallery"
+          >
+            保存图库
           </BaseButton>
         </div>
-        <ImageUpload
-          id="window-image-file"
-          v-model="windowImageFile"
-          label="选择档口图片"
-          :current-url="contentUrl(windowInfo.imageUrl)"
-          current-alt="当前档口图片"
-          :disabled="windowImageBusy"
+        <!--
+          图库是「完整替换」语义：页面维护一份有序草稿（已有图片 + 待上传文件），
+          保存时先逐个上传新文件换成文件键，再按顺序整体提交，
+          这样中途放弃不会把半成品写进档口资料。
+        -->
+        <ImageGalleryUpload
+          id="window-image-files"
+          v-model="galleryItems"
+          label="档口图片（按顺序展示）"
+          :max="MAX_WINDOW_IMAGES"
+          :disabled="galleryBusy"
         />
-        <p v-if="windowImageError" class="ops-alert ops-alert--error" role="alert">
-          {{ windowImageError }}
+        <p v-if="galleryError" class="ops-alert ops-alert--error" role="alert">
+          {{ galleryError }}
         </p>
       </section>
 
@@ -504,6 +513,9 @@ import { RouterLink, useRoute } from 'vue-router'
 import BaseButton from '../../components/BaseButton.vue'
 import ConfirmDialog from '../../components/ConfirmDialog.vue'
 import FormField from '../../components/FormField.vue'
+import ImageGalleryUpload, {
+  type GalleryDraftItem,
+} from '../../components/ImageGalleryUpload.vue'
 import ImageUpload from '../../components/ImageUpload.vue'
 import TableState from '../../components/TableState.vue'
 import { notify } from '../../admin/feedback.ts'
@@ -514,7 +526,7 @@ import {
 import { useAuthStore } from '../../stores/auth.ts'
 import {
   bindProductImage,
-  bindWindowImage,
+  bindWindowImages,
   createCategory,
   createProduct,
   disableCategory,
@@ -563,6 +575,9 @@ const canWriteCatalog = computed(() =>
   roleCanAccess(auth.profile?.roleCode, CATALOG_WRITE_ALLOWED_ROLES),
 )
 
+/** 档口图库上限，与后端 WindowImagesRequest 的 @Size(max = 5) 保持一致。 */
+const MAX_WINDOW_IMAGES = 5
+
 /** 从路由解析档口 ID；非正整数视为无效地址，页面给出可恢复提示。 */
 const routeWindowId = computed(() => {
   const value = Number(route.params.windowId)
@@ -601,12 +616,12 @@ const editingCategory = ref<ProductCategoryAdmin | null>(null)
 const editingProduct = ref<ProductAdmin | null>(null)
 /** 菜品表单中待上传的新图片，只有编辑已有菜品时提交才会触发替换。 */
 const productImageFile = ref<File | null>(null)
-/** 档口图片区选中的待上传文件。 */
-const windowImageFile = ref<File | null>(null)
-/** 档口图片上传/绑定进行中。 */
-const windowImageBusy = ref(false)
-/** 档口图片区错误文案。 */
-const windowImageError = ref('')
+/** 档口图库的有序草稿：已有图片与待上传文件混排，保存时整体替换。 */
+const galleryItems = ref<GalleryDraftItem[]>([])
+/** 图库上传/绑定进行中。 */
+const galleryBusy = ref(false)
+/** 图库区错误文案。 */
+const galleryError = ref('')
 /** 菜品图片上传/绑定进行中。 */
 const imageBusy = ref(false)
 const confirmOpen = ref(false)
@@ -700,6 +715,8 @@ async function loadRecords(): Promise<void> {
   windowInfo.value = null
   categories.value = []
   products.value = []
+  galleryItems.value = []
+  galleryError.value = ''
   if (!currentWindowId) {
     loadError.value = '档口地址无效，请从档口列表重新进入。'
     loading.value = false
@@ -721,6 +738,7 @@ async function loadRecords(): Promise<void> {
     windowInfo.value = selectedWindow
     categories.value = categoryRows
     products.value = productRows
+    galleryItems.value = buildGalleryItems(selectedWindow)
   } catch (error) {
     if (currentSequence !== loadSequence) return
     loadError.value = errorMessage(error, '菜单数据加载失败，请重试。')
@@ -737,8 +755,8 @@ async function loadRecords(): Promise<void> {
  * 同时关闭编辑对话框并丢弃上一个档口的待确认动作，避免误操作新档口。
  */
 function resetWindowScopedState(): void {
-  windowImageFile.value = null
-  windowImageError.value = ''
+  galleryItems.value = []
+  galleryError.value = ''
   productImageFile.value = null
   editingCategory.value = null
   editingProduct.value = null
@@ -984,50 +1002,133 @@ async function replaceProductImage(
 }
 
 /** 上传并绑定档口图片，绑定失败时清理新上传文件并保留当前图片。 */
-async function saveWindowImage(): Promise<void> {
-  const file = windowImageFile.value
+async function saveGallery(): Promise<void> {
+  if (galleryBusy.value) return
   const windowId = routeWindowId.value
-  if (!file || !windowId) return
-  windowImageBusy.value = true
-  windowImageError.value = ''
-  let fileKey: string | null = null
+  if (!windowId) return
+  // 只有地址、没有文件键的旧格式条目无法参与整体替换，必须先移出重新添加。
+  if (galleryItems.value.some((item) => !item.fileKey && !item.file)) {
+    galleryError.value = '这张图片是旧格式封面，无法直接保存；请先移出，再重新添加图片后保存。'
+    return
+  }
+
+  galleryBusy.value = true
+  galleryError.value = ''
+  /** 本次新上传、尚未确认绑定的文件键；失败时按需清理。 */
+  const uploadedKeys: string[] = []
   try {
-    const upload = await uploadManagedImage(file, 'WINDOW_IMAGE', windowId)
-    fileKey = upload.fileKey
-    windowInfo.value = await bindWindowImage(windowId, upload.fileKey)
-    windowImageFile.value = null
-    notify('档口图片已更新。')
+    const keys: string[] = []
+    for (const item of galleryItems.value) {
+      if (item.fileKey) {
+        keys.push(item.fileKey)
+        continue
+      }
+      if (!item.file) continue
+      const upload = await uploadManagedImage(item.file, 'WINDOW_IMAGE', windowId)
+      uploadedKeys.push(upload.fileKey)
+      keys.push(upload.fileKey)
+    }
+
+    const updated = await bindWindowImages(windowId, keys)
+    if (routeWindowId.value === windowId) {
+      windowInfo.value = updated
+      galleryItems.value = buildGalleryItems(updated)
+    }
+    notify(keys.length === 0 ? '档口图片已清空。' : '档口图片已更新。')
   } catch (error) {
-    // 写请求超时或服务端异常时，重新读取档口判断绑定是否已经提交。
-    if (fileKey && isAmbiguousBindFailure(error)) {
-      const bindingState = await reconcileWindowImageBinding(windowId, fileKey)
+    // 写请求超时或服务端异常时，重新读取档口判断绑定是否已经提交；
+    // 结果未知时绝不删除可能已被引用的文件。
+    if (uploadedKeys.length > 0 && isAmbiguousBindFailure(error)) {
+      const bindingState = await reconcileGalleryBinding(windowId, uploadedKeys)
       if (bindingState === 'bound') {
-        windowImageFile.value = null
         notify('档口图片已更新，已通过重新读取确认。')
         return
       }
       if (bindingState === 'unknown') {
-        // 不确定是否已绑定时不删除文件，也清空本地选择以免再次重复上传。
-        windowImageFile.value = null
-        windowImageError.value =
-          '图片绑定结果暂时无法确认，本次上传文件已保留以避免误删。请刷新页面确认图片状态后再操作。'
+        galleryError.value =
+          '图片保存结果暂时无法确认，本次上传文件已保留以避免误删。请刷新页面确认图片状态后再操作。'
         return
       }
     }
-
-    let cleanupMessage = ''
-    if (fileKey) {
-      try {
-        await deleteManagedFile(fileKey)
-        cleanupMessage = ' 未绑定的上传文件已清理。'
-      } catch {
-        cleanupMessage = ' 自动清理上传文件失败，请联系管理员检查。'
-      }
-    }
-    windowImageError.value = errorMessage(error, '档口图片上传或绑定失败。') + cleanupMessage
+    galleryError.value =
+      errorMessage(error, '档口图片保存失败，请稍后重试。') +
+      (await cleanupUploadedFiles(uploadedKeys))
   } finally {
-    windowImageBusy.value = false
+    galleryBusy.value = false
   }
+}
+
+/**
+ * 由档口资料还原图库草稿。
+ *
+ * 服务端按文件键顺序返回展示地址，这里只做同下标配对，不重排也不补默认图：
+ * 顺序就是学生端展示顺序，第一张是封面。
+ */
+function buildGalleryItems(window: WindowAdmin): GalleryDraftItem[] {
+  const keys = window.imageFileKeys ?? []
+  const urls = window.imageUrls ?? []
+  const items: GalleryDraftItem[] = []
+  for (let index = 0; index < keys.length; index += 1) {
+    const url = urls[index] ?? ''
+    const fileKey = keys[index]
+    if (!url || !fileKey) continue
+    items.push({ id: 'saved-' + fileKey, fileKey, url: contentUrl(url), file: null })
+  }
+  // 兼容只有封面地址、没有文件键的老数据：仍然展示，但保存前要求重新上传。
+  if (items.length === 0 && window.imageUrl) {
+    items.push({
+      id: 'legacy-cover',
+      fileKey: null,
+      url: contentUrl(window.imageUrl),
+      file: null,
+    })
+  }
+  return items
+}
+
+/** 图库是否有未保存改动：新增文件、顺序变化、增删条目都算。 */
+const galleryDirty = computed(() => {
+  const current = galleryItems.value
+  if (current.some((item) => item.file !== null)) return true
+  const savedKeys = windowInfo.value?.imageFileKeys ?? []
+  if (current.length !== savedKeys.length) return true
+  return current.some((item, index) => item.fileKey !== savedKeys[index])
+})
+
+/** 重新读取档口，确认本次上传的文件键是否已经写入图库。 */
+async function reconcileGalleryBinding(
+  windowId: number,
+  uploadedKeys: string[],
+): Promise<'bound' | 'not-bound' | 'unknown'> {
+  try {
+    const refreshedWindows = await listWindows()
+    const window = refreshedWindows.find((item) => item.windowId === windowId)
+    if (!window) return 'not-bound'
+    if (routeWindowId.value === windowId) {
+      windowInfo.value = window
+      galleryItems.value = buildGalleryItems(window)
+    }
+    const saved = new Set(window.imageFileKeys ?? [])
+    return uploadedKeys.every((key) => saved.has(key)) ? 'bound' : 'not-bound'
+  } catch {
+    return 'unknown'
+  }
+}
+
+/** 逐个逻辑删除本次未绑定的上传文件，返回可拼接的中文说明。 */
+async function cleanupUploadedFiles(keys: string[]): Promise<string> {
+  if (keys.length === 0) return ''
+  let failed = 0
+  for (const key of keys) {
+    try {
+      await deleteManagedFile(key)
+    } catch {
+      failed += 1
+    }
+  }
+  return failed === 0
+    ? ' 本次未绑定的上传文件已清理。'
+    : ` 有 ${failed} 个未绑定文件清理失败，请联系管理员检查。`
 }
 
 /** 判断绑定失败是否可能发生在服务端提交之后，避免把超时误当成确定失败。 */
@@ -1052,22 +1153,6 @@ async function reconcileProductImageBinding(
     const product = refreshedProducts.find((item) => item.productId === productId)
     if (!product) return 'not-bound'
     return imageUrlUsesFileKey(product.imageUrl, fileKey) ? 'bound' : 'not-bound'
-  } catch {
-    return 'unknown'
-  }
-}
-
-/** 重新读取当前档口，确认图片绑定是否已经提交。 */
-async function reconcileWindowImageBinding(
-  windowId: number,
-  fileKey: string,
-): Promise<'bound' | 'not-bound' | 'unknown'> {
-  try {
-    const refreshedWindows = await listWindows()
-    const window = refreshedWindows.find((item) => item.windowId === windowId)
-    if (routeWindowId.value === windowId && window) windowInfo.value = window
-    if (!window) return 'not-bound'
-    return imageUrlUsesFileKey(window.imageUrl, fileKey) ? 'bound' : 'not-bound'
   } catch {
     return 'unknown'
   }

@@ -173,37 +173,8 @@ onBeforeUnmount(() => {
 }
 
 .ops-file-picker {
+  /* 按钮外观由公共 .ops-file-picker 提供，这里只保留本组件需要的定位上下文。 */
   position: relative;
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  padding: 0 10px;
-  border: 1px solid var(--ops-border);
-  border-radius: var(--ops-radius-control);
-  color: var(--ops-ink);
-  background: var(--ops-surface);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.ops-file-picker:hover {
-  border-color: var(--ops-primary);
-  color: var(--ops-primary);
-}
-
-.ops-file-picker:focus-within {
-  outline: 2px solid var(--ops-primary);
-  outline-offset: 2px;
-}
-
-.ops-file-picker__input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .ops-image-upload__hint,

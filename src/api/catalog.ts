@@ -11,7 +11,16 @@ export interface WindowAdmin {
   description: string | null
   sortOrder: number
   location: string | null
+  /** 封面地址，等于 imageUrls 的第一张；没有图片时为 null。 */
   imageUrl: string | null
+  /**
+   * 图库文件键，最多 5 个，与 imageUrls 一一对应，第一张为封面。
+   *
+   * 保存图库时只能回填文件键，不能把展示地址回填给写接口——服务端按文件键校验归属。
+   */
+  imageFileKeys: string[] | null
+  /** 与文件键一一对应的展示地址；老数据可能为 null。 */
+  imageUrls: string[] | null
   status: number
   isOpen: number
   createdAt: string | null
@@ -178,11 +187,23 @@ export function takeProductOffSale(productId: number): Promise<null> {
   })
 }
 
-/** 将已有受控上传文件绑定为档口图片。 */
+/** 将已有受控上传文件绑定为档口封面；其余图片保留，仍受最多 5 张约束。 */
 export function bindWindowImage(windowId: number, fileKey: string): Promise<WindowAdmin> {
   return apiRequest<WindowAdmin>('/products/admin/windows/' + windowId + '/image', {
     method: 'PUT',
     body: { fileKey },
+  })
+}
+
+/**
+ * 完整替换档口图库：数组顺序即展示顺序，第一张为封面，最多 5 张。
+ *
+ * 传空数组表示清空图库；服务端会校验每个文件键都由当前操作者上传。
+ */
+export function bindWindowImages(windowId: number, fileKeys: string[]): Promise<WindowAdmin> {
+  return apiRequest<WindowAdmin>('/products/admin/windows/' + windowId + '/images', {
+    method: 'PUT',
+    body: { fileKeys },
   })
 }
 
