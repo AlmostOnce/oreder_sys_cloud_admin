@@ -1,4 +1,5 @@
 import { apiRequest, fetchCursorPage, type CursorPage } from './http.ts'
+import type { OrderItemLine } from './order-admin.ts'
 
 /**
  * 订单模块的管理端契约。
@@ -7,11 +8,17 @@ import { apiRequest, fetchCursorPage, type CursorPage } from './http.ts'
  * 边界：角色与数据范围仍由订单服务校验；这里不缓存令牌，也不推导权限。
  */
 
-/** 核销成功后的订单摘要，与后端 OrderStatusVO 对齐。 */
+/** 核销成功后的交付清单，与后端 PickupVerifyVO 对齐。 */
 export interface PickupVerifyResult {
   orderId: number
+  /** 订单编号，供交付时与学生核对。 */
+  orderNo: string
   /** 变更后的订单状态中文名称，当前固定为“已完成”。 */
   status: string
+  /** 本次应交付总份数，已批准退款的份数不计入。 */
+  totalQuantity: number
+  /** 菜品快照；历史订单可能缺明细，此时为空数组。 */
+  items: OrderItemLine[]
 }
 
 /**

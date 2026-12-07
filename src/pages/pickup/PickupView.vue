@@ -54,8 +54,20 @@
             </svg>
           </span>
           <div>
-            <h2>订单 {{ result.orderId }} 已更新为{{ result.status }}</h2>
-            <p>交付餐品后可继续核销下一单。</p>
+            <h2>{{ result.orderNo || `订单 ${result.orderId}` }} 已更新为{{ result.status }}</h2>
+            <p>本次应交付 {{ result.totalQuantity }} 份，交付后可继续核销下一单。</p>
+            <ul v-if="result.items?.length" class="pickup-items">
+              <li v-for="line in result.items" :key="line.itemId" class="pickup-items__line">
+                <span>
+                  {{ line.productName || '菜品' }}
+                  <span v-if="line.specificationText" class="pickup-items__spec"
+                    >（{{ line.specificationText }}）</span
+                  >
+                </span>
+                <span class="pickup-items__qty">× {{ line.fulfillableQuantity }}</span>
+              </li>
+            </ul>
+            <p v-else class="pickup-items__empty">历史订单没有菜品明细，请按订单号核对。</p>
           </div>
         </div>
         <BaseButton variant="neutral" @click="startNext">继续核销</BaseButton>
@@ -85,7 +97,7 @@ import ConfirmDialog from '../../components/ConfirmDialog.vue'
 /**
  * 取餐核销页。
  *
- * 职责：校验六位数字取餐码，二次确认后调用订单服务核销，并展示订单摘要。
+ * 职责：校验六位数字取餐码，二次确认后调用订单服务核销，并展示订单号与交付菜品明细。
  * 权限：仅档口负责人与餐厅经理可进入；具体窗口范围由订单服务校验，
  * 前端不根据角色推断可核销的订单。
  * 边界：核销不可撤销，因此必须经过确认对话框；请求期间禁止重复提交。
@@ -134,7 +146,7 @@ async function confirmVerify(): Promise<void> {
   try {
     result.value = await verifyPickup(code.value)
     confirmOpen.value = false
-    notify(`订单 ${result.value.orderId} 已核销。`)
+    notify(`${result.value.orderNo || `订单 ${result.value.orderId}`} 已核销，共 ${result.value.totalQuantity} 份。`)
   } catch (error) {
     confirmError.value = describeApiError(error, '核销失败，请稍后重试。', {
       forbidden: '当前账号没有核销此窗口订单的权限。',
@@ -357,6 +369,42 @@ function startNext(): void {
   margin: 2px 0 0;
   color: var(--ops-ink-secondary);
   font-size: 12.5px;
+}
+
+/* 交付清单：菜名与份数一行一对，份数靠右对齐，扫读时不会串行。 */
+.pickup-items {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border: 1px solid var(--ops-border-soft);
+  border-radius: var(--ops-radius-control);
+  background: var(--ops-glass);
+  list-style: none;
+}
+
+.pickup-items__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 0;
+  color: var(--ops-ink);
+  font-size: 12.5px;
+}
+
+.pickup-items__spec {
+  color: var(--ops-muted);
+}
+
+.pickup-items__qty {
+  color: var(--ops-ink-secondary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pickup-items__empty {
+  margin-top: 6px;
+  color: var(--ops-muted);
 }
 
 @media (max-width: 640px) {
