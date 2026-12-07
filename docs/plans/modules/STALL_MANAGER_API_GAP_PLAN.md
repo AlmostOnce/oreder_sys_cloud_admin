@@ -52,6 +52,8 @@ P1-2（库存）按本文结论本期不做；§5 四项能力缺口仍为独立
 | `GET/PUT /products/admin/products/{id}/specifications` | 菜品规格读写；管理端无入口 |
 | `POST /notifications/socket-ticket` | 推送票据；管理端未接入长连接 |
 
+> 2026-12-07 追加：`PUT /products/admin/windows/{id}/images`（完整替换图库，最多 5 张，第一张为封面）此前只有兼容的单图入口 `/image` 在用，现已由菜单管理页的图库编辑器消费；后端接口本身无需改动。
+
 ---
 
 ## 2. P0 缺口（不补则页面不可用）
