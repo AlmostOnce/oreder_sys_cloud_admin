@@ -1,6 +1,6 @@
 # 餐厅经理菜单权限收口方案（只读 + 紧急下架）
 
-> 状态：方案已定，待实施（2026-12-07 决策，方案 B）
+> 状态：**已实施**（2026-12-07，方案 B）；后端 `f1553dd`、前端 `a8e7dc6`，四份关联文档已同步
 > 涉及仓库：`order_system_cloud`（product-service）、`oreder_sys_cloud_admin`
 > 关联文档：`ADMIN_ROLE_STALL_MANAGER.md` §1.3 / §4.5、`ADMIN_ROLE_GENERAL_MANAGER.md` §5、
 > `ADMIN_ROLE_PAGE_PLAN.md` 第四章矩阵、`order_system_cloud/docs/services/file/FILE_MEDIA_INTEGRATION.md`
@@ -272,13 +272,10 @@ export const CATALOG_WRITE_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER
 
 ## 7. 实施顺序与提交拆分
 
-1. **后端**：拆 `ProductAdministrationController` / `ProductImageController` / `ProductSpecificationController` 注解 → 改 `ProductAdministrationControllerTest` → 离线编译与单测。
-   提交：`商品权限：餐厅经理菜单写权限收口为只读与下架`
-2. **前端**：新增 `CATALOG_WRITE_ALLOWED_ROLES` → `WindowCatalogView` 只读态与守卫 → 空状态文案。
-   提交：`菜单管理：餐厅经理只读视图与单品下架入口`
-3. **文档**：同步 §5.1 四份文档。
-   提交：`文档：同步餐厅经理菜单边界`
-4. **联调**：分别用店主、经理、总经理账号走一遍 §6。
+1. **后端**（已提交 `f1553dd`）：拆三个 Controller 注解 → 改 `ProductAdministrationControllerTest` → 离线编译与单测（23 例通过）。
+2. **前端**（已提交 `a8e7dc6`）：新增 `CATALOG_WRITE_ALLOWED_ROLES` → `WindowCatalogView` 只读态与守卫 → 空状态文案 → 权限矩阵测试（65 例通过）。
+3. **文档**（本次提交）：同步 §5.1 四份文档，并把本方案状态改为已实施。
+4. **联调**（待做）：分别用店主、经理、总经理账号走一遍 §6。
 
 ---
 
