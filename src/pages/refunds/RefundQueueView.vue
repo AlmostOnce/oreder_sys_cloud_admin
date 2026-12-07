@@ -423,7 +423,12 @@ async function submitDecision(): Promise<void> {
     records.value = records.value.filter((record) => record.refundId !== refundId)
     decisionDialog.value?.close()
     selected.value = null
-    notify(approve.value ? '退款已批准，资金处理由支付服务继续完成。' : '退款申请已拒绝。')
+    // 拒绝不是终点：学生可以把 REJECTED 升级为 APPEALED，之后由餐厅经理或总经理裁决。
+    notify(
+      approve.value
+        ? '退款已批准（待执行），资金处理由支付服务继续完成。'
+        : '退款申请已拒绝，学生可请求餐厅经理介入。',
+    )
     window.dispatchEvent(new Event('admin-todo-changed'))
   } catch (error) {
     decisionError.value = describeApiError(error, '审批提交失败，请稍后重试。', {
