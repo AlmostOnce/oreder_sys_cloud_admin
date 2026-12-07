@@ -60,12 +60,19 @@ export interface RefundRecord {
  *
  * 档口负责人只返回 PENDING；餐厅经理返回 APPEALED（学生升级的争议）；
  * 总经理可查看全平台 APPEALED。游标分页，单页最多 20 条。
+ *
+ * 除持全平台范围的总经理外，`windowId` 必填：服务端拒绝在没有店铺的情况下
+ * 返回队列（400「请选择权限范围内的店铺」），因此页面必须先选定档口。
+ *
+ * @param windowId 档口主键；总经理查看全部时传 null
+ * @param cursor   上一页最后一条的游标
  */
 export function listManagedRefunds(
+  windowId: number | null,
   cursor?: string | null,
   signal?: AbortSignal,
 ): Promise<CursorPage<RefundRecord>> {
-  return fetchCursorPage<RefundRecord>('/orders/refunds/manage', { cursor }, signal)
+  return fetchCursorPage<RefundRecord>('/orders/refunds/manage', { windowId, cursor }, signal)
 }
 
 /** 退款审批命令；拒绝时后端会忽略 restock。 */

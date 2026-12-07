@@ -4,18 +4,56 @@
       <div>
         <h1 id="page-title">退款审批</h1>
       </div>
-      <BaseButton variant="neutral" :loading="loading" :disabled="loading" @click="reload">
+      <BaseButton
+        variant="neutral"
+        :loading="loading"
+        :disabled="loading || !hasWindowSelection"
+        @click="reload"
+      >
         刷新队列
       </BaseButton>
     </section>
 
     <section class="ops-panel ops-list-panel" aria-label="退款队列">
-      <div class="ops-list-toolbar">
-        <span class="refund-queue-caption">每页最多 20 条</span>
+      <!--
+        筛选条沿用公共 .ops-list-toolbar：左筛选、右计数。
+        档口选择是必需的：服务端对非全平台范围的账号要求 windowId，
+        不传会直接 400「请选择权限范围内的店铺」，页面必须先选定档口再查队列。
+      -->
+      <div class="ops-list-toolbar refund-toolbar">
+        <div class="refund-toolbar__filters">
+          <label class="refund-filter">
+            <span>档口</span>
+            <el-select
+              v-model="selectedWindowId"
+              class="refund-filter__select"
+              :disabled="windowsLoading"
+              @change="onWindowChange"
+            >
+              <el-option :value="0" :label="isGeneralManager ? '全部档口' : '请选择档口'" />
+              <el-option
+                v-for="window in windows"
+                :key="window.windowId"
+                :value="window.windowId"
+                :label="`${window.windowName}${window.status === 0 ? '（已停用）' : ''}`"
+              />
+            </el-select>
+          </label>
+          <span class="refund-queue-caption">每页最多 20 条</span>
+        </div>
         <span class="ops-list-count">已加载 {{ records.length }} 条</span>
       </div>
 
+      <p v-if="windowsError" class="ops-inline-note" role="alert">{{ windowsError }}</p>
+      <p
+        v-else-if="!hasWindowSelection && !windowsLoading"
+        class="ops-inline-note"
+      >
+        当前账号没有可管理的档口，无法查看退款队列。
+      </p>
+
       <TableState
+        v-if="hasWindowSelection"
         :loading="loading"
         :error="loadError"
         :empty="records.length === 0"
@@ -153,6 +191,8 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { describeApiError } from '../../api/http.ts'
+import { listWindows } from '../../api/catalog.ts'
+import { listBrowseWindows } from '../../api/reviews.ts'
 import {
   decideRefund,
   listManagedRefunds,
@@ -166,6 +206,17 @@ import TableState from '../../components/TableState.vue'
 import { useAuthStore } from '../../stores/auth.ts'
 
 /**
+ * 档口筛选选项。
+ *
+ * 两个来源字段不同：管理端窗口接口带启停状态，顾客侧摘要没有，统一成筛选需要的最小集合。
+ */
+interface RefundWindowOption {
+  windowId: number
+  windowName: string
+  status: number
+}
+
+/**
  * 退款审批页。
  *
  * 职责：展示当前账号可处理的退款队列，提交同意/拒绝决定并记录审批说明。
@@ -173,10 +224,19 @@ import { useAuthStore } from '../../stores/auth.ts'
  * 后端按角色与窗口范围裁剪数据，前端不自行放行。
  * 边界：审批不可撤销且涉及资金，提交前必须二次确认；请求期间禁止重复提交。
  * 分页：沿用后端主键倒序游标，不伪造总数或页码。
+ * 档口：非全平台范围的账号必须带 windowId，页面先选档口再查队列。
  */
 const auth = useAuthStore()
+/** 总经理持平台范围，可跨档口查看争议，因此允许「全部档口」。 */
+const isGeneralManager = computed(() => auth.profile?.roleCode === 'GENERAL_MANAGER')
 /** 当前已加载的退款记录，切换筛选或刷新时整体替换。 */
 const records = ref<RefundRecord[]>([])
+/** 档口筛选选项；档口负责人通常只有一项。 */
+const windows = ref<RefundWindowOption[]>([])
+const windowsLoading = ref(false)
+const windowsError = ref('')
+/** 选中的档口；0 表示未选择（总经理的 0 表示全部档口）。 */
+const selectedWindowId = ref(0)
 /** 下一页游标；null 表示没有更多数据。 */
 const nextCursor = ref<string | null>(null)
 /** 后端是否还有下一页。 */
@@ -204,22 +264,94 @@ const emptyDescription = computed(() =>
     : '学生升级为争议后会出现在这里。',
 )
 
+/**
+ * 是否已经具备查询条件：总经理可看全部，其余角色必须先选中档口。
+ */
+const hasWindowSelection = computed(
+  () => isGeneralManager.value || selectedWindowId.value > 0,
+)
+
 onMounted(() => {
-  void reload()
+  void bootstrap()
 })
+
+/** 先取档口，再按默认选中项拉第一页；避免带着空 windowId 打出一次必失败请求。 */
+async function bootstrap(): Promise<void> {
+  await loadWindows()
+  if (hasWindowSelection.value) await reload()
+}
+
+/**
+ * 读取可选档口。
+ *
+ * 档口负责人与餐厅经理走管理端窗口接口，服务端按管理范围裁剪并包含已停用档口；
+ * 总经理没有该接口的访问权，改用顾客侧启用档口列表。
+ */
+async function loadWindows(): Promise<void> {
+  windowsLoading.value = true
+  windowsError.value = ''
+  try {
+    if (isGeneralManager.value) {
+      windows.value = (await listBrowseWindows()).map((window) => ({
+        windowId: window.windowId,
+        windowName: window.windowName,
+        status: 1,
+      }))
+      return
+    }
+    windows.value = (await listWindows()).map((window) => ({
+      windowId: window.windowId,
+      windowName: window.windowName,
+      status: window.status,
+    }))
+    const firstWindow = windows.value[0]
+    if (firstWindow && selectedWindowId.value === 0) {
+      selectedWindowId.value = firstWindow.windowId
+    }
+  } catch (error) {
+    windows.value = []
+    windowsError.value = describeApiError(error, '档口列表加载失败，请稍后重试。', {
+      forbidden: '当前账号没有读取档口列表的权限。',
+    })
+  } finally {
+    windowsLoading.value = false
+  }
+}
+
+/** 当前查询用的档口：总经理的 0 表示不限档口，其余角色必须给出具体档口。 */
+function currentWindowId(): number | null {
+  return selectedWindowId.value > 0 ? selectedWindowId.value : null
+}
+
+/** 切换档口后旧游标与旧记录都失效，必须从第一页重来。 */
+function onWindowChange(): void {
+  records.value = []
+  nextCursor.value = null
+  hasMore.value = false
+  void reload()
+}
 
 /** 重新拉取第一页；刷新时保留列表直到新数据返回，避免整页闪烁。 */
 async function reload(): Promise<void> {
   if (loading.value) return
+  if (!hasWindowSelection.value) {
+    records.value = []
+    nextCursor.value = null
+    hasMore.value = false
+    return
+  }
   loading.value = true
   loadError.value = ''
   try {
-    const page = await listManagedRefunds(null)
+    const page = await listManagedRefunds(currentWindowId())
     records.value = page.items
     nextCursor.value = page.nextCursor
     hasMore.value = page.hasMore
   } catch (error) {
-    loadError.value = describeApiError(error, '退款队列加载失败，请稍后重试。')
+    loadError.value = describeApiError(error, '退款队列加载失败，请稍后重试。', {
+      forbidden: '当前账号没有查看该档口退款的权限。',
+      notFound: '档口不存在或不在当前账号的管理范围内。',
+    })
   } finally {
     loading.value = false
   }
@@ -230,7 +362,7 @@ async function loadMore(): Promise<void> {
   if (loadingMore.value || !nextCursor.value) return
   loadingMore.value = true
   try {
-    const page = await listManagedRefunds(nextCursor.value)
+    const page = await listManagedRefunds(currentWindowId(), nextCursor.value)
     const known = new Set(records.value.map((record) => record.refundId))
     records.value = [
       ...records.value,
@@ -357,6 +489,44 @@ function formatTime(value: string): string {
  * 4. 审批结果改成两张可选卡片，选中态用主色描边 + 蜂蜜金软底。
  * 所有颜色、圆角、阴影、时长引用 --ops-* 令牌，页面内不写死新的十六进制色值。
  */
+/* 筛选条允许换行：档口名很长时只让筛选组内部换行，右侧计数仍贴在行尾。 */
+.refund-toolbar {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+
+.refund-toolbar__filters {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.refund-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ops-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 标签列不参与收缩，窄容器下不会把「档口」压成两行。 */
+.refund-filter > span {
+  flex: 0 0 auto;
+}
+
+/* 下拉固定宽度，容纳「名称 +（已停用）」；窄屏媒体查询里再放开到整行。 */
+.refund-filter .refund-filter__select {
+  width: 240px;
+}
+
+/* 与订单工作台的筛选下拉同高，两页来回切换时基线不跳。 */
+.refund-filter .refund-filter__select :deep(.el-select__wrapper) {
+  min-height: 36px;
+}
+
 .refund-queue-caption {
   color: var(--ops-muted);
   font-size: 12px;
@@ -518,6 +688,21 @@ function formatTime(value: string): string {
 @media (max-width: 900px) {
   .refund-reason {
     max-width: 180px;
+  }
+}
+
+@media (max-width: 760px) {
+  .refund-toolbar__filters {
+    width: 100%;
+  }
+
+  /* 窄屏筛选项占满一行：标签在左、下拉吃掉剩余宽度，不会只露出半个档口名。 */
+  .refund-filter {
+    flex: 1 1 100%;
+  }
+
+  .refund-filter .refund-filter__select {
+    width: 100%;
   }
 }
 
