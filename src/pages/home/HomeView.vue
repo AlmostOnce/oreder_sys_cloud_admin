@@ -167,7 +167,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { navigationGroupsForRole, primaryTasksForRole } from '../../admin/permissions.ts'
 import {
@@ -223,8 +223,18 @@ const todoError = ref('')
 const loading = ref(false)
 const loadError = ref('')
 
+/** 实时通知只刷新待办计数，不重拉经营指标，避免新订单把整块看板闪成骨架。 */
+function onTodoChanged(): void {
+  void loadTodos()
+}
+
 onMounted(() => {
   void loadDashboard()
+  window.addEventListener('admin-todo-changed', onTodoChanged)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('admin-todo-changed', onTodoChanged)
 })
 
 /** 按当前角色加载对应数据；重新加载时先清空旧结果，避免两套口径混用。 */
@@ -262,6 +272,7 @@ async function loadDashboard(): Promise<void> {
 async function loadTodos(): Promise<void> {
   const role = auth.profile?.roleCode
   const failed: string[] = []
+  todoError.value = ''
   if (role === 'STALL_MANAGER' || role === 'RESTAURANT_MANAGER') {
     try {
       orderTodo.value = await fetchOrderQueueSummary()

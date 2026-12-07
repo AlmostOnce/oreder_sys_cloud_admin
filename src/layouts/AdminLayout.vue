@@ -355,6 +355,7 @@ import {
   type NotificationItem,
 } from '../api/notifications.ts'
 import { roleLabel } from '../auth/policy.ts'
+import { createNotificationSocketClient } from '../realtime/notificationSocket.ts'
 import { useAuthStore } from '../stores/auth.ts'
 import BaseButton from '../components/BaseButton.vue'
 import NotificationPreferenceDialog from '../components/NotificationPreferenceDialog.vue'
@@ -370,6 +371,20 @@ import NotificationPreferenceDialog from '../components/NotificationPreferenceDi
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+
+/**
+ * 当前账号的共享通知连接。
+ *
+ * <p>服务端推送的 notification.changed 只代表「通知集合有变化」：这里转成两个
+ * 页面事件，一个刷新未读与最近消息，一个刷新订单/退款待办。具体数据仍由各页面
+ * 通过 HTTP 读取，WebSocket 断开不会影响主流程。</p>
+ */
+const notificationSocket = createNotificationSocketClient({
+  onChanged: () => {
+    window.dispatchEvent(new CustomEvent('admin-notification-pushed'))
+    window.dispatchEvent(new CustomEvent('admin-todo-changed'))
+  },
+})
 /** 移动端侧栏是否展开；桌面端常驻显示，不读取该状态。 */
 const navigationOpen = ref(false)
 /** 顶栏账号下拉是否展开，切换路由时自动收起。 */
@@ -682,7 +697,10 @@ onMounted(() => {
   void loadUnreadCount()
   void loadReportPending()
   void loadTodoPending()
+  // 登录态恢复后才有 userUuid；没有账号时 start 会立即清理连接。
+  notificationSocket.start(auth.profile?.userUuid ?? '')
   window.addEventListener('admin-notifications-changed', onNotificationsChanged)
+  window.addEventListener('admin-notification-pushed', onNotificationsChanged)
   window.addEventListener('admin-report-summary-changed', onReportSummaryChanged)
   window.addEventListener('admin-todo-changed', onTodoSummaryChanged)
   document.addEventListener('fullscreenchange', syncFullscreenState)
@@ -690,7 +708,9 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  notificationSocket.stop(true)
   window.removeEventListener('admin-notifications-changed', onNotificationsChanged)
+  window.removeEventListener('admin-notification-pushed', onNotificationsChanged)
   window.removeEventListener('admin-report-summary-changed', onReportSummaryChanged)
   window.removeEventListener('admin-todo-changed', onTodoSummaryChanged)
   document.removeEventListener('fullscreenchange', syncFullscreenState)
@@ -754,6 +774,20 @@ watch(
   () => {
     void loadReportPending()
     void loadTodoPending()
+  },
+)
+
+/**
+ * 账号切换后重建连接。
+ *
+ * 旧连接绑定的是上一个账号的票据与身份，不能继续复用；注销后 userUuid 变为空，
+ * 这里立即停止重连并清空账号归属。
+ */
+watch(
+  () => auth.profile?.userUuid,
+  (userUuid) => {
+    if (userUuid) notificationSocket.start(userUuid)
+    else notificationSocket.stop(true)
   },
 )
 

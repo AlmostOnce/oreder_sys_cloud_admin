@@ -10,6 +10,7 @@ import {
   fetchUnreadNotificationCount,
   listNotifications,
   markNotificationRead,
+  requestNotificationSocketTicket,
   updateNotificationPreference,
 } from '../notifications.ts'
 
@@ -31,6 +32,19 @@ describe('notifications api', () => {
     request.mockResolvedValue(3)
     await expect(fetchUnreadNotificationCount()).resolves.toBe(3)
     expect(request).toHaveBeenCalledWith('/notifications/unread-count', { signal: undefined })
+  })
+
+  it('申请 WebSocket 票据走 POST 且不携带长期令牌', async () => {
+    request.mockResolvedValue({ ticket: 'ticket-value', expiresInSeconds: 30 })
+    await expect(requestNotificationSocketTicket()).resolves.toEqual({
+      ticket: 'ticket-value',
+      expiresInSeconds: 30,
+    })
+    expect(request).toHaveBeenCalledWith('/notifications/socket-ticket', {
+      method: 'POST',
+      body: {},
+      signal: undefined,
+    })
   })
 
   it('标记已读只提交消息标识', async () => {

@@ -18,8 +18,8 @@
 
       <p v-if="loading" class="preference-state">正在读取通知设置…</p>
 
-      <ul v-else-if="items.length > 0" class="preference-list">
-        <li v-for="item in items" :key="item.category" class="preference-row">
+      <ul v-else-if="visibleItems.length > 0" class="preference-list">
+        <li v-for="item in visibleItems" :key="item.category" class="preference-row">
           <div class="preference-row__copy">
             <span class="preference-row__label">{{ item.label }}</span>
             <span class="preference-row__desc">{{ item.description }}</span>
@@ -50,13 +50,18 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { describeApiError } from '../api/http.ts'
 import {
   fetchNotificationPreferences,
   updateNotificationPreference,
   type NotificationPreference,
 } from '../api/notifications.ts'
+import {
+  MERCHANT_NOTIFICATION_ALLOWED_ROLES,
+  roleCanAccess,
+} from '../admin/permissions.ts'
+import { useAuthStore } from '../stores/auth.ts'
 import BaseButton from './BaseButton.vue'
 
 /**
@@ -67,17 +72,32 @@ import BaseButton from './BaseButton.vue'
  * 输出：保存成功后直接采用服务端返回的完整列表，并通知布局刷新未读角标——
  * 关闭分类会改变未读口径，顶栏数字必须跟着变。
  * 边界：同一时间只允许一个保存请求，防止快速连点导致请求乱序覆盖；
- * 平台治理分类（SYSTEM）不在列表中，服务端不接受关闭。
+ * 平台治理分类（SYSTEM）不在列表中，服务端不接受关闭；MERCHANT 仅对商家角色展示。
  */
 const props = defineProps<{ open: boolean }>()
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
+const auth = useAuthStore()
 const dialogElement = ref<HTMLDialogElement | null>(null)
 const items = ref<NotificationPreference[]>([])
 const loading = ref(false)
 const saving = ref('')
 const error = ref('')
+
+/**
+ * 按当前角色过滤分类。
+ *
+ * 服务端返回所有可配置分类；MERCHANT 只对实际会收到商家待办的店主与餐厅经理
+ * 展示，避免其他角色看到一个永远没有消息的开关。
+ */
+const visibleItems = computed(() =>
+  items.value.filter(
+    (item) =>
+      item.category !== 'MERCHANT' ||
+      roleCanAccess(auth.profile?.roleCode, MERCHANT_NOTIFICATION_ALLOWED_ROLES),
+  ),
+)
 
 /** 把 Vue 可见状态同步到原生模态对话框；每次打开都重新读取，避免展示旧状态。 */
 watch(

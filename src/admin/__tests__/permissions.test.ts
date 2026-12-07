@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   CATALOG_ALLOWED_ROLES,
   CATALOG_WRITE_ALLOWED_ROLES,
+  MERCHANT_NOTIFICATION_ALLOWED_ROLES,
   roleCanAccess,
 } from '../permissions.ts'
 
@@ -23,5 +24,12 @@ describe('菜单权限矩阵', () => {
     expect(roleCanAccess('RESTAURANT_MANAGER', CATALOG_WRITE_ALLOWED_ROLES)).toBe(false)
     expect(roleCanAccess('GENERAL_MANAGER', CATALOG_WRITE_ALLOWED_ROLES)).toBe(false)
     expect(roleCanAccess('SYSTEM_ADMIN', CATALOG_WRITE_ALLOWED_ROLES)).toBe(false)
+  })
+
+  it('商家待办通知开关只展示给实际收件角色', () => {
+    expect(roleCanAccess('STALL_MANAGER', MERCHANT_NOTIFICATION_ALLOWED_ROLES)).toBe(true)
+    expect(roleCanAccess('RESTAURANT_MANAGER', MERCHANT_NOTIFICATION_ALLOWED_ROLES)).toBe(true)
+    expect(roleCanAccess('GENERAL_MANAGER', MERCHANT_NOTIFICATION_ALLOWED_ROLES)).toBe(false)
+    expect(roleCanAccess('SYSTEM_ADMIN', MERCHANT_NOTIFICATION_ALLOWED_ROLES)).toBe(false)
   })
 })

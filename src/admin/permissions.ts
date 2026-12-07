@@ -377,6 +377,17 @@ export const CATALOG_ALLOWED_ROLES = WINDOW_ALLOWED_ROLES
  */
 export const CATALOG_WRITE_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER']
 
+/**
+ * 商家待办通知分类的展示范围。
+ *
+ * 订单服务只向档口负责人与餐厅经理投递新单/退款待办；总经理和系统管理员
+ * 不会收到这类站内信，通知设置中也不应出现一个永远没有内容的开关。
+ */
+export const MERCHANT_NOTIFICATION_ALLOWED_ROLES: readonly AdminRole[] = [
+  'STALL_MANAGER',
+  'RESTAURANT_MANAGER',
+]
+
 /** 所有运营人员可以进入首页，具体业务操作由业务服务授权。 */
 export const HOME_ALLOWED_ROLES: readonly AdminRole[] = [
   'STALL_MANAGER',
