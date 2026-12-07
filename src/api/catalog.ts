@@ -4,6 +4,8 @@ import { apiRequest } from './http.ts'
 export interface WindowAdmin {
   windowId: number
   restaurantId: number
+  /** 所属餐厅名称，随档口一起返回；餐厅已删除或名称为空时为 null。 */
+  restaurantName: string | null
   windowCode: string
   windowName: string
   description: string | null

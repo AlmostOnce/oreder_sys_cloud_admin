@@ -108,10 +108,8 @@
                   <span class="ops-table__secondary">{{ item.windowCode }}</span>
                 </th>
                 <td>
-                  <span class="ops-table__primary">{{
-                    restaurants.find((restaurant) => restaurant.restaurantId === item.restaurantId)
-                      ?.restaurantName || '所属餐厅'
-                  }}</span>
+                  <!-- 餐厅名由档口列表直接带回；档口负责人没有餐厅接口权限，不能靠候选列表补。 -->
+                  <span class="ops-table__primary">{{ item.restaurantName || '—' }}</span>
                   <span class="ops-table__secondary">ID {{ item.restaurantId }}</span>
                 </td>
                 <td>
