@@ -13,6 +13,10 @@
       <BaseButton variant="neutral" @click="$router.push({ name: 'windows' })">返回档口</BaseButton>
     </section>
 
+    <p v-if="!canWriteCatalog" class="ops-inline-note" role="status">
+      餐厅经理对菜单只读，可查看菜品并对违规菜品紧急下架；改价、新建与换图请联系档口负责人。
+    </p>
+
     <TableState
       v-if="loading || loadError"
       :loading="loading"
@@ -95,14 +99,16 @@
               菜品分类 <span class="ops-count-mark">{{ categories.length }}</span>
             </h2>
           </div>
-          <BaseButton @click="openCategoryForm()">新建分类</BaseButton>
+          <BaseButton v-if="canWriteCatalog" @click="openCategoryForm()">新建分类</BaseButton>
         </div>
         <TableState
           :loading="false"
           error=""
           :empty="categories.length === 0"
           empty-title="还没有菜品分类"
-          empty-description="创建分类后，可以在菜品表单中选择归属分类。"
+          :empty-description="
+            canWriteCatalog ? '创建分类后，可以在菜品表单中选择归属分类。' : '这个档口还没有菜品分类。'
+          "
         >
           <div class="ops-table-scroll" tabindex="0" aria-label="分类列表，可横向滚动">
             <table class="ops-table">
@@ -129,11 +135,14 @@
                     </span>
                   </td>
                   <td class="ops-table__actions">
-                    <BaseButton variant="quiet" @click="openCategoryForm(category)"
+                    <BaseButton
+                      v-if="canWriteCatalog"
+                      variant="quiet"
+                      @click="openCategoryForm(category)"
                       >编辑</BaseButton
                     >
                     <BaseButton
-                      v-if="category.status === 1"
+                      v-if="canWriteCatalog && category.status === 1"
                       variant="danger"
                       @click="
                         askDeactivate({
@@ -170,14 +179,16 @@
               菜品 <span class="ops-count-mark">{{ products.length }}</span>
             </h2>
           </div>
-          <BaseButton @click="openProductForm()">新建菜品</BaseButton>
+          <BaseButton v-if="canWriteCatalog" @click="openProductForm()">新建菜品</BaseButton>
         </div>
         <TableState
           :loading="false"
           error=""
           :empty="products.length === 0"
           empty-title="这个档口还没有菜品"
-          empty-description="创建菜品后，可继续设置价格、分类和售卖状态。"
+          :empty-description="
+            canWriteCatalog ? '创建菜品后，可继续设置价格、分类和售卖状态。' : '这个档口暂时没有菜品。'
+          "
         >
           <div class="ops-table-scroll" tabindex="0" aria-label="菜品列表，可横向滚动">
             <table class="ops-table">
@@ -227,7 +238,12 @@
                     </span>
                   </td>
                   <td class="ops-table__actions">
-                    <BaseButton variant="quiet" @click="openProductForm(product)">编辑</BaseButton>
+                    <BaseButton
+                      v-if="canWriteCatalog"
+                      variant="quiet"
+                      @click="openProductForm(product)"
+                      >编辑</BaseButton
+                    >
                     <BaseButton
                       v-if="product.saleStatus === 1"
                       variant="danger"
@@ -445,7 +461,7 @@
             ></textarea>
           </FormField>
         </div>
-        <div v-if="editingProduct" class="ops-dialog-image">
+        <div v-if="canWriteCatalog && editingProduct" class="ops-dialog-image">
           <ImageUpload
             id="product-image-file"
             v-model="productImageFile"
@@ -492,6 +508,11 @@ import ImageUpload from '../../components/ImageUpload.vue'
 import TableState from '../../components/TableState.vue'
 import { notify } from '../../admin/feedback.ts'
 import {
+  CATALOG_WRITE_ALLOWED_ROLES,
+  roleCanAccess,
+} from '../../admin/permissions.ts'
+import { useAuthStore } from '../../stores/auth.ts'
+import {
   bindProductImage,
   bindWindowImage,
   createCategory,
@@ -519,10 +540,10 @@ import { describeApiError } from '../../api/http.ts'
 import { ApiError } from '../../auth/errors.ts'
 
 /**
- * 档口菜单管理页：维护指定档口下的分类、菜品，并替换档口与菜品图片。
+ * 档口菜单管理页：查看菜单；店主可维护分类、菜品与图片，餐厅经理只读并保留单品紧急下架。
  *
  * 职责：路由参数决定操作对象；页面负责展示、表单校验与上传流程编排，
- * 管理范围与写权限仍由服务端按角色逐个接口校验。
+ * 写权限由服务端的逐方法 @PreAuthorize 与数据范围双重校验。
  * 关键约束：
  * - 分类与菜品接口都返回数组，没有分页字段，因此本页不做分页；
  * - 图片替换是“先上传、再绑定”的两步写操作：绑定失败时必须区分“确定未绑定”和“结果未知”，
@@ -530,6 +551,18 @@ import { ApiError } from '../../auth/errors.ts'
  * - 加载使用递增序号丢弃过期响应，避免切换档口后旧数据覆盖新档口内容。
  */
 const route = useRoute()
+const auth = useAuthStore()
+
+/**
+ * 菜单写权限。
+ *
+ * 餐厅经理对菜单只读，仅保留单品紧急下架；这里只控制入口呈现与表单守卫，
+ * 真正的权限边界仍是服务端的逐方法 @PreAuthorize。
+ */
+const canWriteCatalog = computed(() =>
+  roleCanAccess(auth.profile?.roleCode, CATALOG_WRITE_ALLOWED_ROLES),
+)
+
 /** 从路由解析档口 ID；非正整数视为无效地址，页面给出可恢复提示。 */
 const routeWindowId = computed(() => {
   const value = Number(route.params.windowId)
@@ -724,6 +757,8 @@ watch(routeWindowId, () => {
 
 /** 在所选档口创建分类，并将键盘焦点放在分类名称字段。 */
 async function openCategoryForm(record?: ProductCategoryAdmin): Promise<void> {
+  // 只读角色即使拿到残留事件也不能打开写表单；后端 403 不是前端的唯一防线。
+  if (!canWriteCatalog.value) return
   editingCategory.value = record ?? null
   Object.assign(categoryForm, {
     categoryName: record?.categoryName ?? '',
@@ -783,6 +818,7 @@ async function saveCategory(): Promise<void> {
 
 /** 在当前档口新建或编辑菜品，并为已存在的菜品准备受控图片替换。 */
 async function openProductForm(record?: ProductAdmin): Promise<void> {
+  if (!canWriteCatalog.value) return
   editingProduct.value = record ?? null
   productImageFile.value = null
   Object.assign(productForm, {
@@ -1039,6 +1075,8 @@ async function reconcileWindowImageBinding(
 
 /** 为当前分类或菜品设置待确认的停用/下架动作。 */
 function askDeactivate(action: NonNullable<typeof pendingAction.value>): void {
+  // 停用分类属于菜单写权限；只读角色仅保留单品下架。
+  if (action.kind === 'category' && !canWriteCatalog.value) return
   pendingAction.value = action
   confirmError.value = ''
   confirmOpen.value = true
@@ -1048,6 +1086,7 @@ function askDeactivate(action: NonNullable<typeof pendingAction.value>): void {
 async function confirmDeactivate(): Promise<void> {
   const action = pendingAction.value
   if (!action) return
+  if (action.kind === 'category' && !canWriteCatalog.value) return
   confirmBusy.value = true
   confirmError.value = ''
   try {
