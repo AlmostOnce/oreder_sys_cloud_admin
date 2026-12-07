@@ -147,6 +147,7 @@ async function confirmVerify(): Promise<void> {
     result.value = await verifyPickup(code.value)
     confirmOpen.value = false
     notify(`${result.value.orderNo || `订单 ${result.value.orderId}`} 已核销，共 ${result.value.totalQuantity} 份。`)
+    window.dispatchEvent(new Event('admin-todo-changed'))
   } catch (error) {
     confirmError.value = describeApiError(error, '核销失败，请稍后重试。', {
       forbidden: '当前账号没有核销此窗口订单的权限。',

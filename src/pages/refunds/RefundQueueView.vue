@@ -424,6 +424,7 @@ async function submitDecision(): Promise<void> {
     decisionDialog.value?.close()
     selected.value = null
     notify(approve.value ? '退款已批准，资金处理由支付服务继续完成。' : '退款申请已拒绝。')
+    window.dispatchEvent(new Event('admin-todo-changed'))
   } catch (error) {
     decisionError.value = describeApiError(error, '审批提交失败，请稍后重试。', {
       forbidden: '当前账号没有审批这笔退款的权限。',

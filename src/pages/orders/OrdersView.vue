@@ -314,6 +314,7 @@ async function advance(order: AdminOrderSummary, target: ManagerOrderTarget): Pr
       item.orderId === order.orderId ? { ...item, status: result.status } : item,
     )
     notify(`${order.orderNo} 已更新为「${result.status}」。`)
+    window.dispatchEvent(new Event('admin-todo-changed'))
   } catch (error) {
     actionError.value = describeApiError(error, '订单状态推进失败，请刷新队列后重试。', {
       forbidden: '当前账号没有推进该订单的权限。',

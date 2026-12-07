@@ -6,6 +6,31 @@
       <button type="button" @click="loadDashboard">重试</button>
     </p>
 
+    <section
+      v-if="todoTasks.length"
+      class="ops-panel home-panel home-todo"
+      aria-labelledby="todo-title"
+    >
+      <header class="home-panel__head">
+        <div>
+          <h2 id="todo-title">{{ todoTitle }}</h2>
+          <span>按当前账号的管理范围统计</span>
+        </div>
+      </header>
+      <div class="home-todo__grid">
+        <RouterLink
+          v-for="task in todoTasks"
+          :key="task.label"
+          class="home-todo__item"
+          :to="{ name: task.name }"
+        >
+          <strong>{{ task.count }}</strong>
+          <span>{{ task.label }}</span>
+        </RouterLink>
+      </div>
+      <p v-if="todoError" class="home-load-note" role="alert">{{ todoError }}</p>
+    </section>
+
     <section class="home-metrics" aria-label="今日指标">
       <article
         v-for="(metric, index) in metrics"
@@ -145,7 +170,16 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { navigationGroupsForRole, primaryTasksForRole } from '../../admin/permissions.ts'
-import { fetchSalesReport, type SalesReport } from '../../api/order-admin.ts'
+import {
+  fetchSalesReport,
+  fetchOrderQueueSummary,
+  type OrderQueueSummary,
+  type SalesReport,
+} from '../../api/order-admin.ts'
+import {
+  fetchRefundQueueSummary,
+  type RefundQueueSummary,
+} from '../../api/orders.ts'
 import {
   fetchAccountDirectorySummary,
   type AccountDirectorySummary,
@@ -170,6 +204,10 @@ const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
 const groups = computed(() => navigationGroupsForRole(auth.profile?.roleCode))
 const primaryTasks = computed(() => primaryTasksForRole(auth.profile?.roleCode))
 const isSystemAdmin = computed(() => auth.profile?.roleCode === 'SYSTEM_ADMIN')
+const isStallManager = computed(() => auth.profile?.roleCode === 'STALL_MANAGER')
+
+/** 待办卡标题：店主是本档口口径，经理与总经理是授权范围口径。 */
+const todoTitle = computed(() => (isStallManager.value ? '本档口待办' : '当前待办'))
 
 /** 头像占位字符。 */
 const avatarInitial = computed(() => auth.profile?.username.trim().charAt(0).toUpperCase() || '管')
@@ -179,6 +217,9 @@ const avatarInitial = computed(() => auth.profile?.username.trim().charAt(0).toU
 const salesToday = ref<SalesReport | null>(null)
 const salesWeek = ref<SalesReport | null>(null)
 const accountSummary = ref<AccountDirectorySummary | null>(null)
+const orderTodo = ref<OrderQueueSummary | null>(null)
+const refundTodo = ref<RefundQueueSummary | null>(null)
+const todoError = ref('')
 const loading = ref(false)
 const loadError = ref('')
 
@@ -193,12 +234,16 @@ async function loadDashboard(): Promise<void> {
   salesToday.value = null
   salesWeek.value = null
   accountSummary.value = null
+  orderTodo.value = null
+  refundTodo.value = null
+  todoError.value = ''
 
   try {
     if (isSystemAdmin.value) {
       accountSummary.value = await fetchAccountDirectorySummary()
       return
     }
+    await loadTodos()
     const { weekFrom, todayFrom, tomorrow } = rangeInputs()
     const [today, week] = await Promise.all([
       fetchSalesReport({ from: todayFrom, to: tomorrow, compare: 'PREVIOUS' }),
@@ -211,6 +256,27 @@ async function loadDashboard(): Promise<void> {
   } finally {
     loading.value = false
   }
+}
+
+/** 待办计数与经营指标分开加载：角标类数据失败不应让整块看板不可用。 */
+async function loadTodos(): Promise<void> {
+  const role = auth.profile?.roleCode
+  const failed: string[] = []
+  if (role === 'STALL_MANAGER' || role === 'RESTAURANT_MANAGER') {
+    try {
+      orderTodo.value = await fetchOrderQueueSummary()
+    } catch {
+      failed.push('订单')
+    }
+  }
+  if (role === 'STALL_MANAGER' || role === 'RESTAURANT_MANAGER' || role === 'GENERAL_MANAGER') {
+    try {
+      refundTodo.value = await fetchRefundQueueSummary()
+    } catch {
+      failed.push('退款')
+    }
+  }
+  if (failed.length) todoError.value = `${failed.join('、')}待办计数加载失败，请稍后刷新。`
 }
 
 /** 近 7 日区间：起点为 6 天前零点，终点为明天零点（不含）。 */
@@ -233,6 +299,31 @@ function dateTime(date: Date): string {
   const pad = (part: number) => String(part).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T00:00:00`
 }
+
+/** 待办卡条目：订单三项按同一档口维度，退款一项按角色口径。 */
+const todoTasks = computed<{ name: string; label: string; count: number }[]>(() => {
+  const role = auth.profile?.roleCode
+  if (role !== 'STALL_MANAGER' && role !== 'RESTAURANT_MANAGER' && role !== 'GENERAL_MANAGER') {
+    return []
+  }
+  const tasks: { name: string; label: string; count: number }[] = []
+  if (role !== 'GENERAL_MANAGER') {
+    tasks.push(
+      { name: 'orders', label: '待接单', count: orderTodo.value?.paid ?? 0 },
+      { name: 'orders', label: '制作中', count: orderTodo.value?.preparing ?? 0 },
+      { name: 'orders', label: '待取货', count: orderTodo.value?.waitingPickup ?? 0 },
+    )
+  }
+  tasks.push({
+    name: 'refunds',
+    label: role === 'STALL_MANAGER' ? '待审批退款' : '争议退款',
+    count:
+      role === 'STALL_MANAGER'
+        ? (refundTodo.value?.pendingApproval ?? 0)
+        : (refundTodo.value?.escalated ?? 0),
+  })
+  return tasks
+})
 
 /* ---------- 指标卡 ---------- */
 
@@ -581,6 +672,52 @@ function formatDateTime(value: string): string {
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+}
+
+/* 待办卡：订单三项与退款一项等宽并排，点击直达对应队列。 */
+.home-todo {
+  margin-bottom: 14px;
+}
+
+.home-todo__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.home-todo__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--ops-border-soft);
+  border-radius: var(--ops-radius-control);
+  background: var(--ops-surface-sunken);
+  color: var(--ops-ink);
+  text-decoration: none;
+  transition: box-shadow var(--ops-dur-fast) var(--ops-ease);
+}
+
+.home-todo__item:hover {
+  box-shadow: var(--ops-shadow-hover);
+}
+
+.home-todo__item:focus-visible {
+  outline: none;
+  box-shadow: var(--ops-focus-ring-inset);
+}
+
+.home-todo__item strong {
+  color: var(--ops-honey);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.home-todo__item span {
+  color: var(--ops-muted);
+  font-size: 12px;
 }
 
 /* 指标卡：四列等宽，卡片内的图标只做类别提示，不承担数值语义。 */

@@ -4,7 +4,7 @@ const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 
 vi.mock('../../auth/runtime.ts', () => ({ authSession: { request } }))
 
-import { listManagedRefunds } from '../orders.ts'
+import { fetchRefundQueueSummary, listManagedRefunds } from '../orders.ts'
 
 /**
  * 退款队列接口契约。
@@ -24,6 +24,15 @@ describe('refund queue api', () => {
     expect(request).toHaveBeenCalledWith('/orders/refunds/manage?windowId=9&cursor=42', {
       signal: undefined,
     })
+  })
+
+  it('读取角色口径下的退款待办概要', async () => {
+    request.mockResolvedValue({ pendingApproval: 4, escalated: 0 })
+
+    const summary = await fetchRefundQueueSummary()
+
+    expect(summary.pendingApproval).toBe(4)
+    expect(request).toHaveBeenCalledWith('/orders/refunds/manage/summary', { signal: undefined })
   })
 
   it('总经理查看全部时不拼 windowId', async () => {

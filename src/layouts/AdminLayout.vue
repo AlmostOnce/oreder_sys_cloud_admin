@@ -46,11 +46,11 @@
           </svg>
           <span>{{ item.label }}</span>
           <span
-            v-if="item.name === 'report-queue' && reportPending > 0"
+            v-if="todoBadge(item.name) > 0"
             class="ops-nav-badge"
-            :aria-label="`待受理 ${reportPending} 条`"
+            :aria-label="`待办 ${todoBadge(item.name)} 条`"
           >
-            {{ reportPending > 99 ? '99+' : reportPending }}
+            {{ todoBadge(item.name) > 99 ? '99+' : todoBadge(item.name) }}
           </span>
         </RouterLink>
       </nav>
@@ -345,6 +345,8 @@ import {
 import { ADMIN_THEMES, applyAdminTheme, getStoredAdminTheme, type AdminTheme } from '../admin/theme.ts'
 import { notify } from '../admin/feedback.ts'
 import { describeApiError } from '../api/http.ts'
+import { fetchOrderQueueSummary } from '../api/order-admin.ts'
+import { fetchRefundQueueSummary } from '../api/orders.ts'
 import { fetchReportSummary } from '../api/contentReports.ts'
 import {
   fetchUnreadNotificationCount,
@@ -520,6 +522,55 @@ async function loadReportPending(): Promise<void> {
 /** 举报受理页处置成功后统一通知布局刷新角标。 */
 function onReportSummaryChanged(): void {
   void loadReportPending()
+  void loadTodoPending()
+}
+
+/**
+ * 订单与退款侧栏角标。
+ *
+ * 角标是增强信息：读取失败时保留上一次成功的值，不打断导航；
+ * 角色口径与后端 summary 接口一致，店主看待审批、经理与总经理看争议退款。
+ */
+const orderPending = ref(0)
+const refundPending = ref(0)
+
+/** 按页面名取角标数；未配置的入口返回 0。 */
+function todoBadge(name: string): number {
+  if (name === 'report-queue') return reportPending.value
+  if (name === 'orders') return orderPending.value
+  if (name === 'refunds') return refundPending.value
+  return 0
+}
+
+/** 读取订单/退款待办计数；业务操作成功后由页面派发事件触发刷新。 */
+async function loadTodoPending(): Promise<void> {
+  const role = auth.profile?.roleCode
+  if (role === 'STALL_MANAGER' || role === 'RESTAURANT_MANAGER') {
+    try {
+      const summary = await fetchOrderQueueSummary()
+      orderPending.value = summary.paid + summary.preparing + summary.waitingPickup
+    } catch {
+      // 角标失败不打断导航，保留上一次成功读取的计数。
+    }
+  } else {
+    orderPending.value = 0
+  }
+
+  if (role === 'STALL_MANAGER' || role === 'RESTAURANT_MANAGER' || role === 'GENERAL_MANAGER') {
+    try {
+      const summary = await fetchRefundQueueSummary()
+      refundPending.value = role === 'STALL_MANAGER' ? summary.pendingApproval : summary.escalated
+    } catch {
+      // 同上，角标失败静默。
+    }
+  } else {
+    refundPending.value = 0
+  }
+}
+
+/** 订单推进、核销与退款审批成功后统一通知布局刷新角标。 */
+function onTodoSummaryChanged(): void {
+  void loadTodoPending()
 }
 
 /** 顶栏通知快捷入口的未读数与最近消息。 */
@@ -630,8 +681,10 @@ async function toggleFullscreen(): Promise<void> {
 onMounted(() => {
   void loadUnreadCount()
   void loadReportPending()
+  void loadTodoPending()
   window.addEventListener('admin-notifications-changed', onNotificationsChanged)
   window.addEventListener('admin-report-summary-changed', onReportSummaryChanged)
+  window.addEventListener('admin-todo-changed', onTodoSummaryChanged)
   document.addEventListener('fullscreenchange', syncFullscreenState)
   syncFullscreenState()
 })
@@ -639,6 +692,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('admin-notifications-changed', onNotificationsChanged)
   window.removeEventListener('admin-report-summary-changed', onReportSummaryChanged)
+  window.removeEventListener('admin-todo-changed', onTodoSummaryChanged)
   document.removeEventListener('fullscreenchange', syncFullscreenState)
 })
 
@@ -694,11 +748,12 @@ watch(
   },
 )
 
-/** 角色切换（刷新登录态或注销）后重新判断是否需要待受理角标。 */
+/** 角色切换（刷新登录态或注销）后重新判断需要哪些角标。 */
 watch(
   () => auth.profile?.roleCode,
   () => {
     void loadReportPending()
+    void loadTodoPending()
   },
 )
 

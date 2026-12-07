@@ -34,6 +34,22 @@ export function verifyPickup(pickupCode: string): Promise<PickupVerifyResult> {
   })
 }
 
+/**
+ * 退款待办计数，与后端 RefundQueueSummaryVO 对齐。
+ *
+ * 两个字段按角色只会有一个有值：档口负责人看 pendingApproval，
+ * 经理与总经理看 escalated。
+ */
+export interface RefundQueueSummary {
+  pendingApproval: number
+  escalated: number
+}
+
+/** 读取当前账号角色口径下的退款待办计数。 */
+export function fetchRefundQueueSummary(): Promise<RefundQueueSummary> {
+  return apiRequest<RefundQueueSummary>('/orders/refunds/manage/summary')
+}
+
 /** 退款工作流状态；与 order_db.order_refunds.status 的英文枚举一致。 */
 export type RefundStatus =
   'PENDING' | 'APPEALED' | 'APPROVED' | 'PROCESSING' | 'SUCCESS' | 'REJECTED' | 'CLOSED'

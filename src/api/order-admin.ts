@@ -63,6 +63,30 @@ export function listWindowQueue(
   )
 }
 
+/**
+ * 档口订单待办计数，与后端 OrderQueueSummaryVO 对齐。
+ *
+ * 只统计履约中的订单；已完成、已取消与已退款不进入任何字段。
+ */
+export interface OrderQueueSummary {
+  windowId: number | null
+  paid: number
+  preparing: number
+  waitingPickup: number
+}
+
+/**
+ * 读取当前账号可管理档口的待办计数。
+ *
+ * 不传 windowId 时由服务端汇总全部授权档口；传档口时只统计该档口。
+ */
+export function fetchOrderQueueSummary(
+  windowId?: number | null,
+): Promise<OrderQueueSummary> {
+  const query = windowId ? `?windowId=${windowId}` : ''
+  return apiRequest<OrderQueueSummary>('/orders/admin/queue/summary' + query)
+}
+
 /** 商家可推进的目标状态枚举名；已完成必须走取餐核销。 */
 export type ManagerOrderTarget = 'PREPARING' | 'WAITING_FOR_PICKUP'
 
