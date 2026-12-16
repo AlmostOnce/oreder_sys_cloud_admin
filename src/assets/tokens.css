@@ -37,7 +37,8 @@
   --radius-control: 8px;
   --radius-panel: 12px;
   --space-section: 28px;
-  --page-max: 1440px;
+  /* 内容区不再限制固定像素宽度：管理端表格与看板在宽屏上应铺满可用空间。 */
+  --page-max: 100%;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
@@ -129,8 +130,7 @@
    */
   --ops-glass-highlight: inset 0 1px 0 rgb(255 255 255 / 92%);
   --ops-glass-edge:
-    inset 0 1px 0 rgb(255 255 255 / 58%),
-    inset -1px -2px 4px rgb(42 37 33 / 7%),
+    inset 0 1px 0 rgb(255 255 255 / 58%), inset -1px -2px 4px rgb(42 37 33 / 7%),
     0 0 0 1px rgb(42 37 33 / 6%);
   --ops-shadow-panel: 0 1px 2px rgb(42 37 33 / 4%), 0 14px 40px -28px rgb(90 68 35 / 24%);
   --ops-shadow-hover: 0 2px 6px rgb(42 37 33 / 5%), 0 22px 48px -28px rgb(90 68 35 / 32%);
