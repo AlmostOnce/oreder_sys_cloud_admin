@@ -420,6 +420,24 @@ const HOME_TASK_NAMES: Record<AdminRole, readonly string[]> = {
 /** 菜单与档口共用同一组角色边界，后端仍会再次校验具体管理范围。 */
 export const CATALOG_ALLOWED_ROLES = WINDOW_ALLOWED_ROLES
 
+/**
+ * 菜单写权限：新建/编辑/改价/改分类/停用分类/换菜品图只给店主。
+ *
+ * 餐厅经理可进入菜单页查看，并保留单品紧急下架权；其余写操作由后端 403 拒绝。
+ */
+export const CATALOG_WRITE_ALLOWED_ROLES: readonly AdminRole[] = ['STALL_MANAGER']
+
+/**
+ * 商家待办通知分类的展示范围。
+ *
+ * 订单服务只向档口负责人与餐厅经理投递新单/退款待办；总经理和系统管理员
+ * 不会收到这类站内信，通知设置中也不应出现一个永远没有内容的开关。
+ */
+export const MERCHANT_NOTIFICATION_ALLOWED_ROLES: readonly AdminRole[] = [
+  'STALL_MANAGER',
+  'RESTAURANT_MANAGER',
+]
+
 /** 所有运营人员可以进入首页，具体业务操作由业务服务授权。 */
 export const HOME_ALLOWED_ROLES: readonly AdminRole[] = [
   'STALL_MANAGER',

@@ -46,11 +46,11 @@
           </svg>
           <span>{{ item.label }}</span>
           <span
-            v-if="item.name === 'report-queue' && reportPending > 0"
+            v-if="todoBadge(item.name) > 0"
             class="ops-nav-badge"
-            :aria-label="`待受理 ${reportPending} 条`"
+            :aria-label="`待办 ${todoBadge(item.name)} 条`"
           >
-            {{ reportPending > 99 ? '99+' : reportPending }}
+            {{ todoBadge(item.name) > 99 ? '99+' : todoBadge(item.name) }}
           </span>
         </RouterLink>
       </nav>
@@ -458,6 +458,8 @@ import {
 } from '../admin/theme.ts'
 import { notify } from '../admin/feedback.ts'
 import { describeApiError } from '../api/http.ts'
+import { fetchOrderQueueSummary } from '../api/order-admin.ts'
+import { fetchRefundQueueSummary } from '../api/orders.ts'
 import { fetchReportSummary } from '../api/contentReports.ts'
 import {
   fetchUnreadNotificationCount,
@@ -466,6 +468,7 @@ import {
   type NotificationItem,
 } from '../api/notifications.ts'
 import { roleLabel } from '../auth/policy.ts'
+import { createNotificationSocketClient } from '../realtime/notificationSocket.ts'
 import { useAuthStore } from '../stores/auth.ts'
 import { changeOwnPassword, updateOwnNickname } from '../api/profile.ts'
 import BaseButton from '../components/BaseButton.vue'
@@ -483,6 +486,20 @@ import NotificationPreferenceDialog from '../components/NotificationPreferenceDi
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
+
+/**
+ * 当前账号的共享通知连接。
+ *
+ * <p>服务端推送的 notification.changed 只代表「通知集合有变化」：这里转成两个
+ * 页面事件，一个刷新未读与最近消息，一个刷新订单/退款待办。具体数据仍由各页面
+ * 通过 HTTP 读取，WebSocket 断开不会影响主流程。</p>
+ */
+const notificationSocket = createNotificationSocketClient({
+  onChanged: () => {
+    window.dispatchEvent(new CustomEvent('admin-notification-pushed'))
+    window.dispatchEvent(new CustomEvent('admin-todo-changed'))
+  },
+})
 /** 移动端侧栏是否展开；桌面端常驻显示，不读取该状态。 */
 const navigationOpen = ref(false)
 /** 顶栏账号下拉是否展开，切换路由时自动收起。 */
@@ -653,6 +670,55 @@ async function loadReportPending(): Promise<void> {
 /** 举报受理页处置成功后统一通知布局刷新角标。 */
 function onReportSummaryChanged(): void {
   void loadReportPending()
+  void loadTodoPending()
+}
+
+/**
+ * 订单与退款侧栏角标。
+ *
+ * 角标是增强信息：读取失败时保留上一次成功的值，不打断导航；
+ * 角色口径与后端 summary 接口一致，店主看待审批、经理与总经理看争议退款。
+ */
+const orderPending = ref(0)
+const refundPending = ref(0)
+
+/** 按页面名取角标数；未配置的入口返回 0。 */
+function todoBadge(name: string): number {
+  if (name === 'report-queue') return reportPending.value
+  if (name === 'orders') return orderPending.value
+  if (name === 'refunds') return refundPending.value
+  return 0
+}
+
+/** 读取订单/退款待办计数；业务操作成功后由页面派发事件触发刷新。 */
+async function loadTodoPending(): Promise<void> {
+  const role = auth.profile?.roleCode
+  if (role === 'STALL_MANAGER' || role === 'RESTAURANT_MANAGER') {
+    try {
+      const summary = await fetchOrderQueueSummary()
+      orderPending.value = summary.paid + summary.preparing + summary.waitingPickup
+    } catch {
+      // 角标失败不打断导航，保留上一次成功读取的计数。
+    }
+  } else {
+    orderPending.value = 0
+  }
+
+  if (role === 'STALL_MANAGER' || role === 'RESTAURANT_MANAGER' || role === 'GENERAL_MANAGER') {
+    try {
+      const summary = await fetchRefundQueueSummary()
+      refundPending.value = role === 'STALL_MANAGER' ? summary.pendingApproval : summary.escalated
+    } catch {
+      // 同上，角标失败静默。
+    }
+  } else {
+    refundPending.value = 0
+  }
+}
+
+/** 订单推进、核销与退款审批成功后统一通知布局刷新角标。 */
+function onTodoSummaryChanged(): void {
+  void loadTodoPending()
 }
 
 /** 顶栏通知快捷入口的未读数与最近消息。 */
@@ -763,15 +829,23 @@ async function toggleFullscreen(): Promise<void> {
 onMounted(() => {
   void loadUnreadCount()
   void loadReportPending()
+  void loadTodoPending()
+  // 登录态恢复后才有 userUuid；没有账号时 start 会立即清理连接。
+  notificationSocket.start(auth.profile?.userUuid ?? '')
   window.addEventListener('admin-notifications-changed', onNotificationsChanged)
+  window.addEventListener('admin-notification-pushed', onNotificationsChanged)
   window.addEventListener('admin-report-summary-changed', onReportSummaryChanged)
+  window.addEventListener('admin-todo-changed', onTodoSummaryChanged)
   document.addEventListener('fullscreenchange', syncFullscreenState)
   syncFullscreenState()
 })
 
 onUnmounted(() => {
+  notificationSocket.stop(true)
   window.removeEventListener('admin-notifications-changed', onNotificationsChanged)
+  window.removeEventListener('admin-notification-pushed', onNotificationsChanged)
   window.removeEventListener('admin-report-summary-changed', onReportSummaryChanged)
+  window.removeEventListener('admin-todo-changed', onTodoSummaryChanged)
   document.removeEventListener('fullscreenchange', syncFullscreenState)
 })
 
@@ -827,11 +901,26 @@ watch(
   },
 )
 
-/** 角色切换（刷新登录态或注销）后重新判断是否需要待受理角标。 */
+/** 角色切换（刷新登录态或注销）后重新判断需要哪些角标。 */
 watch(
   () => auth.profile?.roleCode,
   () => {
     void loadReportPending()
+    void loadTodoPending()
+  },
+)
+
+/**
+ * 账号切换后重建连接。
+ *
+ * 旧连接绑定的是上一个账号的票据与身份，不能继续复用；注销后 userUuid 变为空，
+ * 这里立即停止重连并清空账号归属。
+ */
+watch(
+  () => auth.profile?.userUuid,
+  (userUuid) => {
+    if (userUuid) notificationSocket.start(userUuid)
+    else notificationSocket.stop(true)
   },
 )
 

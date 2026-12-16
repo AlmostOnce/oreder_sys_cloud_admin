@@ -37,3 +37,6 @@ __screenshots__/
 
 # Vite
 *.timestamp-*-*.mjs
+
+# 本地生成的视觉素材：由工具产出的大体积 PNG，不属于项目源码
+vibe_images/

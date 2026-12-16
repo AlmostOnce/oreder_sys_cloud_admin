@@ -12,6 +12,20 @@ import { apiRequest, fetchCursorPage, toQueryString, type CursorPage } from './h
 export type QueueStatusFilter =
   'all' | 'active' | 'paid' | 'preparing' | 'waiting' | 'completed' | 'cancelled'
 
+/**
+ * 订单菜品快照，用于商家出餐与核销核对。
+ *
+ * 字段来自下单时保存的快照，不随商品服务当前目录变化；份数取「可履约份数」，
+ * 已批准退款的份数不应交付。不包含学生信息、单价与取餐码。
+ */
+export interface OrderItemLine {
+  itemId: number
+  productName: string | null
+  specificationText: string | null
+  quantity: number
+  fulfillableQuantity: number
+}
+
 /** 商家可见的订单摘要；不包含学生备注以外的个人敏感信息。 */
 export interface AdminOrderSummary {
   orderId: number
@@ -25,6 +39,8 @@ export interface AdminOrderSummary {
   /** 后端返回的中文状态值，例如“已支付”“制作中”。 */
   status: string
   remark: string | null
+  /** 出餐所需菜品快照；历史订单可能缺明细，此时为 null 或空数组。 */
+  items: OrderItemLine[] | null
   createdAt: string
   updatedAt: string | null
 }
@@ -45,6 +61,30 @@ export function listWindowQueue(
     { windowId, status, cursor, limit: 20 },
     signal,
   )
+}
+
+/**
+ * 档口订单待办计数，与后端 OrderQueueSummaryVO 对齐。
+ *
+ * 只统计履约中的订单；已完成、已取消与已退款不进入任何字段。
+ */
+export interface OrderQueueSummary {
+  windowId: number | null
+  paid: number
+  preparing: number
+  waitingPickup: number
+}
+
+/**
+ * 读取当前账号可管理档口的待办计数。
+ *
+ * 不传 windowId 时由服务端汇总全部授权档口；传档口时只统计该档口。
+ */
+export function fetchOrderQueueSummary(
+  windowId?: number | null,
+): Promise<OrderQueueSummary> {
+  const query = windowId ? `?windowId=${windowId}` : ''
+  return apiRequest<OrderQueueSummary>('/orders/admin/queue/summary' + query)
 }
 
 /** 商家可推进的目标状态枚举名；已完成必须走取餐核销。 */

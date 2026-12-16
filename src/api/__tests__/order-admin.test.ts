@@ -4,7 +4,7 @@ const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 
 vi.mock('../../auth/runtime.ts', () => ({ authSession: { request } }))
 
-import { advanceOrderStatus, fetchSalesReport, listWindowQueue } from '../order-admin.ts'
+import { advanceOrderStatus, fetchOrderQueueSummary, fetchSalesReport, listWindowQueue } from '../order-admin.ts'
 
 /**
  * 订单工作台与报表接口契约的最小用例。
@@ -24,6 +24,19 @@ describe('order admin api', () => {
       '/orders/admin/queue?windowId=9&status=active&cursor=42&limit=20',
       { signal: undefined },
     )
+  })
+
+  it('待办概要默认汇总全部授权档口，也可按单档口查询', async () => {
+    request.mockResolvedValue({ windowId: null, paid: 2, preparing: 1, waitingPickup: 3 })
+
+    const summary = await fetchOrderQueueSummary()
+
+    expect(summary.paid).toBe(2)
+    expect(request).toHaveBeenCalledWith('/orders/admin/queue/summary', { signal: undefined })
+    await fetchOrderQueueSummary(9)
+    expect(request).toHaveBeenCalledWith('/orders/admin/queue/summary?windowId=9', {
+      signal: undefined,
+    })
   })
 
   it('状态推进使用商家状态迁移端点与枚举名', async () => {

@@ -33,6 +33,25 @@ export function fetchUnreadNotificationCount(signal?: AbortSignal): Promise<numb
   return apiRequest<number>('/notifications/unread-count', { signal })
 }
 
+/**
+ * 一次性 WebSocket 连接票据。
+ *
+ * 票据只用于握手，不能替代访问令牌；过期或断线后必须重新申请。
+ */
+export interface NotificationSocketTicket {
+  ticket: string
+  expiresInSeconds: number
+}
+
+/** 为当前账号申请短效连接票据；长期访问令牌不进入 WebSocket URL。 */
+export function requestNotificationSocketTicket(signal?: AbortSignal): Promise<NotificationSocketTicket> {
+  return apiRequest<NotificationSocketTicket>('/notifications/socket-ticket', {
+    method: 'POST',
+    body: {},
+    signal,
+  })
+}
+
 /** 把一条消息标记为已读；消息归属由服务端按 JWT 校验。 */
 export function markNotificationRead(notificationId: string): Promise<null> {
   return apiRequest<null>(`/notifications/${encodeURIComponent(notificationId)}/read`, {

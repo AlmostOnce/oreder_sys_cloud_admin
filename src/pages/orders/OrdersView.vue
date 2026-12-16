@@ -79,6 +79,7 @@
             <thead>
               <tr>
                 <th scope="col">订单</th>
+                <th scope="col">菜品</th>
                 <th scope="col">金额</th>
                 <th scope="col">状态</th>
                 <th scope="col">学生备注</th>
@@ -94,6 +95,18 @@
                     order.windowName || `档口 #${order.windowId}`
                   }}</span>
                 </th>
+                <td class="order-items">
+                  <template v-if="order.items?.length">
+                    <span v-for="line in order.items" :key="line.itemId" class="order-items__line">
+                      {{ line.productName || '菜品' }}
+                      <span v-if="line.specificationText" class="order-items__spec"
+                        >（{{ line.specificationText }}）</span
+                      >
+                      <span class="order-items__qty">× {{ line.fulfillableQuantity }}</span>
+                    </span>
+                  </template>
+                  <span v-else class="ops-table__secondary">—</span>
+                </td>
                 <td>
                   <span class="ops-table__primary order-amount"
                     >¥ {{ money(order.payableAmount) }}</span
@@ -301,6 +314,7 @@ async function advance(order: AdminOrderSummary, target: ManagerOrderTarget): Pr
       item.orderId === order.orderId ? { ...item, status: result.status } : item,
     )
     notify(`${order.orderNo} 已更新为「${result.status}」。`)
+    window.dispatchEvent(new Event('admin-todo-changed'))
   } catch (error) {
     actionError.value = describeApiError(error, '订单状态推进失败，请刷新队列后重试。', {
       forbidden: '当前账号没有推进该订单的权限。',
@@ -417,7 +431,31 @@ function formatTime(value: string | null): string {
 }
 
 /*
- * 备注截断到两行：长文本不再把整行撑高，完整内容仍在订单详情里。
+ * 出餐菜品：一行明细占一段，份数用等宽数字突出；规格文字退到次要色，
+ * 让店主先扫菜名与份数，再看规格。单元格限宽，长列表靠换行而不是撑宽表格。
+ */
+.order-items {
+  max-width: 240px;
+}
+
+.order-items__line {
+  display: block;
+  color: var(--ops-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.order-items__spec {
+  color: var(--ops-muted);
+}
+
+.order-items__qty {
+  color: var(--ops-ink-secondary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 备注截断到两行：长文本不再把整行撑高，完整内容仍在订单详情里。
  * 截断写在单元格内的 span 上而不是 td 上——td 一旦改掉 display: table-cell，
  * 列宽与分隔线会脱离表格布局，改用内层块级截断最稳。
  */
@@ -434,9 +472,9 @@ function formatTime(value: string | null): string {
   -webkit-line-clamp: 2;
 }
 
-/* 六列在窄屏依次压缩会挤成竖排，给一个下限让横向滚动接管。 */
+/* 七列在窄屏依次压缩会挤成竖排，给一个下限让横向滚动接管。 */
 .order-table {
-  min-width: 860px;
+  min-width: 1000px;
 }
 
 /*

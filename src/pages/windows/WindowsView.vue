@@ -108,10 +108,8 @@
                   <span class="ops-table__secondary">{{ item.windowCode }}</span>
                 </th>
                 <td>
-                  <span class="ops-table__primary">{{
-                    restaurants.find((restaurant) => restaurant.restaurantId === item.restaurantId)
-                      ?.restaurantName || '所属餐厅'
-                  }}</span>
+                  <!-- 餐厅名由档口列表直接带回；档口负责人没有餐厅接口权限，不能靠候选列表补。 -->
+                  <span class="ops-table__primary">{{ item.restaurantName || '—' }}</span>
                   <span class="ops-table__secondary">ID {{ item.restaurantId }}</span>
                 </td>
                 <td>
@@ -416,11 +414,16 @@ const filteredWindows = computed(() => {
     ),
   )
 })
+/*
+ * 停用确认文案必须点明「学生端立刻消失，但进行中的订单还能推进」：
+ * 服务端停用只置 status=0，不检查是否还有已支付/制作中/待取货的订单，
+ * 店主如果不知道这一点，很容易关了门还有单没出。
+ */
 const disableDescription = computed(
   () =>
     '将停用“' +
     (pendingWindow.value?.windowName ?? '') +
-    '”。这不会删除档口或菜单记录；如无法停用，请查看服务端返回的关联业务约束。',
+    '”。停用后学生端立即不再展示该档口与菜单，但已支付、制作中、待取货的订单仍可在订单工作台推进与核销——请先确认没有还没出完的单。档口与菜单记录不会被删除，之后可重新启用。',
 )
 
 /**

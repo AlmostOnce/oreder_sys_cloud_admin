@@ -78,7 +78,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   listNotifications,
@@ -89,6 +89,7 @@ import {
 import { describeApiError } from '../../api/http.ts'
 import {
   ORDER_QUEUE_ALLOWED_ROLES,
+  REFUND_ALLOWED_ROLES,
   REPORT_QUEUE_ALLOWED_ROLES,
   REVIEW_ALLOWED_ROLES,
   roleCanAccess,
@@ -143,6 +144,28 @@ const BIZ_LABELS: Record<string, string> = {
   ORDER: '订单中心',
   COMMENT: '评价管理',
   WINDOW_REVIEW: '评价管理',
+  MERCHANT_ORDER: '商家待办',
+}
+
+/**
+ * 商家待办与顾客订单通知共用 bizType，但跳转目标按通知类型区分：
+ * 新单去订单工作台，退款申请去退款审批；两者使用各自的角色矩阵。
+ */
+function routeFor(item: NotificationItem): string | undefined {
+  if (item.bizType === 'MERCHANT_ORDER') {
+    return item.type === 'MERCHANT_REFUND_PENDING' ? 'refunds' : 'orders'
+  }
+  return item.bizType ? BIZ_ROUTES[item.bizType] : undefined
+}
+
+/** 返回该消息跳转目标允许的角色；没有业务类型时不允许跳转。 */
+function rolesFor(item: NotificationItem): readonly AdminRole[] | undefined {
+  if (item.bizType === 'MERCHANT_ORDER') {
+    return item.type === 'MERCHANT_REFUND_PENDING'
+      ? REFUND_ALLOWED_ROLES
+      : ORDER_QUEUE_ALLOWED_ROLES
+  }
+  return item.bizType ? BIZ_ROLES[item.bizType] : undefined
 }
 
 function formatTime(value: string): string {
@@ -162,9 +185,8 @@ function typeLabel(item: NotificationItem): string {
 }
 
 function canOpen(item: NotificationItem): boolean {
-  if (!item.bizType) return false
-  const routeName = BIZ_ROUTES[item.bizType]
-  const allowedRoles = BIZ_ROLES[item.bizType]
+  const routeName = routeFor(item)
+  const allowedRoles = rolesFor(item)
   return Boolean(routeName && allowedRoles && roleCanAccess(auth.profile?.roleCode, allowedRoles))
 }
 
@@ -210,7 +232,7 @@ async function openNotification(item: NotificationItem): Promise<void> {
       return
     }
   }
-  const routeName = item.bizType ? BIZ_ROUTES[item.bizType] : undefined
+  const routeName = routeFor(item)
   if (routeName) await router.push({ name: routeName })
 }
 
@@ -231,7 +253,19 @@ async function markAll(): Promise<void> {
   }
 }
 
-onMounted(() => void load(true))
+/** 实时推送只表示「有变化」，收到后重新拉第一页，避免把旧游标与新消息混在一起。 */
+function onPushed(): void {
+  void load(true)
+}
+
+onMounted(() => {
+  void load(true)
+  window.addEventListener('admin-notification-pushed', onPushed)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('admin-notification-pushed', onPushed)
+})
 </script>
 
 <style scoped>

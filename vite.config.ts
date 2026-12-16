@@ -47,6 +47,9 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: env.VITE_GATEWAY_URL || 'http://127.0.0.1:9090',
           changeOrigin: true,
+          // 通知中心走 /api/notifications/ws；开发服务器必须转发 Upgrade 请求，
+          // 否则浏览器会停留在 101 之前，页面只能靠轮询兜底。
+          ws: true,
         },
       },
     },

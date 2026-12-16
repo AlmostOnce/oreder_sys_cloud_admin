@@ -182,7 +182,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import {
   navigationGroupsForRole,
@@ -190,20 +190,19 @@ import {
   workbenchMetricAllowed,
   type WorkbenchMetric,
 } from '../../admin/permissions.ts'
-import { fetchSalesReport, type SalesReport } from '../../api/order-admin.ts'
+import {
+  fetchOrderQueueSummary,
+  fetchSalesReport,
+  type OrderQueueSummary,
+  type SalesReport,
+} from '../../api/order-admin.ts'
+import { fetchRefundQueueSummary, type RefundQueueSummary } from '../../api/orders.ts'
 import {
   fetchAccountDirectorySummary,
   type AccountDirectorySummary,
 } from '../../api/account-summary.ts'
 import { fetchReportSummary, type ReportSummary } from '../../api/contentReports.ts'
-import {
-  fetchOrderQueueSummary,
-  fetchRefundQueueSummary,
-  fetchTicketSummary,
-  type OrderQueueSummary,
-  type RefundQueueSummary,
-  type TicketSummary,
-} from '../../api/workbench.ts'
+import { fetchTicketSummary, type TicketSummary } from '../../api/tickets.ts'
 import { listCouponTemplates, type CouponTemplate } from '../../api/coupons.ts'
 import { listAnnouncements, type AnnouncementAdmin } from '../../api/announcements.ts'
 import { describeApiError } from '../../api/http.ts'
@@ -227,6 +226,11 @@ const groups = computed(() => navigationGroupsForRole(auth.profile?.roleCode))
 const primaryTasks = computed(() => primaryTasksForRole(auth.profile?.roleCode))
 const isSystemAdmin = computed(() => auth.profile?.roleCode === 'SYSTEM_ADMIN')
 
+/** 当前角色是否有权请求某项工作台指标；页面与请求共用同一份角色矩阵。 */
+function canUseMetric(metric: WorkbenchMetric): boolean {
+  return workbenchMetricAllowed(auth.profile?.roleCode, metric)
+}
+
 /** 头像占位字符。 */
 const avatarInitial = computed(() => auth.profile?.username.trim().charAt(0).toUpperCase() || '管')
 
@@ -246,8 +250,18 @@ const announcementOverview = ref<AnnouncementAdmin[] | null>(null)
 const loading = ref(false)
 const loadError = ref('')
 
+/** 实时通知只刷新待办计数，不重拉经营指标，避免新订单把整块看板闪成骨架。 */
+function onTodoChanged(): void {
+  void refreshTodoMetrics()
+}
+
 onMounted(() => {
   void loadDashboard()
+  window.addEventListener('admin-todo-changed', onTodoChanged)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('admin-todo-changed', onTodoChanged)
 })
 
 /**
@@ -269,15 +283,12 @@ async function loadDashboard(): Promise<void> {
   couponOverview.value = null
   announcementOverview.value = null
 
-  const role = auth.profile?.roleCode
-  const can = (metric: WorkbenchMetric) => workbenchMetricAllowed(role, metric)
-
   try {
-    if (can('accounts')) {
+    if (canUseMetric('accounts')) {
       const [accounts, tickets, reports] = await Promise.allSettled([
         fetchAccountDirectorySummary(),
-        can('tickets') ? fetchTicketSummary() : Promise.resolve(null),
-        can('reportQueue') ? fetchReportSummary() : Promise.resolve(null),
+        canUseMetric('tickets') ? fetchTicketSummary() : Promise.resolve(null),
+        canUseMetric('reportQueue') ? fetchReportSummary() : Promise.resolve(null),
       ])
       if (accounts.status === 'fulfilled') {
         accountSummary.value = accounts.value
@@ -288,9 +299,8 @@ async function loadDashboard(): Promise<void> {
       if (reports.status === 'fulfilled') reportSummary.value = reports.value
       return
     }
-
     // 销售报表只允许业务角色；系统管理员与未知角色都不会走到这里发起请求。
-    if (!can('sales')) return
+    if (!canUseMetric('sales')) return
 
     const { weekFrom, todayFrom, tomorrow } = rangeInputs()
     const [
@@ -304,11 +314,11 @@ async function loadDashboard(): Promise<void> {
     ] = await Promise.allSettled([
       fetchSalesReport({ from: todayFrom, to: tomorrow, compare: 'PREVIOUS' }),
       fetchSalesReport({ from: weekFrom, to: tomorrow, bucket: 'DAY' }),
-      can('orderQueue') ? fetchOrderQueueSummary() : Promise.resolve(null),
-      can('refunds') ? fetchRefundQueueSummary() : Promise.resolve(null),
-      can('tickets') ? fetchTicketSummary() : Promise.resolve(null),
-      can('coupons') ? listCouponTemplates() : Promise.resolve(null),
-      can('announcements') ? listAnnouncements() : Promise.resolve(null),
+      canUseMetric('orderQueue') ? fetchOrderQueueSummary() : Promise.resolve(null),
+      canUseMetric('refunds') ? fetchRefundQueueSummary() : Promise.resolve(null),
+      canUseMetric('tickets') ? fetchTicketSummary() : Promise.resolve(null),
+      canUseMetric('coupons') ? listCouponTemplates() : Promise.resolve(null),
+      canUseMetric('announcements') ? listAnnouncements() : Promise.resolve(null),
     ])
     if (todayResult.status === 'fulfilled') salesToday.value = todayResult.value
     else loadError.value = describeApiError(todayResult.reason, '看板数据加载失败，请稍后重试。')
@@ -324,6 +334,31 @@ async function loadDashboard(): Promise<void> {
   } finally {
     loading.value = false
   }
+}
+
+/**
+ * 实时通知触发的轻量刷新：只重取待办计数与平台内容数量，不重置经营指标。
+ *
+ * 单个请求失败时保留上一次的值，不把整块看板重置为骨架；权限外的指标不会发请求，
+ * 结果统一落为 null，对应卡片本身也不会渲染。
+ */
+async function refreshTodoMetrics(): Promise<void> {
+  const [queueResult, refundResult, ticketResult, reportResult, couponResult, announcementResult] =
+    await Promise.allSettled([
+      canUseMetric('orderQueue') ? fetchOrderQueueSummary() : Promise.resolve(null),
+      canUseMetric('refunds') ? fetchRefundQueueSummary() : Promise.resolve(null),
+      canUseMetric('tickets') ? fetchTicketSummary() : Promise.resolve(null),
+      canUseMetric('reportQueue') ? fetchReportSummary() : Promise.resolve(null),
+      canUseMetric('coupons') ? listCouponTemplates() : Promise.resolve(null),
+      canUseMetric('announcements') ? listAnnouncements() : Promise.resolve(null),
+    ])
+  if (queueResult.status === 'fulfilled') queueSummary.value = queueResult.value
+  if (refundResult.status === 'fulfilled') refundSummary.value = refundResult.value
+  if (ticketResult.status === 'fulfilled') ticketSummary.value = ticketResult.value
+  if (reportResult.status === 'fulfilled') reportSummary.value = reportResult.value
+  if (couponResult.status === 'fulfilled') couponOverview.value = couponResult.value
+  if (announcementResult.status === 'fulfilled')
+    announcementOverview.value = announcementResult.value
 }
 
 /** 近 7 日区间：起点为 6 天前零点，终点为明天零点（不含）。 */
@@ -542,6 +577,14 @@ const todos = computed<TodoItem[]>(() => {
   const items: TodoItem[] = []
 
   if (workbenchMetricAllowed(role, 'orderQueue')) {
+    items.push({
+      key: 'paid',
+      label: '待接单',
+      value: summaryValue(queueSummary.value?.paid),
+      icon: ICONS.orders,
+      tone: 'blue',
+      target: { name: 'orders' },
+    })
     items.push({
       key: 'preparing',
       label: '待制作',
