@@ -64,6 +64,32 @@ export function createCouponTemplate(
   })
 }
 
+/**
+ * 修改草稿模板。
+ *
+ * 仅 DRAFT 可修改；发布后模板已有固定的领取与成本口径，服务端会按状态拒绝。
+ * 适用范围随请求整体替换，页面必须提交完整的档口列表而不是增量差异。
+ */
+export function updateCouponTemplate(
+  templateId: number,
+  request: CouponTemplateCreateRequest,
+): Promise<CouponTemplate> {
+  return apiRequest<CouponTemplate>('/coupons/admin/templates/' + templateId, {
+    method: 'PUT',
+    body: request,
+  })
+}
+
+/**
+ * 删除草稿或从未被领取的已停止模板。
+ *
+ * 有用户领取记录时服务端返回 409；页面只能用该接口清理配错的模板，
+ * 不能删除仍在发放或已有持券的模板。
+ */
+export function deleteCouponTemplate(templateId: number): Promise<null> {
+  return apiRequest<null>('/coupons/admin/templates/' + templateId, { method: 'DELETE' })
+}
+
 /** 发布草稿；领取仍受时间窗与剩余数量限制。 */
 export function publishCouponTemplate(templateId: number): Promise<null> {
   return apiRequest<null>('/coupons/admin/templates/' + templateId + '/publish', {
