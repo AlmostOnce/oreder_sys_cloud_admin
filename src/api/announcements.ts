@@ -61,6 +61,18 @@ export function publishAnnouncement(announcementId: number): Promise<Announcemen
   )
 }
 
+/**
+ * 删除草稿或已下线公告。
+ *
+ * 发布中的公告不能直接删除，服务端返回 409，必须先下线；删除为物理删除，
+ * 记录不再保留，不能通过重新发布恢复。
+ */
+export function deleteAnnouncement(announcementId: number): Promise<null> {
+  return apiRequest<null>('/products/admin/announcements/' + announcementId, {
+    method: 'DELETE',
+  })
+}
+
 /** 下线公告，使其立即从学生端首页消失；记录保留，可重新发布。 */
 export function offlineAnnouncement(announcementId: number): Promise<AnnouncementAdmin> {
   return apiRequest<AnnouncementAdmin>(

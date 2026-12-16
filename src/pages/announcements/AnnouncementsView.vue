@@ -79,6 +79,14 @@
                   >
                     下线
                   </BaseButton>
+                  <BaseButton
+                    v-if="record.status !== 1"
+                    variant="danger"
+                    :disabled="actionBusyId !== null"
+                    @click="askDelete(record)"
+                  >
+                    删除
+                  </BaseButton>
                 </td>
               </tr>
             </tbody>
@@ -216,6 +224,17 @@
       :error="confirmError"
       @confirm="confirmOffline"
     />
+
+    <ConfirmDialog
+      v-model:open="deleteOpen"
+      title="删除这条公告？"
+      :description="deleteDescription"
+      confirm-label="确认删除"
+      danger
+      :loading="deleteBusy"
+      :error="deleteError"
+      @confirm="confirmDelete"
+    />
   </main>
 </template>
 
@@ -228,6 +247,7 @@ import TableState from '../../components/TableState.vue'
 import { notify } from '../../admin/feedback.ts'
 import {
   createAnnouncement,
+  deleteAnnouncement,
   listAnnouncements,
   offlineAnnouncement,
   publishAnnouncement,
@@ -250,7 +270,8 @@ interface FormValues {
  * 职责：维护公告内容与生效时间窗口；是否真正展示由服务端按状态和时间判断。
  * 关键约束：
  * - 权限仅限总经理与系统管理员，服务端 403 会给出明确中文提示；
- * - 下线是不可逆的可见性操作，必须二次确认；记录不会删除，可再次发布；
+ * - 下线是不可逆的可见性操作，必须二次确认；下线后记录保留，可再次发布；
+ * - 草稿与已下线公告可以删除，发布中公告必须先下线，删除后不能恢复；
  * - 并发加载用递增序号丢弃过期响应；写操作期间禁止关闭对话框，避免丢失请求状态。
  */
 /** 服务端返回的全部公告（含草稿与已下线）。 */
@@ -274,6 +295,11 @@ const confirmBusy = ref(false)
 const confirmError = ref('')
 /** 等待确认下线的公告；确认框关闭后清空。 */
 const pendingOffline = ref<AnnouncementAdmin | null>(null)
+/** 删除确认框状态；与下线确认分开，避免两种不可恢复动作共用一个提示。 */
+const deleteOpen = ref(false)
+const deleteBusy = ref(false)
+const deleteError = ref('')
+const pendingDelete = ref<AnnouncementAdmin | null>(null)
 /** 正在执行发布动作的公告 ID；非空时禁止并发点击其它发布按钮。 */
 const actionBusyId = ref<number | null>(null)
 /** 每次加载自增的序号；只接受最后一次请求的结果。 */
@@ -291,6 +317,10 @@ const offlineDescription = computed(
     '将下线“' +
     (pendingOffline.value?.title ?? '') +
     '”。下线后学生端首页立即不再展示；记录会保留，可再次发布。',
+)
+
+const deleteDescription = computed(
+  () => '将永久删除“' + (pendingDelete.value?.title ?? '') + '”。删除后不能恢复。',
 )
 
 /** 返回空表单；时间留空，由用户选择开始与可选的结束时间。 */
@@ -437,6 +467,31 @@ async function confirmOffline(): Promise<void> {
     confirmError.value = errorMessage(error, '下线失败，请稍后重试。')
   } finally {
     confirmBusy.value = false
+  }
+}
+
+/** 打开删除确认框；只有草稿与已下线公告会渲染删除入口。 */
+function askDelete(record: AnnouncementAdmin): void {
+  pendingDelete.value = record
+  deleteError.value = ''
+  deleteOpen.value = true
+}
+
+/** 确认删除；成功后关闭确认框并刷新列表，失败保留原记录与错误。 */
+async function confirmDelete(): Promise<void> {
+  if (!pendingDelete.value || deleteBusy.value) return
+  deleteBusy.value = true
+  deleteError.value = ''
+  try {
+    await deleteAnnouncement(pendingDelete.value.announcementId)
+    notify('公告已删除。')
+    deleteOpen.value = false
+    pendingDelete.value = null
+    await loadRecords()
+  } catch (error) {
+    deleteError.value = errorMessage(error, '删除失败，请稍后重试。')
+  } finally {
+    deleteBusy.value = false
   }
 }
 
