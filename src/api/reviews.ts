@@ -121,6 +121,29 @@ export function getWindowRating(windowId: number, signal?: AbortSignal): Promise
 }
 
 /**
+ * 读取全平台评价流。
+ *
+ * 仅总经理可用，不限定档口，按发布时间倒序跨店分页；条目仍携带 windowId，
+ * 页面用已加载的档口列表把编号映射为名称。评分与带图筛选口径与档口分页一致，
+ * 切换筛选后同样必须回到第一页。
+ */
+export function listPlatformWindowReviews(
+  query: ReviewPageQuery = {},
+  signal?: AbortSignal,
+): Promise<CursorPage<WindowReview>> {
+  return fetchCursorPage<WindowReview>(
+    '/comments/window-reviews/admin/platform',
+    {
+      cursor: query.cursor,
+      limit: 20,
+      score: query.score ?? undefined,
+      hasImages: query.hasImages ? 'true' : undefined,
+    },
+    signal,
+  )
+}
+
+/**
  * 读取顾客侧启用档口列表。
  *
  * 总经理没有档口管理接口的访问权，管理端的评价、管理范围与优惠券页用它获取

@@ -6,6 +6,7 @@ vi.mock('../../auth/runtime.ts', () => ({ authSession: { request } }))
 
 import {
   createDiscussionIdempotencyKey,
+  listPlatformWindowReviews,
   listWindowReviews,
   replyToWindowReview,
 } from '../reviews.ts'
@@ -34,6 +35,15 @@ describe('reviews api', () => {
     await listWindowReviews(7)
     const path = request.mock.calls[0]?.[0] as string
     expect(path).toBe('/comments/window-reviews/windows/7?limit=20')
+  })
+
+  it('全平台评价流走管理员路径并保留筛选与游标', async () => {
+    request.mockResolvedValue({ items: [], nextCursor: null, hasMore: false })
+    await listPlatformWindowReviews({ cursor: 'review-9', score: 5, hasImages: true })
+    expect(request).toHaveBeenCalledWith(
+      '/comments/window-reviews/admin/platform?cursor=review-9&limit=20&score=5&hasImages=true',
+      { signal: undefined },
+    )
   })
 
   it('商家回复携带幂等键与纯文本正文', async () => {

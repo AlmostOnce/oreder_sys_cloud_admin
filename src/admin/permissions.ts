@@ -80,6 +80,14 @@ export const REVIEW_ALLOWED_ROLES: readonly AdminRole[] = [
 ]
 
 /**
+ * 全平台评价流仅总经理可见。
+ *
+ * 这是文档 §7.2 提到的平台舆情入口：按发布时间跨档口查看评价，不替代按档口的
+ * 评价管理，也不提供改删能力。后端对应接口同样只放行 GENERAL_MANAGER。
+ */
+export const PLATFORM_REVIEW_ALLOWED_ROLES: readonly AdminRole[] = ['GENERAL_MANAGER']
+
+/**
  * 售后工单允许的角色。
  *
  * 与支持管理接口的角色表达式一致：餐厅经理处理本餐厅用餐问题，总经理处理全平台，
@@ -171,6 +179,41 @@ export const NOTIFICATION_ALLOWED_ROLES: readonly AdminRole[] = [
  */
 export const SCOPE_ALLOWED_ROLES: readonly AdminRole[] = ['RESTAURANT_MANAGER', 'GENERAL_MANAGER']
 
+/**
+ * 工作台指标的数据来源权限。
+ *
+ * 工作台只按该矩阵决定“发起哪些请求、展示哪些待办”，模板里不再写角色判断。
+ * 其中 `sales` 只给业务角色，系统管理员不请求销售报表；`accounts` 只给系统管理员，
+ * 避免账号治理数据进入业务角色视图。服务端仍会逐接口复核角色与数据范围。
+ */
+export type WorkbenchMetric =
+  | 'sales'
+  | 'orderQueue'
+  | 'refunds'
+  | 'tickets'
+  | 'accounts'
+  | 'reportQueue'
+  | 'coupons'
+  | 'announcements'
+
+/**
+ * 每个工作台指标允许的角色。
+ *
+ * 复用页面已有的角色常量，避免新增一套与导航矩阵并行的权限配置；
+ * 例如 `orderQueue` 与订单工作台一致，`reportQueue` 与举报受理一致。
+ */
+export const WORKBENCH_METRIC_ALLOWED_ROLES: Record<WorkbenchMetric, readonly AdminRole[]> = {
+  sales: REPORT_ALLOWED_ROLES,
+  orderQueue: ORDER_QUEUE_ALLOWED_ROLES,
+  refunds: REFUND_ALLOWED_ROLES,
+  tickets: TICKET_ALLOWED_ROLES,
+  accounts: ACCOUNT_ALLOWED_ROLES,
+  reportQueue: REPORT_QUEUE_ALLOWED_ROLES,
+  // 平台经营总览：总经理工作台用优惠券与公告的当前生效数量补充营销视角。
+  coupons: COUPON_ALLOWED_ROLES,
+  announcements: ANNOUNCEMENT_ALLOWED_ROLES,
+}
+
 /** 页面角色矩阵；路由和侧栏都从该配置派生，避免权限文案分叉。 */
 export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
   {
@@ -208,6 +251,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     label: '评价管理',
     description: '按档口查看学生评价与讨论，回复官方说明并隐藏违规内容。',
     allowedRoles: REVIEW_ALLOWED_ROLES,
+  },
+  {
+    name: 'reviews-platform',
+    label: '全平台评价',
+    description: '跨档口查看最新评价与讨论，用于平台舆情巡检；只读，不提供改删入口。',
+    allowedRoles: PLATFORM_REVIEW_ALLOWED_ROLES,
   },
   {
     name: 'tickets',
@@ -331,7 +380,7 @@ const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]
     {
       key: 'governance',
       label: '平台治理',
-      names: ['restaurants', 'refunds', 'reviews', 'tickets'],
+      names: ['restaurants', 'refunds', 'reviews', 'reviews-platform', 'tickets'],
     },
     { key: 'marketing', label: '营销与内容', names: ['coupons', 'announcements'] },
     { key: 'authorization', label: '授权', names: ['scopes'] },
@@ -364,7 +413,8 @@ const HOME_TASK_NAMES: Record<AdminRole, readonly string[]> = {
   STALL_MANAGER: ['orders', 'pickup', 'refunds'],
   RESTAURANT_MANAGER: ['refunds', 'tickets', 'orders'],
   GENERAL_MANAGER: ['refunds', 'reviews', 'tickets'],
-  SYSTEM_ADMIN: ['accounts', 'tickets', 'announcements'],
+  // 举报受理是系统管理员每天第一优先级的入口，侧栏还有待受理角标，工作台不能再被公告挤掉。
+  SYSTEM_ADMIN: ['report-queue', 'accounts', 'tickets'],
 }
 
 /** 菜单与档口共用同一组角色边界，后端仍会再次校验具体管理范围。 */
@@ -398,6 +448,14 @@ export function roleCanAccess(
 ): boolean {
   const role = asAdminRole(roleCode)
   return role !== null && allowedRoles.includes(role)
+}
+
+/** 判断当前角色是否允许加载某个工作台指标；页面据此决定是否发起请求。 */
+export function workbenchMetricAllowed(
+  roleCode: string | undefined,
+  metric: WorkbenchMetric,
+): boolean {
+  return roleCanAccess(roleCode, WORKBENCH_METRIC_ALLOWED_ROLES[metric])
 }
 
 /** 返回角色可以访问的真实导航入口，不提供暂缺后端支持的伪页面。 */
