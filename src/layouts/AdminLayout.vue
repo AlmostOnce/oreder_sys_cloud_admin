@@ -245,7 +245,10 @@
                   class="ops-notice-item"
                   @click="openRecentNotification(item)"
                 >
-                  <span class="ops-notice-recent__dot" :class="{ 'is-unread': !item.readAt }"></span>
+                  <span
+                    class="ops-notice-recent__dot"
+                    :class="{ 'is-unread': !item.readAt }"
+                  ></span>
                   <span class="ops-notice-recent__copy">
                     <strong>{{ item.title }}</strong>
                     <small>{{ item.content }}</small>
@@ -319,6 +322,8 @@
               <p v-if="auth.errorMessage" class="ops-account-menu__error" role="alert">
                 {{ auth.errorMessage }}
               </p>
+              <BaseButton variant="quiet" @click="openNicknameDialog">修改昵称</BaseButton>
+              <BaseButton variant="quiet" @click="openPasswordDialog">修改密码</BaseButton>
               <BaseButton variant="quiet" :loading="auth.busy" @click="logout">
                 退出登录
               </BaseButton>
@@ -329,6 +334,109 @@
 
       <RouterView />
     </div>
+
+    <!-- 管理员自助资料：昵称只影响展示，密码修改成功后旧令牌立即失效。 -->
+    <dialog ref="nicknameDialog" class="ops-dialog" @cancel="closeNicknameDialog">
+      <form class="ops-dialog__form" novalidate @submit.prevent="submitNickname">
+        <div class="ops-dialog__header">
+          <h2>修改昵称</h2>
+          <p>昵称只用于管理端显示，登录仍使用用户号或邮箱。</p>
+        </div>
+
+        <p v-if="nicknameError" class="ops-alert ops-alert--error" role="alert">
+          {{ nicknameError }}
+        </p>
+
+        <FormField id="nickname-input" label="昵称" required>
+          <input
+            id="nickname-input"
+            v-model="nicknameDraft"
+            class="ops-input"
+            type="text"
+            maxlength="64"
+            autocomplete="nickname"
+            :disabled="nicknameBusy"
+          />
+        </FormField>
+
+        <div class="ops-dialog__actions">
+          <BaseButton
+            variant="neutral"
+            type="button"
+            :disabled="nicknameBusy"
+            @click="closeNicknameDialog"
+          >
+            取消
+          </BaseButton>
+          <BaseButton type="submit" :loading="nicknameBusy" :disabled="nicknameBusy">
+            保存
+          </BaseButton>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog ref="passwordDialog" class="ops-dialog" @cancel="closePasswordDialog">
+      <form class="ops-dialog__form" novalidate @submit.prevent="submitPassword">
+        <div class="ops-dialog__header">
+          <h2>修改密码</h2>
+          <p>修改后所有设备需要重新登录。</p>
+        </div>
+
+        <p v-if="passwordError" class="ops-alert ops-alert--error" role="alert">
+          {{ passwordError }}
+        </p>
+
+        <FormField id="password-current" label="当前密码" required>
+          <input
+            id="password-current"
+            v-model="passwordDraft.current"
+            class="ops-input"
+            type="password"
+            maxlength="64"
+            autocomplete="current-password"
+            :disabled="passwordBusy"
+          />
+        </FormField>
+
+        <FormField id="password-new" label="新密码" required>
+          <input
+            id="password-new"
+            v-model="passwordDraft.next"
+            class="ops-input"
+            type="password"
+            maxlength="64"
+            autocomplete="new-password"
+            :disabled="passwordBusy"
+          />
+        </FormField>
+
+        <FormField id="password-confirm" label="确认新密码" required>
+          <input
+            id="password-confirm"
+            v-model="passwordDraft.confirm"
+            class="ops-input"
+            type="password"
+            maxlength="64"
+            autocomplete="new-password"
+            :disabled="passwordBusy"
+          />
+        </FormField>
+
+        <div class="ops-dialog__actions">
+          <BaseButton
+            variant="neutral"
+            type="button"
+            :disabled="passwordBusy"
+            @click="closePasswordDialog"
+          >
+            取消
+          </BaseButton>
+          <BaseButton type="submit" :loading="passwordBusy" :disabled="passwordBusy">
+            修改密码
+          </BaseButton>
+        </div>
+      </form>
+    </dialog>
 
     <NotificationPreferenceDialog v-model:open="preferenceOpen" />
   </div>
@@ -342,7 +450,12 @@ import {
   pageTitle,
   type AdminNavigationItem,
 } from '../admin/permissions.ts'
-import { ADMIN_THEMES, applyAdminTheme, getStoredAdminTheme, type AdminTheme } from '../admin/theme.ts'
+import {
+  ADMIN_THEMES,
+  applyAdminTheme,
+  getStoredAdminTheme,
+  type AdminTheme,
+} from '../admin/theme.ts'
 import { notify } from '../admin/feedback.ts'
 import { describeApiError } from '../api/http.ts'
 import { fetchReportSummary } from '../api/contentReports.ts'
@@ -354,7 +467,9 @@ import {
 } from '../api/notifications.ts'
 import { roleLabel } from '../auth/policy.ts'
 import { useAuthStore } from '../stores/auth.ts'
+import { changeOwnPassword, updateOwnNickname } from '../api/profile.ts'
 import BaseButton from '../components/BaseButton.vue'
+import FormField from '../components/FormField.vue'
 import NotificationPreferenceDialog from '../components/NotificationPreferenceDialog.vue'
 
 /**
@@ -380,6 +495,16 @@ const themeOpen = ref(false)
 const settingsOpen = ref(false)
 /** 通知设置对话框显隐；由顶栏设置入口打开，页面内不再单独放入口。 */
 const preferenceOpen = ref(false)
+/** 修改昵称对话框及其草稿、提交状态与错误文案。 */
+const nicknameDialog = ref<HTMLDialogElement | null>(null)
+const nicknameDraft = ref('')
+const nicknameBusy = ref(false)
+const nicknameError = ref('')
+/** 修改密码对话框及三项输入；错误文案只在当前对话框内展示。 */
+const passwordDialog = ref<HTMLDialogElement | null>(null)
+const passwordDraft = ref({ current: '', next: '', confirm: '' })
+const passwordBusy = ref(false)
+const passwordError = ref('')
 /** 当前主题；启动时已由 main.ts 写到根节点，这里只保留选择器的选中态。 */
 const currentTheme = ref<AdminTheme>(getStoredAdminTheme())
 /** 当前主题名，用于按钮的无障碍标签与悬停提示。 */
@@ -416,6 +541,11 @@ const NAV_ICONS: Record<string, string[]> = {
   pickup: ['M4 10.5 8 14.5 16 6'],
   refunds: ['M4 4h12v12H4Z', 'M7.5 8h5M7.5 12h3'],
   reviews: ['M10 3.2 12 8l5 .4-3.8 3.3 1.2 4.9L10 13.9 5.6 16.6l1.2-4.9L3 8.4 8 8Z'],
+  'reviews-platform': [
+    'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z',
+    'M3 10h14',
+    'M10 3c2 2 3 4.5 3 7s-1 5-3 7c-2-2-3-4.5-3-7s1-5 3-7Z',
+  ],
   tickets: ['M3.5 5.5h13v9h-13Z', 'M3.5 5.5 10 10l6.5-4.5'],
   coupons: ['M3 8h11l3-3v10l-3-3H3Z'],
   announcements: ['M4 8v4h3l4 3V5L7 8H4Z', 'M14 7.5a3 3 0 0 1 0 5'],
@@ -427,7 +557,10 @@ const NAV_ICONS: Record<string, string[]> = {
   ],
   stats: ['M3.5 16.5h13', 'M6 16.5V9M10 16.5V4.5M14 16.5v-5'],
   reports: ['M4 3.5h12v13H4Z', 'M7 8h6M7 11h6M7 14h3'],
-  notifications: ['M5.5 8a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1H4.2L5.5 11.2Z', 'M8.4 16a1.7 1.7 0 0 0 3.2 0'],
+  notifications: [
+    'M5.5 8a4.5 4.5 0 0 1 9 0v3.2l1.3 2.1H4.2L5.5 11.2Z',
+    'M8.4 16a1.7 1.7 0 0 0 3.2 0',
+  ],
   'report-queue': ['M4 3.5h12v13H4Z', 'M7 8h6M7 11h6', 'M12.5 12.5 15 15l2.5-2.5'],
   'file-governance': ['M4 3.5h8l4 4v9H4Z', 'M12 3.5v4h4', 'M7 11h6M7 14h4'],
   'image-blacklist': [
@@ -719,6 +852,108 @@ async function logout(): Promise<void> {
     await router.replace({ name: 'login' })
   } catch {
     // 认证 Store 保留服务端错误说明，当前用户仍可重试。
+  }
+}
+
+/** 打开修改昵称对话框：收起账号菜单并回填当前昵称，避免用户重新输入。 */
+async function openNicknameDialog(): Promise<void> {
+  accountMenuOpen.value = false
+  nicknameDraft.value = auth.profile?.username ?? ''
+  nicknameError.value = ''
+  // 原生对话框必须先进入文档再调用 showModal，否则弹层无法拦截页面焦点。
+  await nextTick()
+  nicknameDialog.value?.showModal()
+}
+
+/** 昵称请求在途时禁止取消，避免对话框已关闭而请求仍在提交。 */
+function closeNicknameDialog(event?: Event): void {
+  if (nicknameBusy.value) {
+    event?.preventDefault()
+    return
+  }
+  nicknameDialog.value?.close()
+}
+
+/** 提交昵称：服务端返回落库后的资料，成功后就地刷新顶栏与侧栏显示。 */
+async function submitNickname(): Promise<void> {
+  if (nicknameBusy.value) return
+  const username = nicknameDraft.value.trim()
+  if (username.length < 2 || username.length > 64) {
+    nicknameError.value = '昵称长度为 2 至 64 个字符。'
+    return
+  }
+  nicknameBusy.value = true
+  nicknameError.value = ''
+  try {
+    const profile = await updateOwnNickname(username)
+    // 令牌与角色未变，不需要重新登录；只同步 profile，页面各处立即读到新昵称。
+    auth.updateProfile({ username: profile.username })
+    nicknameDialog.value?.close()
+    notify('昵称已更新。')
+  } catch (reason) {
+    nicknameError.value = describeApiError(reason, '昵称修改失败，请稍后重试。')
+  } finally {
+    nicknameBusy.value = false
+  }
+}
+
+/** 打开修改密码对话框：每次打开都清空输入，避免残留上一次的密码。 */
+async function openPasswordDialog(): Promise<void> {
+  accountMenuOpen.value = false
+  passwordDraft.value = { current: '', next: '', confirm: '' }
+  passwordError.value = ''
+  await nextTick()
+  passwordDialog.value?.showModal()
+}
+
+/** 改密请求在途时禁止关闭，防止旧令牌已失效却仍停留在当前页面。 */
+function closePasswordDialog(event?: Event): void {
+  if (passwordBusy.value) {
+    event?.preventDefault()
+    return
+  }
+  passwordDialog.value?.close()
+}
+
+/**
+ * 提交修改密码。
+ *
+ * 仅做与后端一致的格式校验，当前密码是否正确由服务端判断；
+ * 成功后服务端已递增凭据版本，旧访问令牌与刷新令牌立即失效，
+ * 因此必须清理本地会话并回登录页，不能再调用注销接口（会得到 401）。
+ */
+async function submitPassword(): Promise<void> {
+  if (passwordBusy.value) return
+  // 密码可能包含首尾空格，不能像昵称那样 trim，否则会与用户实际输入不一致。
+  const { current, next, confirm } = passwordDraft.value
+  if (!current) {
+    passwordError.value = '请输入当前密码。'
+    return
+  }
+  if (next.length < 6 || next.length > 64) {
+    passwordError.value = '新密码长度为 6 至 64 个字符。'
+    return
+  }
+  if (next !== confirm) {
+    passwordError.value = '两次输入的新密码不一致。'
+    return
+  }
+  if (next === current) {
+    passwordError.value = '新密码不能与当前密码相同。'
+    return
+  }
+  passwordBusy.value = true
+  passwordError.value = ''
+  try {
+    await changeOwnPassword({ currentPassword: current, newPassword: next })
+    passwordDialog.value?.close()
+    auth.clearLocalSession()
+    notify('密码已修改，请使用新密码重新登录。')
+    await router.replace({ name: 'login' })
+  } catch (reason) {
+    passwordError.value = describeApiError(reason, '密码修改失败，请稍后重试。')
+  } finally {
+    passwordBusy.value = false
   }
 }
 

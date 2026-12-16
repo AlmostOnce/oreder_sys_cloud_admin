@@ -72,6 +72,27 @@ export const useAuthStore = defineStore('auth', () => {
   /** 读取登录成功后的身份资料。 */
   const isAuthenticated = computed(() => profile.value !== null)
 
+  /**
+   * 用服务端返回的字段覆盖本地资料。
+   *
+   * 目前只用于修改昵称：令牌与角色未变，不需要重新登录，但顶栏、账号菜单
+   * 和页面标题都读同一份 profile，必须在原对象上同步，否则要刷新页面才更新。
+   */
+  function updateProfile(partial: Partial<AdminProfile>): void {
+    if (!profile.value) return
+    profile.value = { ...profile.value, ...partial }
+  }
+
+  /**
+   * 仅清理本地令牌与资料，不请求注销接口。
+   *
+   * 改密成功后服务端已递增凭据版本，旧令牌全部失效，再调注销只会得到 401；
+   * 此时直接在本地清空并回登录页，避免残留令牌让路由误判为已登录。
+   */
+  function clearLocalSession(): void {
+    authSession.clear()
+  }
+
   return {
     profile,
     initialized,
@@ -81,5 +102,7 @@ export const useAuthStore = defineStore('auth', () => {
     initialize,
     signIn,
     signOut,
+    updateProfile,
+    clearLocalSession,
   }
 })
