@@ -6,7 +6,7 @@
     @cancel="onCancel"
     @close="onClose"
   >
-    <div class="ops-dialog__form">
+    <div v-if="contentReady" class="ops-dialog__form">
       <div class="ops-dialog__header">
         <span class="ops-dialog__eyebrow">平台运营</span>
         <h2 id="broadcast-title">群发站内信</h2>
@@ -97,7 +97,9 @@
         ></textarea>
       </FormField>
 
-      <p class="broadcast-note">群发会写审计日志。提交失败时用同一批次重试，已送达的账号不会重复收到。</p>
+      <p class="broadcast-note">
+        群发会写审计日志。提交失败时用同一批次重试，已送达的账号不会重复收到。
+      </p>
 
       <div class="ops-dialog__actions">
         <BaseButton variant="neutral" :disabled="sending" @click="closeDialog">取消</BaseButton>
@@ -110,11 +112,8 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
-import {
-  broadcastNotification,
-  type NotificationBroadcastRequest,
-} from '../api/notifications.ts'
+import { nextTick, onMounted, ref, watch } from 'vue'
+import { broadcastNotification, type NotificationBroadcastRequest } from '../api/notifications.ts'
 import type { AccountRole } from '../api/accounts.ts'
 import { describeApiError } from '../api/http.ts'
 import { notify } from '../admin/feedback.ts'
@@ -132,6 +131,15 @@ const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 
 const dialogElement = ref<HTMLDialogElement | null>(null)
+/**
+ * 对话框内容延后到页面挂载后再渲染。
+ *
+ * 下拉浮层在控件挂载时就解析 append-to 选择器，而原生 dialog 的子节点先挂载、
+ * 后插入文档：首帧渲染时 .ops-broadcast-dialog 还不在 document 中，Teleport 找不到
+ * 目标后会继续读取空目标并抛出 toString 错误。页面 mounted 时对话框已插入文档，
+ * 此后渲染内部控件即可命中；此时对话框关闭，延后一个渲染周期不可见。
+ */
+const contentReady = ref(false)
 const mode = ref<'ROLE' | 'USERS'>('ROLE')
 const roleCode = ref<AccountRole | ''>('')
 const usersText = ref('')
@@ -178,6 +186,11 @@ watch(
   { immediate: true },
 )
 
+onMounted(() => {
+  // 页面挂载后对话框已进入文档，此时再放开内容，append-to 才能命中目标。
+  contentReady.value = true
+})
+
 function parseUsers(): string[] {
   const values = usersText.value
     .split(/[,，\s]+/)
@@ -215,9 +228,7 @@ async function submit(): Promise<void> {
     batchId: batchId.value,
     title: title.value.trim(),
     content: content.value.trim(),
-    ...(mode.value === 'ROLE'
-      ? { roleCode: roleCode.value }
-      : { userUuids: parseUsers() }),
+    ...(mode.value === 'ROLE' ? { roleCode: roleCode.value } : { userUuids: parseUsers() }),
   }
   try {
     const result = await broadcastNotification(body)

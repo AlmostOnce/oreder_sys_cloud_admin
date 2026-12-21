@@ -1,43 +1,18 @@
 <template>
   <main class="ops-page ops-home" :aria-busy="loading" aria-label="工作台">
-
     <p v-if="loadError" class="home-load-note" role="alert">
       {{ loadError }}
       <button type="button" @click="loadDashboard">重试</button>
     </p>
 
-    <section
-      v-if="todoTasks.length"
-      class="ops-panel home-panel home-todo"
-      aria-labelledby="todo-title"
-    >
-      <header class="home-panel__head">
-        <div>
-          <h2 id="todo-title">{{ todoTitle }}</h2>
-          <span>按当前账号的管理范围统计</span>
-        </div>
-      </header>
-      <div class="home-todo__grid">
-        <RouterLink
-          v-for="task in todoTasks"
-          :key="task.label"
-          class="home-todo__item"
-          :to="{ name: task.name }"
-        >
-          <strong>{{ task.count }}</strong>
-          <span>{{ task.label }}</span>
-        </RouterLink>
-      </div>
-      <p v-if="todoError" class="home-load-note" role="alert">{{ todoError }}</p>
-    </section>
-
     <section class="home-metrics" aria-label="今日指标">
-      <article
+      <RouterLink
         v-for="(metric, index) in metrics"
         :key="metric.label"
         class="home-metric ops-panel--rise"
         :class="`home-metric--${metric.tone}`"
         :style="{ '--i': index + 1 }"
+        :to="metric.to"
       >
         <div class="home-metric__head">
           <span class="home-metric__label">{{ metric.label }}</span>
@@ -62,11 +37,51 @@
           <span v-else class="home-metric__hint">{{ metric.hint || '—' }}</span>
           <SparklineChart v-if="metric.spark.length > 1" :values="metric.spark" />
         </div>
-      </article>
+      </RouterLink>
+    </section>
+
+    <!--
+      今日待办只放“点进去就能处理”的计数：订单、退款、工单与举报。
+      每项独立请求、独立失败，接口不可用时显示「—」，不能用 0 冒充没有待办。
+    -->
+    <section
+      v-if="todos.length"
+      class="ops-panel home-todos ops-panel--rise"
+      style="--i: 5"
+      aria-labelledby="todos-title"
+    >
+      <header class="home-todos__head">
+        <div>
+          <h2 id="todos-title">今日待办</h2>
+          <span>按当前账号数据范围统计</span>
+        </div>
+      </header>
+      <div class="home-todos__grid">
+        <RouterLink
+          v-for="todo in todos"
+          :key="todo.key"
+          class="home-todo"
+          :class="`home-todo--${todo.tone}`"
+          :to="todo.target"
+        >
+          <span class="home-todo__icon" aria-hidden="true">
+            <svg viewBox="0 0 20 20">
+              <path v-for="path in todo.icon" :key="path" :d="path" />
+            </svg>
+          </span>
+          <span class="home-todo__copy">
+            <span class="home-todo__label">{{ todo.label }}</span>
+            <strong class="home-todo__value">{{ todo.value }}</strong>
+          </span>
+          <svg class="home-todo__arrow" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5" />
+          </svg>
+        </RouterLink>
+      </div>
     </section>
 
     <div class="home-dash">
-      <section class="ops-panel home-panel home-panel--trend ops-panel--rise" style="--i: 5">
+      <section class="ops-panel home-panel home-panel--trend ops-panel--rise" style="--i: 6">
         <header class="home-panel__head">
           <div>
             <h2>{{ trendTitle }}</h2>
@@ -81,7 +96,7 @@
         />
       </section>
 
-      <section class="ops-panel home-panel home-panel--dist ops-panel--rise" style="--i: 6">
+      <section class="ops-panel home-panel home-panel--dist ops-panel--rise" style="--i: 7">
         <header class="home-panel__head">
           <div>
             <h2>{{ distributionTitle }}</h2>
@@ -101,7 +116,7 @@
     <div class="home-bottom">
       <section
         class="ops-panel home-panel ops-panel--rise"
-        style="--i: 7"
+        style="--i: 8"
         aria-labelledby="utilities-title"
       >
         <header class="home-panel__head">
@@ -131,7 +146,7 @@
 
       <section
         class="ops-panel home-panel ops-panel--rise"
-        style="--i: 8"
+        style="--i: 9"
         aria-labelledby="account-title"
       >
         <header class="home-panel__head">
@@ -169,21 +184,27 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { navigationGroupsForRole, primaryTasksForRole } from '../../admin/permissions.ts'
 import {
-  fetchSalesReport,
+  navigationGroupsForRole,
+  primaryTasksForRole,
+  workbenchMetricAllowed,
+  type WorkbenchMetric,
+} from '../../admin/permissions.ts'
+import {
   fetchOrderQueueSummary,
+  fetchSalesReport,
   type OrderQueueSummary,
   type SalesReport,
 } from '../../api/order-admin.ts'
-import {
-  fetchRefundQueueSummary,
-  type RefundQueueSummary,
-} from '../../api/orders.ts'
+import { fetchRefundQueueSummary, type RefundQueueSummary } from '../../api/orders.ts'
 import {
   fetchAccountDirectorySummary,
   type AccountDirectorySummary,
 } from '../../api/account-summary.ts'
+import { fetchReportSummary, type ReportSummary } from '../../api/contentReports.ts'
+import { fetchTicketSummary, type TicketSummary } from '../../api/tickets.ts'
+import { listCouponTemplates, type CouponTemplate } from '../../api/coupons.ts'
+import { listAnnouncements, type AnnouncementAdmin } from '../../api/announcements.ts'
 import { describeApiError } from '../../api/http.ts'
 import { roleLabel } from '../../auth/policy.ts'
 import { useAuthStore } from '../../stores/auth.ts'
@@ -194,9 +215,9 @@ import DonutChart from '../../components/charts/DonutChart.vue'
 /**
  * 工作台：按角色组合真实数据，不展示后端尚未提供的指标。
  *
- * 系统管理员：账号目录全量汇总（总数/启用/封禁/管理角色）、近 7 日新增、角色分布。
- * 业务角色：今日经营报表（订单/销售额/客单价/份数）、近 7 日订单趋势、档口销售分布。
- * 两条分支都只用服务端已返回的数据；请求失败时保留卡片骨架并给出重试入口，
+ * 系统管理员：账号目录汇总 + 待受理工单/举报，不请求任何经营数据；
+ * 业务角色：今日经营报表、近 7 日趋势与档口分布，再按角色附加订单、退款、工单待办。
+ * 主数据失败时显示页面级重试；待办计数彼此独立，单个失败只让对应卡片显示「—」，
  * 不用 0 或演示数据冒充真实结果。
  */
 const auth = useAuthStore()
@@ -204,10 +225,11 @@ const roleName = computed(() => roleLabel(auth.profile?.roleCode ?? ''))
 const groups = computed(() => navigationGroupsForRole(auth.profile?.roleCode))
 const primaryTasks = computed(() => primaryTasksForRole(auth.profile?.roleCode))
 const isSystemAdmin = computed(() => auth.profile?.roleCode === 'SYSTEM_ADMIN')
-const isStallManager = computed(() => auth.profile?.roleCode === 'STALL_MANAGER')
 
-/** 待办卡标题：店主是本档口口径，经理与总经理是授权范围口径。 */
-const todoTitle = computed(() => (isStallManager.value ? '本档口待办' : '当前待办'))
+/** 当前角色是否有权请求某项工作台指标；页面与请求共用同一份角色矩阵。 */
+function canUseMetric(metric: WorkbenchMetric): boolean {
+  return workbenchMetricAllowed(auth.profile?.roleCode, metric)
+}
 
 /** 头像占位字符。 */
 const avatarInitial = computed(() => auth.profile?.username.trim().charAt(0).toUpperCase() || '管')
@@ -217,15 +239,20 @@ const avatarInitial = computed(() => auth.profile?.username.trim().charAt(0).toU
 const salesToday = ref<SalesReport | null>(null)
 const salesWeek = ref<SalesReport | null>(null)
 const accountSummary = ref<AccountDirectorySummary | null>(null)
-const orderTodo = ref<OrderQueueSummary | null>(null)
-const refundTodo = ref<RefundQueueSummary | null>(null)
-const todoError = ref('')
+/** 待办计数各自独立，null 表示接口未返回或请求失败，不能被当成 0。 */
+const queueSummary = ref<OrderQueueSummary | null>(null)
+const refundSummary = ref<RefundQueueSummary | null>(null)
+const ticketSummary = ref<TicketSummary | null>(null)
+const reportSummary = ref<ReportSummary | null>(null)
+/** 总经理平台经营总览：优惠券与公告列表用于统计当前生效数量，其他角色保持 null。 */
+const couponOverview = ref<CouponTemplate[] | null>(null)
+const announcementOverview = ref<AnnouncementAdmin[] | null>(null)
 const loading = ref(false)
 const loadError = ref('')
 
 /** 实时通知只刷新待办计数，不重拉经营指标，避免新订单把整块看板闪成骨架。 */
 function onTodoChanged(): void {
-  void loadTodos()
+  void refreshTodoMetrics()
 }
 
 onMounted(() => {
@@ -237,30 +264,71 @@ onUnmounted(() => {
   window.removeEventListener('admin-todo-changed', onTodoChanged)
 })
 
-/** 按当前角色加载对应数据；重新加载时先清空旧结果，避免两套口径混用。 */
+/**
+ * 按当前角色并发加载工作台数据。
+ *
+ * 账号汇总与销售报表是主数据，失败时给出页面级重试；待办计数用 `Promise.allSettled`
+ * 互相隔离，任何一个服务暂不可用都不会拖垮其他卡片，也不会把第一页条数当成总数。
+ */
 async function loadDashboard(): Promise<void> {
   loading.value = true
   loadError.value = ''
   salesToday.value = null
   salesWeek.value = null
   accountSummary.value = null
-  orderTodo.value = null
-  refundTodo.value = null
-  todoError.value = ''
+  queueSummary.value = null
+  refundSummary.value = null
+  ticketSummary.value = null
+  reportSummary.value = null
+  couponOverview.value = null
+  announcementOverview.value = null
 
   try {
-    if (isSystemAdmin.value) {
-      accountSummary.value = await fetchAccountDirectorySummary()
+    if (canUseMetric('accounts')) {
+      const [accounts, tickets, reports] = await Promise.allSettled([
+        fetchAccountDirectorySummary(),
+        canUseMetric('tickets') ? fetchTicketSummary() : Promise.resolve(null),
+        canUseMetric('reportQueue') ? fetchReportSummary() : Promise.resolve(null),
+      ])
+      if (accounts.status === 'fulfilled') {
+        accountSummary.value = accounts.value
+      } else {
+        loadError.value = describeApiError(accounts.reason, '看板数据加载失败，请稍后重试。')
+      }
+      if (tickets.status === 'fulfilled') ticketSummary.value = tickets.value
+      if (reports.status === 'fulfilled') reportSummary.value = reports.value
       return
     }
-    await loadTodos()
+    // 销售报表只允许业务角色；系统管理员与未知角色都不会走到这里发起请求。
+    if (!canUseMetric('sales')) return
+
     const { weekFrom, todayFrom, tomorrow } = rangeInputs()
-    const [today, week] = await Promise.all([
+    const [
+      todayResult,
+      weekResult,
+      queueResult,
+      refundResult,
+      ticketResult,
+      couponResult,
+      announcementResult,
+    ] = await Promise.allSettled([
       fetchSalesReport({ from: todayFrom, to: tomorrow, compare: 'PREVIOUS' }),
       fetchSalesReport({ from: weekFrom, to: tomorrow, bucket: 'DAY' }),
+      canUseMetric('orderQueue') ? fetchOrderQueueSummary() : Promise.resolve(null),
+      canUseMetric('refunds') ? fetchRefundQueueSummary() : Promise.resolve(null),
+      canUseMetric('tickets') ? fetchTicketSummary() : Promise.resolve(null),
+      canUseMetric('coupons') ? listCouponTemplates() : Promise.resolve(null),
+      canUseMetric('announcements') ? listAnnouncements() : Promise.resolve(null),
     ])
-    salesToday.value = today
-    salesWeek.value = week
+    if (todayResult.status === 'fulfilled') salesToday.value = todayResult.value
+    else loadError.value = describeApiError(todayResult.reason, '看板数据加载失败，请稍后重试。')
+    if (weekResult.status === 'fulfilled') salesWeek.value = weekResult.value
+    if (queueResult.status === 'fulfilled') queueSummary.value = queueResult.value
+    if (refundResult.status === 'fulfilled') refundSummary.value = refundResult.value
+    if (ticketResult.status === 'fulfilled') ticketSummary.value = ticketResult.value
+    if (couponResult.status === 'fulfilled') couponOverview.value = couponResult.value
+    if (announcementResult.status === 'fulfilled')
+      announcementOverview.value = announcementResult.value
   } catch (error) {
     loadError.value = describeApiError(error, '看板数据加载失败，请稍后重试。')
   } finally {
@@ -268,26 +336,29 @@ async function loadDashboard(): Promise<void> {
   }
 }
 
-/** 待办计数与经营指标分开加载：角标类数据失败不应让整块看板不可用。 */
-async function loadTodos(): Promise<void> {
-  const role = auth.profile?.roleCode
-  const failed: string[] = []
-  todoError.value = ''
-  if (role === 'STALL_MANAGER' || role === 'RESTAURANT_MANAGER') {
-    try {
-      orderTodo.value = await fetchOrderQueueSummary()
-    } catch {
-      failed.push('订单')
-    }
-  }
-  if (role === 'STALL_MANAGER' || role === 'RESTAURANT_MANAGER' || role === 'GENERAL_MANAGER') {
-    try {
-      refundTodo.value = await fetchRefundQueueSummary()
-    } catch {
-      failed.push('退款')
-    }
-  }
-  if (failed.length) todoError.value = `${failed.join('、')}待办计数加载失败，请稍后刷新。`
+/**
+ * 实时通知触发的轻量刷新：只重取待办计数与平台内容数量，不重置经营指标。
+ *
+ * 单个请求失败时保留上一次的值，不把整块看板重置为骨架；权限外的指标不会发请求，
+ * 结果统一落为 null，对应卡片本身也不会渲染。
+ */
+async function refreshTodoMetrics(): Promise<void> {
+  const [queueResult, refundResult, ticketResult, reportResult, couponResult, announcementResult] =
+    await Promise.allSettled([
+      canUseMetric('orderQueue') ? fetchOrderQueueSummary() : Promise.resolve(null),
+      canUseMetric('refunds') ? fetchRefundQueueSummary() : Promise.resolve(null),
+      canUseMetric('tickets') ? fetchTicketSummary() : Promise.resolve(null),
+      canUseMetric('reportQueue') ? fetchReportSummary() : Promise.resolve(null),
+      canUseMetric('coupons') ? listCouponTemplates() : Promise.resolve(null),
+      canUseMetric('announcements') ? listAnnouncements() : Promise.resolve(null),
+    ])
+  if (queueResult.status === 'fulfilled') queueSummary.value = queueResult.value
+  if (refundResult.status === 'fulfilled') refundSummary.value = refundResult.value
+  if (ticketResult.status === 'fulfilled') ticketSummary.value = ticketResult.value
+  if (reportResult.status === 'fulfilled') reportSummary.value = reportResult.value
+  if (couponResult.status === 'fulfilled') couponOverview.value = couponResult.value
+  if (announcementResult.status === 'fulfilled')
+    announcementOverview.value = announcementResult.value
 }
 
 /** 近 7 日区间：起点为 6 天前零点，终点为明天零点（不含）。 */
@@ -311,31 +382,6 @@ function dateTime(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T00:00:00`
 }
 
-/** 待办卡条目：订单三项按同一档口维度，退款一项按角色口径。 */
-const todoTasks = computed<{ name: string; label: string; count: number }[]>(() => {
-  const role = auth.profile?.roleCode
-  if (role !== 'STALL_MANAGER' && role !== 'RESTAURANT_MANAGER' && role !== 'GENERAL_MANAGER') {
-    return []
-  }
-  const tasks: { name: string; label: string; count: number }[] = []
-  if (role !== 'GENERAL_MANAGER') {
-    tasks.push(
-      { name: 'orders', label: '待接单', count: orderTodo.value?.paid ?? 0 },
-      { name: 'orders', label: '制作中', count: orderTodo.value?.preparing ?? 0 },
-      { name: 'orders', label: '待取货', count: orderTodo.value?.waitingPickup ?? 0 },
-    )
-  }
-  tasks.push({
-    name: 'refunds',
-    label: role === 'STALL_MANAGER' ? '待审批退款' : '争议退款',
-    count:
-      role === 'STALL_MANAGER'
-        ? (refundTodo.value?.pendingApproval ?? 0)
-        : (refundTodo.value?.escalated ?? 0),
-  })
-  return tasks
-})
-
 /* ---------- 指标卡 ---------- */
 
 interface Metric {
@@ -347,6 +393,8 @@ interface Metric {
   spark: number[]
   icon: string[]
   tone: 'honey' | 'green' | 'blue' | 'rose'
+  /** 点击指标卡进入的处理页；不携带档口参数，目标页仍按各自范围选择档口。 */
+  to: { name: string }
 }
 
 const ICONS = {
@@ -364,6 +412,13 @@ const ICONS = {
     'M10 3.5 15.5 5.5v4c0 3.4-2.3 5.9-5.5 7-3.2-1.1-5.5-3.6-5.5-7v-4L10 3.5Z',
     'M8 9.8l1.4 1.4 2.8-2.8',
   ],
+  preparing: ['M10 3.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Z', 'M10 6.5V10l2.6 1.5'],
+  pickup: ['M4 10.5 8 14.5 16 6'],
+  refund: ['M4 4h12v12H4Z', 'M7.5 8h5M7.5 12h3'],
+  ticket: ['M3.5 5.5h13v9h-13Z', 'M3.5 5.5 10 10l6.5-4.5'],
+  report: ['M4 3.5h12v13H4Z', 'M7 8h6M7 11h6', 'M12.5 12.5 15 15l2.5-2.5'],
+  coupon: ['M3 8h11l3-3v10l-3-3H3Z'],
+  announcement: ['M4 8v4h3l4 3V5L7 8H4Z', 'M14 7.5a3 3 0 0 1 0 5'],
 }
 
 const metrics = computed<Metric[]>(() => {
@@ -385,6 +440,7 @@ function salesMetrics(): Metric[] {
       spark: trend.map((point) => point.orderCount),
       icon: ICONS.orders,
       tone: 'honey',
+      to: { name: 'reports' },
     },
     {
       label: '今日销售额',
@@ -393,6 +449,7 @@ function salesMetrics(): Metric[] {
       spark: trend.map((point) => Number(point.grossAmount)),
       icon: ICONS.money,
       tone: 'green',
+      to: { name: 'reports' },
     },
     {
       label: '客单价',
@@ -403,6 +460,7 @@ function salesMetrics(): Metric[] {
       ),
       icon: ICONS.avg,
       tone: 'blue',
+      to: { name: 'reports' },
     },
     {
       label: '今日售出份数',
@@ -411,6 +469,7 @@ function salesMetrics(): Metric[] {
       spark: [],
       icon: ICONS.portion,
       tone: 'rose',
+      to: { name: 'reports' },
     },
   ]
 }
@@ -428,6 +487,7 @@ function adminMetrics(): Metric[] {
       spark: summary?.dailyTotal ?? [],
       icon: ICONS.users,
       tone: 'honey',
+      to: { name: 'accounts' },
     },
     {
       label: '启用账号',
@@ -436,6 +496,7 @@ function adminMetrics(): Metric[] {
       spark: [],
       icon: ICONS.enabled,
       tone: 'green',
+      to: { name: 'accounts' },
     },
     {
       label: '封禁中',
@@ -444,6 +505,7 @@ function adminMetrics(): Metric[] {
       spark: [],
       icon: ICONS.banned,
       tone: 'rose',
+      to: { name: 'accounts' },
     },
     {
       label: '管理角色',
@@ -452,8 +514,170 @@ function adminMetrics(): Metric[] {
       spark: [],
       icon: ICONS.shield,
       tone: 'blue',
+      to: { name: 'accounts' },
     },
   ]
+}
+
+/* ---------- 今日待办 ---------- */
+
+interface TodoItem {
+  key: string
+  label: string
+  value: string
+  icon: string[]
+  tone: 'honey' | 'green' | 'blue' | 'rose'
+  target: { name: string }
+}
+
+/**
+ * 正在领取时间窗内、且仍有库存的已发布券数量。
+ *
+ * 只做展示性汇总，不参与发放判断；数据未加载或请求失败时为 null，
+ * 由卡片显示「—」，不能用 0 冒充没有活动。
+ */
+const activeCouponCount = computed<number | null>(() => {
+  if (!couponOverview.value) return null
+  const now = Date.now()
+  return couponOverview.value.filter(
+    (template) =>
+      template.status === 'PUBLISHED' &&
+      parseLocalTime(template.claimStartAt) <= now &&
+      parseLocalTime(template.claimEndAt) > now &&
+      template.remainingQuantity > 0,
+  ).length
+})
+
+/** 当前处于生效时间窗内的已发布公告数量；口径与首页实际展示一致。 */
+const liveAnnouncementCount = computed<number | null>(() => {
+  if (!announcementOverview.value) return null
+  const now = Date.now()
+  return announcementOverview.value.filter(
+    (announcement) =>
+      announcement.status === 1 &&
+      parseLocalTime(announcement.startAt) <= now &&
+      (!announcement.endAt || parseLocalTime(announcement.endAt) > now),
+  ).length
+})
+
+/** 后端 LocalDateTime 不带时区，按浏览器本地时间解析，仅用于展示性计数。 */
+function parseLocalTime(value: string): number {
+  const parsed = new Date(value).getTime()
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
+/**
+ * 按角色组装待办卡片。
+ *
+ * 只展示当前账号有权处理的队列，互不替代：档口看订单与退款，经理另加工单，
+ * 管理员只看平台治理的工单与举报。所有计数来自服务端 summary，不在前端推算。
+ */
+const todos = computed<TodoItem[]>(() => {
+  const role = auth.profile?.roleCode
+  const items: TodoItem[] = []
+
+  if (workbenchMetricAllowed(role, 'orderQueue')) {
+    items.push({
+      key: 'paid',
+      label: '待接单',
+      value: summaryValue(queueSummary.value?.paid),
+      icon: ICONS.orders,
+      tone: 'blue',
+      target: { name: 'orders' },
+    })
+    items.push({
+      key: 'preparing',
+      label: '待制作',
+      value: summaryValue(queueSummary.value?.preparing),
+      icon: ICONS.preparing,
+      tone: 'honey',
+      target: { name: 'orders' },
+    })
+    items.push({
+      key: 'pickup',
+      label: '待取餐',
+      value: summaryValue(queueSummary.value?.waitingPickup),
+      icon: ICONS.pickup,
+      tone: 'green',
+      target: { name: 'orders' },
+    })
+  }
+
+  if (workbenchMetricAllowed(role, 'refunds')) {
+    // 档口负责人只处理待审批，经理与总经理只看争议；口径与退款队列保持一致。
+    const pending =
+      role === 'STALL_MANAGER'
+        ? refundSummary.value?.pendingApproval
+        : refundSummary.value?.escalated
+    items.push({
+      key: 'refunds',
+      label: role === 'STALL_MANAGER' ? '退款待批' : '争议退款',
+      value: summaryValue(pending),
+      icon: ICONS.refund,
+      tone: 'rose',
+      target: { name: 'refunds' },
+    })
+  }
+
+  if (workbenchMetricAllowed(role, 'tickets')) {
+    items.push({
+      key: 'tickets',
+      label: '待受理工单',
+      value: summaryValue(ticketSummary.value?.pending),
+      icon: ICONS.ticket,
+      tone: 'blue',
+      target: { name: 'tickets' },
+    })
+  }
+
+  if (workbenchMetricAllowed(role, 'reportQueue')) {
+    items.push({
+      key: 'reports',
+      label: '待受理举报',
+      value: summaryValue(reportSummary.value?.pending),
+      icon: ICONS.report,
+      tone: 'honey',
+      target: { name: 'report-queue' },
+    })
+  }
+
+  // 平台经营总览：只在总经理业务分支追加营销视角；系统管理员公告列表未加载，不展示该卡。
+  if (workbenchMetricAllowed(role, 'coupons')) {
+    items.push({
+      key: 'coupons',
+      label: '在投优惠券',
+      value: overviewValue(activeCouponCount.value),
+      icon: ICONS.coupon,
+      tone: 'honey',
+      target: { name: 'coupons' },
+    })
+  }
+  if (!isSystemAdmin.value && workbenchMetricAllowed(role, 'announcements')) {
+    items.push({
+      key: 'announcements',
+      label: '展示中公告',
+      value: overviewValue(liveAnnouncementCount.value),
+      icon: ICONS.announcement,
+      tone: 'green',
+      target: { name: 'announcements' },
+    })
+  }
+
+  return items
+})
+
+/** 总览计数：加载中显示省略号；数据未返回或失败显示「—」，真实的 0 仍显示 0。 */
+function overviewValue(value: number | null): string {
+  if (loading.value) return '…'
+  if (value === null) return '—'
+  return groupedNumber(value)
+}
+
+/** 待办数值：加载中显示省略号；接口未返回或失败显示「—」，真实的 0 仍显示 0。 */
+function summaryValue(value: number | null | undefined): string {
+  if (loading.value) return '…'
+  if (value === undefined || value === null) return '—'
+  return groupedNumber(value)
 }
 
 /* ---------- 趋势图 ---------- */
@@ -551,6 +775,13 @@ const MODULE_META: Record<string, { icon: string[] }> = {
   pickup: { icon: ['M4 10.5 8 14.5 16 6'] },
   refunds: { icon: ['M4 4h12v12H4Z', 'M7.5 8h5M7.5 12h3'] },
   reviews: { icon: ['M10 3.2 12 8l5 .4-3.8 3.3 1.2 4.9L10 13.9 5.6 16.6l1.2-4.9L3 8.4 8 8Z'] },
+  'reviews-platform': {
+    icon: [
+      'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Z',
+      'M3 10h14',
+      'M10 3c2 2 3 4.5 3 7s-1 5-3 7c-2-2-3-4.5-3-7s1-5 3-7Z',
+    ],
+  },
   tickets: { icon: ['M3.5 5.5h13v9h-13Z', 'M3.5 5.5 10 10l6.5-4.5'] },
   coupons: { icon: ['M3 8h11l3-3v10l-3-3H3Z'] },
   announcements: { icon: ['M4 8v4h3l4 3V5L7 8H4Z', 'M14 7.5a3 3 0 0 1 0 5'] },
@@ -685,52 +916,6 @@ function formatDateTime(value: string): string {
   cursor: pointer;
 }
 
-/* 待办卡：订单三项与退款一项等宽并排，点击直达对应队列。 */
-.home-todo {
-  margin-bottom: 14px;
-}
-
-.home-todo__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 10px;
-}
-
-.home-todo__item {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--ops-border-soft);
-  border-radius: var(--ops-radius-control);
-  background: var(--ops-surface-sunken);
-  color: var(--ops-ink);
-  text-decoration: none;
-  transition: box-shadow var(--ops-dur-fast) var(--ops-ease);
-}
-
-.home-todo__item:hover {
-  box-shadow: var(--ops-shadow-hover);
-}
-
-.home-todo__item:focus-visible {
-  outline: none;
-  box-shadow: var(--ops-focus-ring-inset);
-}
-
-.home-todo__item strong {
-  color: var(--ops-honey);
-  font-family: var(--font-mono);
-  font-size: 22px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.2;
-}
-
-.home-todo__item span {
-  color: var(--ops-muted);
-  font-size: 12px;
-}
-
 /* 指标卡：四列等宽，卡片内的图标只做类别提示，不承担数值语义。 */
 .home-metrics {
   display: grid;
@@ -744,13 +929,20 @@ function formatDateTime(value: string): string {
   padding: 18px;
   border: 1px solid var(--ops-glass-border);
   border-radius: var(--ops-radius-card);
+  color: inherit;
   background: linear-gradient(165deg, rgb(255 255 255 / 26%), rgb(255 255 255 / 16%));
   box-shadow: var(--ops-glass-edge), var(--ops-shadow-panel);
+  text-decoration: none;
   backdrop-filter: blur(8px) saturate(140%);
   -webkit-backdrop-filter: blur(8px) saturate(140%);
   transition:
     box-shadow var(--ops-dur-base) var(--ops-ease),
     transform var(--ops-dur-base) var(--ops-ease);
+}
+
+.home-metric:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
 }
 
 .home-metric:hover {
@@ -878,6 +1070,160 @@ function formatDateTime(value: string): string {
 
 .home-metric--rose :deep(.sparkline) {
   color: var(--ops-chart-4);
+}
+
+/* 今日待办：只放可点击的处理入口，四列与指标卡对齐，窄屏逐级降为两列与单列。 */
+.home-todos {
+  margin-top: 16px;
+  overflow: hidden;
+}
+
+.home-todos__head {
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--ops-border-soft);
+}
+
+.home-todos__head > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 9px;
+}
+
+.home-todos__head h2 {
+  margin: 0;
+  color: var(--ops-ink);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.home-todos__head span {
+  overflow: hidden;
+  color: var(--ops-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-todos__grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 20px 18px;
+}
+
+.home-todo {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 14px;
+  border: 1px solid var(--ops-glass-border);
+  border-radius: 11px;
+  color: var(--ops-ink);
+  background: rgb(255 255 255 / 56%);
+  text-decoration: none;
+  transition:
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    box-shadow var(--ops-dur-fast) var(--ops-ease),
+    transform var(--ops-dur-fast) var(--ops-ease);
+}
+
+.home-todo:hover {
+  border-color: var(--ops-honey-line);
+  background: #fff;
+  box-shadow: 0 12px 24px -20px rgb(90 68 35 / 40%);
+  transform: translateY(-2px);
+}
+
+.home-todo:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.home-todo:focus-visible {
+  outline: 2px solid var(--ops-primary);
+  outline-offset: 2px;
+}
+
+.home-todo__icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 12px;
+}
+
+.home-todo__icon svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.home-todo--honey .home-todo__icon {
+  color: var(--ops-avatar-1-ink);
+  background: var(--ops-avatar-1);
+}
+
+.home-todo--green .home-todo__icon {
+  color: var(--ops-avatar-2-ink);
+  background: var(--ops-avatar-2);
+}
+
+.home-todo--blue .home-todo__icon {
+  color: var(--ops-avatar-3-ink);
+  background: var(--ops-avatar-3);
+}
+
+.home-todo--rose .home-todo__icon {
+  color: var(--ops-avatar-4-ink);
+  background: var(--ops-avatar-4);
+}
+
+.home-todo__copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.home-todo__label {
+  overflow: hidden;
+  color: var(--ops-muted);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-todo__value {
+  color: var(--ops-ink);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.home-todo__arrow {
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: var(--ops-muted);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
 }
 
 /* 图表区：趋势占 2 份，环图占 1 份；窄屏改为上下排列。 */
@@ -1116,7 +1462,8 @@ function formatDateTime(value: string): string {
 }
 
 @media (max-width: 1180px) {
-  .home-metrics {
+  .home-metrics,
+  .home-todos__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1149,8 +1496,13 @@ function formatDateTime(value: string): string {
 }
 
 @media (max-width: 560px) {
-  .home-metrics {
+  .home-metrics,
+  .home-todos__grid {
     grid-template-columns: 1fr;
+  }
+
+  .home-todos__grid {
+    padding: 14px 16px 16px;
   }
 
   .home-utilities {
@@ -1166,6 +1518,8 @@ function formatDateTime(value: string): string {
 /* 减少动态：卡片悬停不再位移，只保留阴影变化。 */
 @media (prefers-reduced-motion: reduce) {
   .home-metric:hover,
+  .home-todo:hover,
+  .home-todo:active,
   .home-utility:hover,
   .home-utility:active {
     transform: none;

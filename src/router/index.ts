@@ -14,6 +14,7 @@ import {
   ORDER_QUEUE_ALLOWED_ROLES,
   pageTitle,
   PICKUP_ALLOWED_ROLES,
+  PLATFORM_REVIEW_ALLOWED_ROLES,
   REFUND_ALLOWED_ROLES,
   REPORT_ALLOWED_ROLES,
   REPORT_QUEUE_ALLOWED_ROLES,
@@ -88,6 +89,14 @@ const router = createRouter({
           name: 'reviews',
           component: () => import('../pages/reviews/ReviewsView.vue'),
           meta: { allowedRoles: REVIEW_ALLOWED_ROLES },
+        },
+        {
+          // 同一组件以平台模式进入：默认展示跨档口评价流，仍可切回按档口。
+          path: 'reviews/platform',
+          name: 'reviews-platform',
+          component: () => import('../pages/reviews/ReviewsView.vue'),
+          props: { platformFirst: true },
+          meta: { allowedRoles: PLATFORM_REVIEW_ALLOWED_ROLES },
         },
         {
           path: 'tickets',

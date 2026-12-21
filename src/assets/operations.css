@@ -949,6 +949,11 @@
 }
 
 .ops-page {
+  /*
+   * 内容区随视口铺满，不再固定 1440px 上限。
+   * 固定上限会让 27 寸及以上屏幕两侧留下大块空白，也会让表格失去可用宽度；
+   * 可读性由面板、表格列宽和页头结构控制，而不是靠收窄整个页面。
+   */
   width: min(100%, var(--page-max));
   margin: 0 auto;
   padding: 22px 24px 48px;
@@ -1678,6 +1683,18 @@
 
 .ops-form-note {
   margin: -4px 0 0;
+}
+
+/* 超宽屏只增加两侧留白，内容仍铺满，避免表格与窗口边缘贴在一起。 */
+@media (min-width: 1800px) {
+  .ops-topbar {
+    padding: 0 32px;
+  }
+
+  .ops-page {
+    padding-right: 32px;
+    padding-left: 32px;
+  }
 }
 
 @media (max-width: 1000px) {

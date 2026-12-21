@@ -70,6 +70,23 @@ export interface TicketQueueQuery {
   cursor?: string | null
 }
 
+/** 工单待办计数，与后端工单 summary 接口对齐。 */
+export interface TicketSummary {
+  pending: number
+  processing: number
+  closed: number
+}
+
+/**
+ * 读取当前账号可处理的工单计数。
+ *
+ * 系统管理员只统计软件工单，餐厅经理与总经理按各自数据范围统计；
+ * 与工单队列共用同一套角色与范围规则，前端不传范围参数。
+ */
+export function fetchTicketSummary(signal?: AbortSignal): Promise<TicketSummary> {
+  return apiRequest<TicketSummary>('/support/management/tickets/summary', { signal })
+}
+
 /**
  * 拉取当前账号可处理的管理端工单队列。
  *

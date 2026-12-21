@@ -2,7 +2,7 @@
   <main class="ops-page" aria-labelledby="page-title">
     <section class="ops-page-heading">
       <div>
-        <h1 id="page-title">评价管理</h1>
+        <h1 id="page-title">{{ platformMode ? '全平台评价' : '评价管理' }}</h1>
       </div>
       <BaseButton
         variant="neutral"
@@ -22,7 +22,31 @@
     -->
     <section class="ops-panel reviews-filter-panel" aria-label="评价筛选条件">
       <div class="reviews-filter">
-        <FormField id="review-window" label="档口" :error="windowsError ? '' : undefined">
+        <!--
+          总经理可在“按档口”和“全平台”之间切换；其他角色没有全平台视图，不渲染这一组。
+          仍用原生 radio 承载键盘与读屏，视觉由相邻胶囊承接，与评分筛选保持同一套交互。
+        -->
+        <fieldset v-if="isGeneralManager" class="reviews-filter__group reviews-mode">
+          <legend>范围</legend>
+          <label v-for="option in modeOptions" :key="option.label" class="review-pill">
+            <input
+              v-model="platformMode"
+              type="radio"
+              name="review-mode"
+              :value="option.value"
+              class="ops-visually-hidden"
+              @change="onModeChange"
+            />
+            <span>{{ option.label }}</span>
+          </label>
+        </fieldset>
+
+        <FormField
+          v-if="!platformMode"
+          id="review-window"
+          label="档口"
+          :error="windowsError ? '' : undefined"
+        >
           <!--
             0 表示尚未选档口；加载中 / 无档口时下拉处于禁用态，
             用占位提示交代当前状态，不占用可选条目。
@@ -87,7 +111,7 @@
       右侧档口名与条数承担标签职责。没有筛选档口时整块不渲染，不留空壳。
     -->
     <section
-      v-if="selectedWindowId && rating"
+      v-if="!platformMode && selectedWindowId && rating"
       class="ops-panel reviews-summary"
       aria-label="档口评分概览"
     >
@@ -111,7 +135,13 @@
     <section class="ops-panel ops-list-panel reviews-list-panel" aria-label="学生评价列表">
       <div class="ops-list-toolbar">
         <span class="ops-list-count">
-          {{ selectedWindowId ? `已加载 ${reviews.length} 条评价` : '未选择档口' }}
+          {{
+            platformMode
+              ? `已加载 ${reviews.length} 条全平台评价`
+              : selectedWindowId
+                ? `已加载 ${reviews.length} 条评价`
+                : '未选择档口'
+          }}
         </span>
         <span class="reviews-toolbar-hint">每页 20 条</span>
       </div>
@@ -138,7 +168,12 @@
               </span>
               <div class="review-card__identity">
                 <span class="review-card__author">{{ review.authorName }}</span>
-                <span class="review-card__time">{{ formatTime(review.createdAt) }}</span>
+                <span class="review-card__time">
+                  <span v-if="platformMode" class="review-card__window">{{
+                    windowNameOf(review.windowId)
+                  }}</span>
+                  {{ formatTime(review.createdAt) }}
+                </span>
               </div>
               <span class="review-stars" role="img" :aria-label="`${review.score} 星`">
                 <span
@@ -304,7 +339,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { describeApiError } from '../../api/http.ts'
 import { listWindows, type WindowAdmin } from '../../api/catalog.ts'
 import {
@@ -312,6 +347,7 @@ import {
   getWindowRating,
   hideDiscussion,
   listBrowseWindows,
+  listPlatformWindowReviews,
   listReviewDiscussions,
   listWindowReviews,
   replyToWindowReview,
@@ -338,6 +374,7 @@ import { useAuthStore } from '../../stores/auth.ts'
  * 后端返回“游标与当前筛选不匹配”的 400 时原样提示，不吞掉错误。
  * 写操作：回复带幂等键且提交期间禁用按钮；隐藏不可恢复，必须二次确认。
  */
+const props = withDefaults(defineProps<{ platformFirst?: boolean }>(), { platformFirst: false })
 const auth = useAuthStore()
 
 /** 档口下拉选项的展示结构，抹平管理端窗口与顾客侧窗口的字段差异。 */
@@ -354,10 +391,23 @@ const scoreOptions: { label: string; value: ReviewScoreFilter | null }[] = [
   { label: '五星', value: 5 },
 ]
 
+/** 总经理可见的评价范围选项；false 按档口，true 跨档口。 */
+const modeOptions: { label: string; value: boolean }[] = [
+  { label: '按档口', value: false },
+  { label: '全平台', value: true },
+]
+
 const windows = ref<WindowOption[]>([])
 const windowsLoading = ref(false)
 const windowsError = ref('')
 const selectedWindowId = ref(0)
+/**
+ * 总经理是否使用跨档口评价流。
+ *
+ * 从“全平台评价”入口进入时默认开启；其他角色恒为 false，不渲染切换项。
+ * 同一组件两种入口共用状态，切换后仍在当前路由内，不额外发导航请求。
+ */
+const platformMode = ref(props.platformFirst)
 
 const reviews = ref<WindowReview[]>([])
 const reviewsLoading = ref(false)
@@ -408,11 +458,15 @@ const selectedWindowName = computed(
     '未选择档口',
 )
 
-const emptyTitle = computed(() => (selectedWindowId.value ? '当前筛选下没有评价' : '请选择档口'))
+const emptyTitle = computed(() => {
+  if (platformMode.value) return '全平台还没有符合条件的评价'
+  return selectedWindowId.value ? '当前筛选下没有评价' : '请选择档口'
+})
 
-const emptyDescription = computed(() =>
-  selectedWindowId.value ? '换个筛选条件再试。' : '选择档口后加载评价。',
-)
+const emptyDescription = computed(() => {
+  if (platformMode.value) return '换个评分或带图条件再试。'
+  return selectedWindowId.value ? '换个筛选条件再试。' : '选择档口后加载评价。'
+})
 
 const hideDescription = computed(() => {
   if (!hideTarget.value) return ''
@@ -423,6 +477,20 @@ const hideDescription = computed(() => {
 onMounted(() => {
   void loadWindows()
 })
+
+/**
+ * 两个入口共用同一组件：从“评价管理”切到“全平台评价”时 Vue 可能复用实例，
+ * 只改 props 不会重建 ref。这里跟随入口意图重置范围，并丢弃旧档口游标，
+ * 避免全平台页面继续显示上一次的档口结果。
+ */
+watch(
+  () => props.platformFirst,
+  (value) => {
+    if (platformMode.value === value) return
+    platformMode.value = value
+    onModeChange()
+  },
+)
 
 /**
  * 读取可选档口。
@@ -469,6 +537,37 @@ function onWindowChange(): void {
 }
 
 /**
+ * 切换“按档口 / 全平台”范围。
+ *
+ * 两种范围共用同一份列表与游标，必须整体清空后重新从第一页加载，避免把档口游标
+ * 带到全平台接口；进入全平台时评分概览没有意义，一并清空。
+ */
+function onModeChange(): void {
+  discardDiscussions()
+  replyContent.value = ''
+  replyError.value = ''
+  reviews.value = []
+  reviewCursor.value = null
+  reviewsHasMore.value = false
+  reviewsError.value = ''
+  if (platformMode.value) {
+    rating.value = null
+    void reloadReviews()
+    return
+  }
+  if (!selectedWindowId.value) return
+  void reloadReviews()
+  void loadRating()
+}
+
+/** 把评价携带的档口编号映射为名称；停用档口不在顾客侧列表中时回退为编号。 */
+function windowNameOf(windowId: number): string {
+  return (
+    windows.value.find((window) => window.windowId === windowId)?.windowName ?? `档口 #${windowId}`
+  )
+}
+
+/**
  * 收起讨论区并让在途请求失效。
  *
  * 令牌自增后，之前发出的讨论请求即使返回也不会写回已清空的列表。
@@ -484,9 +583,9 @@ function discardDiscussions(): void {
   discussionsLoadingMore.value = false
 }
 
-/** 读取当前档口评分概览；失败只提示，不影响评价列表本身。 */
+/** 读取当前档口评分概览；全平台视图没有单一评分，直接清空。 */
 async function loadRating(): Promise<void> {
-  if (!selectedWindowId.value) {
+  if (platformMode.value || !selectedWindowId.value) {
     rating.value = null
     return
   }
@@ -503,17 +602,22 @@ async function loadRating(): Promise<void> {
  * 筛选变化时必须丢弃旧游标；请求令牌保证快速切换时只有最后一次响应生效。
  */
 async function reloadReviews(): Promise<void> {
-  if (!selectedWindowId.value) return
+  if (!platformMode.value && !selectedWindowId.value) return
   const windowId = selectedWindowId.value
   const token = ++reviewLoadToken
   reviewsLoading.value = true
   reviewsError.value = ''
   discardDiscussions()
   try {
-    const page = await listWindowReviews(windowId, {
-      score: scoreFilter.value,
-      hasImages: hasImagesOnly.value,
-    })
+    const page = platformMode.value
+      ? await listPlatformWindowReviews({
+          score: scoreFilter.value,
+          hasImages: hasImagesOnly.value,
+        })
+      : await listWindowReviews(windowId, {
+          score: scoreFilter.value,
+          hasImages: hasImagesOnly.value,
+        })
     if (token !== reviewLoadToken) return
     reviews.value = page.items
     reviewCursor.value = page.nextCursor
@@ -533,11 +637,17 @@ async function loadMoreReviews(): Promise<void> {
   if (reviewsLoadingMore.value || !reviewCursor.value) return
   reviewsLoadingMore.value = true
   try {
-    const page = await listWindowReviews(selectedWindowId.value, {
-      cursor: reviewCursor.value,
-      score: scoreFilter.value,
-      hasImages: hasImagesOnly.value,
-    })
+    const page = platformMode.value
+      ? await listPlatformWindowReviews({
+          cursor: reviewCursor.value,
+          score: scoreFilter.value,
+          hasImages: hasImagesOnly.value,
+        })
+      : await listWindowReviews(selectedWindowId.value, {
+          cursor: reviewCursor.value,
+          score: scoreFilter.value,
+          hasImages: hasImagesOnly.value,
+        })
     const known = new Set(reviews.value.map((review) => review.reviewId))
     reviews.value = [
       ...reviews.value,
@@ -967,6 +1077,16 @@ function formatTime(value: string): string {
   color: var(--ops-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+/* 全平台视图在时间前标出所属档口，用中性信息胶囊，不参与状态语义。 */
+.review-card__window {
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: var(--ops-radius-pill);
+  color: var(--ops-ink-secondary);
+  background: var(--ops-info-soft);
+  font-size: 11px;
 }
 
 /* 星级属于「数据」语义，亮星走蜂蜜金；未点亮的是分隔线色，整行不会出现第三种强调色。 */

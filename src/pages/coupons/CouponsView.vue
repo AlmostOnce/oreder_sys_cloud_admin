@@ -112,6 +112,14 @@
                   <BaseButton
                     v-if="template.status === 'DRAFT'"
                     variant="quiet"
+                    :disabled="rowBusyId !== null"
+                    @click="openEdit(template)"
+                  >
+                    编辑
+                  </BaseButton>
+                  <BaseButton
+                    v-if="template.status === 'DRAFT'"
+                    variant="quiet"
                     :loading="rowBusyId === template.templateId"
                     :disabled="rowBusyId !== null"
                     @click="publish(template)"
@@ -134,7 +142,19 @@
                   >
                     停止使用
                   </BaseButton>
-                  <span v-if="template.status === 'STOPPED'" class="coupon-no-action">已停用</span>
+                  <BaseButton
+                    v-if="canDelete(template)"
+                    variant="danger"
+                    :disabled="rowBusyId !== null"
+                    @click="askDelete(template)"
+                  >
+                    删除
+                  </BaseButton>
+                  <span
+                    v-if="template.status === 'STOPPED' && !canDelete(template)"
+                    class="coupon-no-action"
+                    >已停用</span
+                  >
                 </td>
               </tr>
             </tbody>
@@ -151,7 +171,7 @@
     >
       <form v-if="dialogsReady" class="ops-dialog__form" novalidate @submit.prevent="submitCreate">
         <div class="ops-dialog__header">
-          <h2>新建优惠券草稿</h2>
+          <h2>{{ editingTemplate ? '编辑优惠券草稿' : '新建优惠券草稿' }}</h2>
         </div>
 
         <p v-if="createError" class="ops-alert ops-alert--error" role="alert">{{ createError }}</p>
@@ -357,9 +377,9 @@
           <BaseButton variant="neutral" :disabled="createBusy" @click="closeCreate"
             >取消</BaseButton
           >
-          <BaseButton type="submit" :loading="createBusy" :disabled="createBusy"
-            >创建草稿</BaseButton
-          >
+          <BaseButton type="submit" :loading="createBusy" :disabled="createBusy">
+            {{ editingTemplate ? '保存修改' : '创建草稿' }}
+          </BaseButton>
         </div>
       </form>
     </dialog>
@@ -368,8 +388,8 @@
       v-model:open="confirmOpen"
       :title="confirmTitle"
       :description="confirmDescription"
-      :confirm-label="confirmKind === 'stop-use' ? '确认停止使用' : '确认停止领取'"
-      :danger="confirmKind === 'stop-use'"
+      :confirm-label="confirmLabel"
+      :danger="confirmKind !== 'stop-claims'"
       :loading="confirmBusy"
       :error="confirmError"
       @confirm="confirmAction"
@@ -383,10 +403,12 @@ import { describeApiError } from '../../api/http.ts'
 import { listBrowseWindows, type BrowseWindow } from '../../api/reviews.ts'
 import {
   createCouponTemplate,
+  deleteCouponTemplate,
   listCouponTemplates,
   publishCouponTemplate,
   stopCouponClaims,
   stopCouponUse,
+  updateCouponTemplate,
   type CouponTemplate,
   type CouponTemplateStatus,
 } from '../../api/coupons.ts'
@@ -418,6 +440,8 @@ const createDialog = ref<HTMLDialogElement | null>(null)
 const createBusy = ref(false)
 const createError = ref('')
 const formErrors = ref<Record<string, string>>({})
+/** 当前正在编辑的草稿；null 表示对话框处于新建模式。 */
+const editingTemplate = ref<CouponTemplate | null>(null)
 
 /** 新建表单；金额与数量先用字符串承接输入，提交前再转换为数字。 */
 const form = reactive({
@@ -436,16 +460,25 @@ const form = reactive({
 const confirmOpen = ref(false)
 const confirmBusy = ref(false)
 const confirmError = ref('')
-const confirmKind = ref<'stop-claims' | 'stop-use'>('stop-claims')
+const confirmKind = ref<'stop-claims' | 'stop-use' | 'delete'>('stop-claims')
 const confirmTemplate = ref<CouponTemplate | null>(null)
 
-const confirmTitle = computed(() =>
-  confirmKind.value === 'stop-use' ? '确认停止使用' : '确认停止领取',
-)
+const confirmTitle = computed(() => {
+  if (confirmKind.value === 'delete') return '确认删除模板'
+  return confirmKind.value === 'stop-use' ? '确认停止使用' : '确认停止领取'
+})
+
+const confirmLabel = computed(() => {
+  if (confirmKind.value === 'delete') return '确认删除'
+  return confirmKind.value === 'stop-use' ? '确认停止使用' : '确认停止领取'
+})
 
 const confirmDescription = computed(() => {
   const template = confirmTemplate.value
   if (!template) return ''
+  if (confirmKind.value === 'delete') {
+    return `将永久删除「${template.title}」。仅草稿或从未被领取的停止模板可以删除，删除后不能恢复。`
+  }
   if (confirmKind.value === 'stop-use') {
     return `将停止「${template.title}」的新锁券，并撤销尚未锁定订单的用户券。已锁定或已使用的券不受影响；停止使用后不能恢复。`
   }
@@ -538,6 +571,7 @@ async function loadWindows(): Promise<void> {
 
 /** 打开新建对话框，并使用一组便于修改的默认时间。 */
 async function openCreate(): Promise<void> {
+  editingTemplate.value = null
   resetForm()
   createError.value = ''
   formErrors.value = {}
@@ -545,10 +579,35 @@ async function openCreate(): Promise<void> {
   if (createDialog.value && !createDialog.value.open) createDialog.value.showModal()
 }
 
-/** 关闭新建对话框；提交期间禁止关闭。 */
+/**
+ * 打开编辑对话框，把草稿的当前配置回填到表单。
+ *
+ * 只有 DRAFT 行会渲染编辑入口；服务层仍会复核状态，避免并发发布后继续改已生效的模板。
+ * 时间从后端 ISO 字符串转成 datetime-local 需要的本地格式，转换失败时留空由校验兜底。
+ */
+async function openEdit(template: CouponTemplate): Promise<void> {
+  editingTemplate.value = template
+  form.title = template.title
+  form.minSpend = String(template.minSpend)
+  form.discountAmount = String(template.discountAmount)
+  form.totalQuantity = String(template.totalQuantity)
+  form.claimStartAt = toDateInputFromIso(template.claimStartAt)
+  form.claimEndAt = toDateInputFromIso(template.claimEndAt)
+  form.validFrom = toDateInputFromIso(template.validFrom)
+  form.validUntil = toDateInputFromIso(template.validUntil)
+  form.scope = template.scopeType === 'WINDOWS' ? 'WINDOWS' : 'CAMPUS'
+  form.windowIds = [...template.windowIds]
+  createError.value = ''
+  formErrors.value = {}
+  await nextTick()
+  if (createDialog.value && !createDialog.value.open) createDialog.value.showModal()
+}
+
+/** 关闭新建/编辑对话框；提交期间禁止关闭，关闭后清空编辑目标。 */
 function closeCreate(): void {
   if (createBusy.value) return
   createDialog.value?.close()
+  editingTemplate.value = null
 }
 
 /** 原生 Escape 统一走关闭逻辑。 */
@@ -578,25 +637,36 @@ async function submitCreate(): Promise<void> {
   createError.value = ''
   if (!validateForm()) return
   createBusy.value = true
+  const payload = {
+    title: form.title.trim(),
+    minSpend: Number(form.minSpend),
+    discountAmount: Number(form.discountAmount),
+    totalQuantity: Number(form.totalQuantity),
+    windowIds: form.scope === 'WINDOWS' ? [...form.windowIds] : [],
+    claimStartAt: form.claimStartAt,
+    claimEndAt: form.claimEndAt,
+    validFrom: form.validFrom,
+    validUntil: form.validUntil,
+  }
   try {
-    const created = await createCouponTemplate({
-      title: form.title.trim(),
-      minSpend: Number(form.minSpend),
-      discountAmount: Number(form.discountAmount),
-      totalQuantity: Number(form.totalQuantity),
-      windowIds: form.scope === 'WINDOWS' ? [...form.windowIds] : [],
-      claimStartAt: form.claimStartAt,
-      claimEndAt: form.claimEndAt,
-      validFrom: form.validFrom,
-      validUntil: form.validUntil,
-    })
-    templates.value = [created, ...templates.value]
-    createDialog.value?.close()
-    notify('优惠券草稿已创建，发布后学生才能领取。')
+    if (editingTemplate.value) {
+      const updated = await updateCouponTemplate(editingTemplate.value.templateId, payload)
+      templates.value = templates.value.map((template) =>
+        template.templateId === updated.templateId ? updated : template,
+      )
+      createDialog.value?.close()
+      editingTemplate.value = null
+      notify('优惠券草稿已保存，发布后学生才能领取。')
+    } else {
+      const created = await createCouponTemplate(payload)
+      templates.value = [created, ...templates.value]
+      createDialog.value?.close()
+      notify('优惠券草稿已创建，发布后学生才能领取。')
+    }
   } catch (error) {
-    createError.value = describeApiError(error, '优惠券草稿创建失败，请检查配置后重试。', {
-      forbidden: '当前账号没有创建平台优惠券的权限。',
-      conflict: '模板状态或时间配置已变化，请刷新后重试。',
+    createError.value = describeApiError(error, '优惠券草稿保存失败，请检查配置后重试。', {
+      forbidden: '当前账号没有管理平台优惠券的权限。',
+      conflict: '只有草稿可以编辑，或模板状态已变化，请刷新后重试。',
     })
   } finally {
     createBusy.value = false
@@ -678,14 +748,32 @@ function askStopUse(template: CouponTemplate): void {
   confirmOpen.value = true
 }
 
-/** 执行确认后的停止操作；接口不返回实体，成功后整表刷新。 */
+/** 删除模板：仅草稿或零领取的停止模板会展示入口，服务端仍复核状态与领取数。 */
+function askDelete(template: CouponTemplate): void {
+  confirmKind.value = 'delete'
+  confirmTemplate.value = template
+  confirmError.value = ''
+  confirmOpen.value = true
+}
+
+/** 是否允许删除：状态为草稿或已停止使用，且从未被用户领取。 */
+function canDelete(template: CouponTemplate): boolean {
+  return (
+    (template.status === 'DRAFT' || template.status === 'STOPPED') && claimedCount(template) === 0
+  )
+}
+
+/** 执行确认后的停止或删除操作；接口不返回实体，成功后整表刷新。 */
 async function confirmAction(): Promise<void> {
   const template = confirmTemplate.value
   if (!template || confirmBusy.value) return
   confirmBusy.value = true
   confirmError.value = ''
   try {
-    if (confirmKind.value === 'stop-use') {
+    if (confirmKind.value === 'delete') {
+      await deleteCouponTemplate(template.templateId)
+      notify('优惠券模板已删除。')
+    } else if (confirmKind.value === 'stop-use') {
       await stopCouponUse(template.templateId)
       notify('已停止使用，未锁定的用户券已撤销。')
     } else {
@@ -766,6 +854,12 @@ function formatDate(value: string): string {
 function toDateInput(date: Date): string {
   const pad = (part: number) => String(part).padStart(2, '0')
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+/** 把后端 ISO 时间转为本地输入格式；无法解析时返回空串，由表单校验提示补填。 */
+function toDateInputFromIso(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '' : toDateInput(date)
 }
 
 /** 在给定时间上增加天数，返回新对象，不修改入参。 */

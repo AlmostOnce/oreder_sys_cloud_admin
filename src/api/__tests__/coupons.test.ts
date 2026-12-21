@@ -6,10 +6,12 @@ vi.mock('../../auth/runtime.ts', () => ({ authSession: { request } }))
 
 import {
   createCouponTemplate,
+  deleteCouponTemplate,
   listCouponTemplates,
   publishCouponTemplate,
   stopCouponClaims,
   stopCouponUse,
+  updateCouponTemplate,
 } from '../coupons.ts'
 
 /**
@@ -47,6 +49,32 @@ describe('coupons api', () => {
       method: 'POST',
       body,
     })
+  })
+
+  it('编辑草稿使用 PUT 并提交完整配置', async () => {
+    const body = {
+      title: '满 30 减 8',
+      minSpend: 30,
+      discountAmount: 8,
+      totalQuantity: 80,
+      windowIds: [5],
+      claimStartAt: '2026-12-02T00:00',
+      claimEndAt: '2026-12-08T23:59',
+      validFrom: '2026-12-02T00:00',
+      validUntil: '2026-12-31T23:59',
+    }
+    request.mockResolvedValue({ templateId: 9 })
+    await updateCouponTemplate(9, body)
+    expect(request).toHaveBeenCalledWith('/coupons/admin/templates/9', {
+      method: 'PUT',
+      body,
+    })
+  })
+
+  it('删除模板使用 DELETE 且不带请求体', async () => {
+    request.mockResolvedValue(null)
+    await deleteCouponTemplate(9)
+    expect(request).toHaveBeenCalledWith('/coupons/admin/templates/9', { method: 'DELETE' })
   })
 
   it('发布、停止领取与停止使用分别使用独立路径', async () => {
