@@ -143,6 +143,58 @@ describe('AuthSession.restore', () => {
   })
 })
 
+describe('AuthSession.currentAccessToken', () => {
+  it('会话有效时直接返回当前访问令牌', async () => {
+    const storage = createStorage()
+    saveSession(storage, createStoredSession())
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/users/me/profile')) return jsonResponse(createProfile())
+      return jsonResponse({ ok: true })
+    })
+    const auth = createAuthSession(storage, fetcher)
+
+    // 先恢复会话，让 AuthSession 持有双令牌。
+    await expect(auth.restore()).resolves.toBe('authenticated')
+    await expect(auth.currentAccessToken()).resolves.toBe('access-1')
+    // 令牌尚未临近过期，不应为此额外发起任何请求。
+    expect(fetcher.mock.calls.filter(([input]) => String(input).includes('/auth/refresh'))).toHaveLength(0)
+  })
+
+  it('访问令牌临近过期时先刷新再返回新令牌', async () => {
+    const storage = createStorage()
+    // 距过期不足 30 秒，触发与业务请求相同的提前刷新判定。
+    saveSession(storage, createStoredSession({ accessExpiresAt: NOW + 10_000 }))
+    const refreshedTokens: TokenPair = {
+      accessToken: 'access-2',
+      refreshToken: 'refresh-2',
+      tokenType: 'Bearer',
+      expiresIn: 3600,
+      refreshExpiresIn: 7200,
+    }
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/users/me/profile')) return jsonResponse(createProfile())
+      if (String(input).includes('/auth/refresh')) return jsonResponse(refreshedTokens)
+      return jsonResponse({ ok: true })
+    })
+    const auth = createAuthSession(storage, fetcher)
+
+    await expect(auth.restore()).resolves.toBe('authenticated')
+    await expect(auth.currentAccessToken()).resolves.toBe('access-2')
+    expect(
+      fetcher.mock.calls.filter(([input]) => String(input).includes('/auth/refresh')),
+    ).toHaveLength(1)
+  })
+
+  it('无本地会话时拒绝返回令牌', async () => {
+    const storage = createStorage()
+    const fetcher = vi.fn(async () => jsonResponse(createProfile()))
+    const auth = createAuthSession(storage, fetcher)
+
+    await expect(auth.currentAccessToken()).rejects.toThrow('登录已过期')
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+})
+
 describe('AuthSession.request', () => {
   it('并发请求收到 401 后共享一次刷新并各自重放', async () => {
     const storage = createStorage()

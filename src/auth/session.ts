@@ -191,6 +191,24 @@ export class AuthSession {
     return this.profile
   }
 
+  /**
+   * 取得当前有效的访问令牌，供管理端在明确的用户操作下复制到剪贴板。
+   *
+   * <p>令牌平时只在会话内部与 sessionStorage 之间流转，Pinia 与视图都拿不到字符串；
+   * 这里是唯一一处对外开口，因此只返回 Access Token，不返回 Refresh Token：
+   * Refresh Token 具备长期续期能力，把它复制出去等同于交出账号的长期凭据。</p>
+   *
+   * <p>复用与业务请求相同的有效期判定：Access Token 临近过期时先完成一次共享刷新，
+   * 保证复制到剪贴板的是当下可用令牌，而不是即将失效的旧值。刷新由 refreshFlight
+   * 去重，与其它并发请求共用同一次轮换，不会重复消耗 Refresh Token。</p>
+   *
+   * @returns 当前有效的 Access Token。
+   * @throws AuthenticationError 无本地会话、Refresh Token 已过期或刷新失败时抛出，调用方据此提示用户。
+   */
+  async currentAccessToken(): Promise<string> {
+    return this.getValidAccessToken()
+  }
+
   /** 从本地和内存中同时移除身份与令牌。 */
   clear(): void {
     this.clearState(true)

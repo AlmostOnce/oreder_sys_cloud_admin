@@ -319,9 +319,14 @@
               <p v-if="auth.errorMessage" class="ops-account-menu__error" role="alert">
                 {{ auth.errorMessage }}
               </p>
-              <BaseButton variant="quiet" :loading="auth.busy" @click="logout">
-                退出登录
-              </BaseButton>
+              <div class="ops-account-menu__actions">
+                <BaseButton variant="quiet" :loading="copyingToken" @click="copyAccessToken">
+                  复制登录 Token
+                </BaseButton>
+                <BaseButton variant="quiet" :loading="auth.busy" @click="logout">
+                  退出登录
+                </BaseButton>
+              </div>
             </div>
           </div>
         </div>
@@ -355,6 +360,7 @@ import {
   type NotificationItem,
 } from '../api/notifications.ts'
 import { roleLabel } from '../auth/policy.ts'
+import { authSession } from '../auth/runtime.ts'
 import { createNotificationSocketClient } from '../realtime/notificationSocket.ts'
 import { useAuthStore } from '../stores/auth.ts'
 import BaseButton from '../components/BaseButton.vue'
@@ -389,6 +395,8 @@ const notificationSocket = createNotificationSocketClient({
 const navigationOpen = ref(false)
 /** 顶栏账号下拉是否展开，切换路由时自动收起。 */
 const accountMenuOpen = ref(false)
+/** 复制登录 Token 进行中；为 true 时禁用按钮，避免并发重复复制。 */
+const copyingToken = ref(false)
 /** 待办入口浮层是否展开，与账号菜单互不联动。 */
 const noticeOpen = ref(false)
 /** 主题选择浮层是否展开；选中后立即收起。 */
@@ -808,6 +816,68 @@ async function logout(): Promise<void> {
     await router.replace({ name: 'login' })
   } catch {
     // 认证 Store 保留服务端错误说明，当前用户仍可重试。
+  }
+}
+
+/**
+ * 把当前登录 Token 复制到剪贴板。
+ *
+ * <p>令牌经 AuthSession 的受控出口取得，必要时先完成一次共享刷新，
+ * 保证复制到剪贴板的是当下可用的 Access Token，而不是即将失效的旧值。</p>
+ *
+ * <p>失败分两类：取令牌失败说明会话已不可用，提示重新登录；写入剪贴板失败
+ * 说明浏览器拒绝了复制操作，提示手动复制。两者都不抛异常，避免打断账号菜单的其它操作。</p>
+ */
+async function copyAccessToken(): Promise<void> {
+  copyingToken.value = true
+  try {
+    const token = await authSession.currentAccessToken()
+    if (await writeClipboard(token)) {
+      notify('登录 Token 已复制到剪贴板')
+    } else {
+      notify('复制失败，请手动复制', 'error')
+    }
+  } catch {
+    notify('登录已过期，请重新登录', 'error')
+  } finally {
+    copyingToken.value = false
+  }
+}
+
+/**
+ * 写入剪贴板并返回是否成功。
+ *
+ * <p>优先走 navigator.clipboard；该接口只在安全上下文可用，权限被拒或页面
+ * 运行在非安全上下文时不可用，此时回退到临时 textarea + execCommand 方案。</p>
+ */
+async function writeClipboard(text: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch {
+      // 权限被拒或非安全上下文，继续尝试回退方案。
+    }
+  }
+  return copyByExecCommand(text)
+}
+
+/** 用隐藏 textarea + execCommand 复制，作为 Clipboard API 不可用时的兜底。 */
+function copyByExecCommand(text: string): boolean {
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.setAttribute('readonly', '')
+  textarea.style.position = 'fixed'
+  textarea.style.top = '0'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  try {
+    textarea.select()
+    return document.execCommand('copy')
+  } catch {
+    return false
+  } finally {
+    document.body.removeChild(textarea)
   }
 }
 

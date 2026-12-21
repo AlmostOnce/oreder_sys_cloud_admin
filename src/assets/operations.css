@@ -772,6 +772,17 @@
   color: var(--ops-danger);
 }
 
+/*
+ * 账号菜单底部动作区：复制登录 Token 与退出登录并列成一组。
+ * 用 flex 让按钮按文字宽度排列并左对齐，避免两条满宽按钮在 270px 菜单里显得笨重。
+ */
+.ops-account-menu__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 /* 主题选择器：与账号菜单同一层浮层，宽度只容纳当前的主题列表。 */
 /*
  * 设置入口：与主题、通知并列在顶栏右侧，收纳低频的账号级设置项。
