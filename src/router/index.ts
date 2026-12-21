@@ -155,6 +155,12 @@ const router = createRouter({
           meta: { allowedRoles: REPORT_ALLOWED_ROLES },
         },
         {
+          path: 'ai-feedback',
+          name: 'ai-feedback',
+          component: () => import('../pages/ai/AiFeedbackView.vue'),
+          meta: { allowedRoles: ['SYSTEM_ADMIN'] },
+        },
+        {
           path: 'stats',
           name: 'stats',
           component: () => import('../pages/stats/StatsView.vue'),

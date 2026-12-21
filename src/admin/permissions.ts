@@ -276,6 +276,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     allowedRoles: REPORT_ALLOWED_ROLES,
   },
   {
+    name: 'ai-feedback',
+    label: 'AI 反馈统计',
+    description: '查看回答反馈数量、模型负面率与高频原因。',
+    allowedRoles: ['SYSTEM_ADMIN'],
+  },
+  {
     name: 'stats',
     label: '经营统计',
     description: '按食堂查看今日、本周、本月流水与趋势，支持自定义区间和单食堂下钻。',
