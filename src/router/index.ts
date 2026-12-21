@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import {
   ACCOUNT_ALLOWED_ROLES,
+  AI_KNOWLEDGE_ALLOWED_ROLES,
   ANNOUNCEMENT_ALLOWED_ROLES,
   AUDIT_ALLOWED_ROLES,
   CATALOG_ALLOWED_ROLES,
@@ -159,6 +160,12 @@ const router = createRouter({
           name: 'ai-feedback',
           component: () => import('../pages/ai/AiFeedbackView.vue'),
           meta: { allowedRoles: ['SYSTEM_ADMIN'] },
+        },
+        {
+          path: 'ai-knowledge',
+          name: 'ai-knowledge',
+          component: () => import('../pages/ai/KnowledgeBaseView.vue'),
+          meta: { allowedRoles: AI_KNOWLEDGE_ALLOWED_ROLES },
         },
         {
           path: 'stats',

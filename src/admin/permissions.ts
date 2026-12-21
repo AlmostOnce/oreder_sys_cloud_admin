@@ -151,6 +151,15 @@ export const IMAGE_BLACKLIST_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMI
 export const FILE_GOVERNANCE_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
 
 /**
+ * AI 知识库管理开放给系统管理员与总经理。
+ *
+ * 知识文档直接影响帮助中心对所有学生的规则回答，属于平台内容而不是某个餐厅的
+ * 经营数据；后端 AiKnowledgeAdminController 使用
+ * {@code hasAnyRole('SYSTEM_ADMIN','GENERAL_MANAGER')}，前端隐藏入口不是安全边界。
+ */
+export const AI_KNOWLEDGE_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN', 'GENERAL_MANAGER']
+
+/**
  * 通知中心开放给全部运营角色。
  *
  * 消息本身由通知服务按 JWT 用户编号收敛到当前账号，前端不按角色过滤内容；
@@ -282,6 +291,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     allowedRoles: ['SYSTEM_ADMIN'],
   },
   {
+    name: 'ai-knowledge',
+    label: '知识库',
+    description: '维护帮助中心知识文档，查看索引状态并重建向量。',
+    allowedRoles: AI_KNOWLEDGE_ALLOWED_ROLES,
+  },
+  {
     name: 'stats',
     label: '经营统计',
     description: '按食堂查看今日、本周、本月流水与趋势，支持自定义区间和单食堂下钻。',
@@ -339,7 +354,7 @@ const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]
       label: '平台治理',
       names: ['restaurants', 'refunds', 'reviews', 'tickets'],
     },
-    { key: 'marketing', label: '营销与内容', names: ['coupons', 'announcements'] },
+    { key: 'marketing', label: '营销与内容', names: ['coupons', 'announcements', 'ai-knowledge'] },
     { key: 'authorization', label: '授权', names: ['scopes'] },
     { key: 'data', label: '数据', names: ['stats', 'reports'] },
   ],
@@ -353,7 +368,7 @@ const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]
     {
       key: 'content',
       label: '内容治理',
-      names: ['report-queue', 'image-blacklist', 'nickname-blacklist', 'file-governance'],
+      names: ['report-queue', 'image-blacklist', 'nickname-blacklist', 'file-governance', 'ai-knowledge'],
     },
     { key: 'operations', label: '平台运营', names: ['announcements', 'tickets'] },
     { key: 'messages', label: '消息', names: ['notifications'] },
