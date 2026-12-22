@@ -251,21 +251,20 @@
         </div>
       </TableState>
 
-      <div class="audit-pager">
-        <span>共 {{ total }} 条 · 第 {{ page }} / {{ totalPages }} 页</span>
-        <div class="audit-pager__actions">
-          <BaseButton variant="quiet" :disabled="page <= 1 || loading" @click="goTo(page - 1)">
-            上一页
-          </BaseButton>
-          <BaseButton
-            variant="quiet"
-            :disabled="page >= totalPages || loading"
-            @click="goTo(page + 1)"
-          >
-            下一页
-          </BaseButton>
-        </div>
-      </div>
+      <!--
+        翻页交给组件库：总数、页码与禁用态由分页器渲染，页面只负责按页码重新查询。
+        加载中整体禁用，避免连点把请求顺序打乱后列表与页码不一致。
+      -->
+      <el-pagination
+        class="audit-pager"
+        layout="total, prev, pager, next"
+        background
+        :total="total"
+        :page-size="PAGE_SIZE"
+        :current-page="page"
+        :disabled="loading"
+        @current-change="goTo"
+      />
     </section>
   </main>
 </template>
@@ -730,21 +729,9 @@ function formatJson(value: string | null): string {
 
 /* 分页脚与工具栏同一条边距：卡片上下两条区段线对齐，表格不会看起来歪一格。 */
 .audit-pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: flex-end;
   padding: 12px 16px;
   border-top: 1px solid var(--ops-border-soft);
-  color: var(--ops-muted);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.audit-pager__actions {
-  display: flex;
-  gap: 6px;
 }
 
 /*

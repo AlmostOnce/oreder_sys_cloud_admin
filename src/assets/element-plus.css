@@ -277,3 +277,77 @@
     transform: none;
   }
 }
+
+/*
+ * 分页器皮肤。
+ *
+ * 组件库 is-background 的默认形态是「纯白方块 + 主色实心当前页」：前后页按钮在浅色卡片上
+ * 没有边框，几乎看不见；当前页却是一块高饱和实心色，比同一行的安静按钮重得多。
+ * 这里改回与自研控件同一套语言——82% 白底、1px 暖边、8px 圆角、32px 见方；
+ * 当前页不填实色，用赭金淡底 + 主色文字，权重低于主按钮，不与表格抢视线。
+ * 分页器位于页面内而不是浮层，能直接读到 --ops-* 令牌，因此不写字面色值。
+ */
+:root .el-pagination {
+  /* 组件库自带 2px 5px 内边距，会让右对齐的分页器比表格边缘内缩 5px，这里清零。 */
+  padding: 0;
+  color: var(--ops-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 「共 N 条」与页码之间留出分组间距，避免总数和第一个按钮黏在一起。 */
+:root .el-pagination .el-pagination__total {
+  margin-right: 10px;
+}
+
+:root .el-pagination.is-background .btn-prev,
+:root .el-pagination.is-background .btn-next,
+:root .el-pagination.is-background .el-pager li {
+  min-width: 32px;
+  height: 32px;
+  margin: 0 3px;
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-control);
+  background: rgb(255 255 255 / 82%);
+  color: var(--ops-ink);
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background-color var(--ops-dur-fast) var(--ops-ease),
+    border-color var(--ops-dur-fast) var(--ops-ease),
+    color var(--ops-dur-fast) var(--ops-ease);
+}
+
+/* 悬停只提亮底色、加深描边，不做位移：翻页按钮密集排布，位移会让整排抖动。 */
+:root .el-pagination.is-background .btn-prev:hover:not(:disabled),
+:root .el-pagination.is-background .btn-next:hover:not(:disabled),
+:root .el-pagination.is-background .el-pager li:hover:not(.is-active) {
+  border-color: var(--ops-border-strong);
+  background: var(--ops-surface);
+  color: var(--ops-primary);
+}
+
+/* 当前页：淡赭金底 + 主色文字，与下拉选中项同一档，读者一眼能定位但不会被色块拽住。 */
+:root .el-pagination.is-background .el-pager li.is-active {
+  border-color: var(--ops-border-strong);
+  background: var(--ops-primary-soft);
+  color: var(--ops-primary);
+  font-weight: 600;
+}
+
+/* 禁用态保留按钮形状，只压到半透明：直接隐藏会让右侧页码位置跳一格。 */
+:root .el-pagination.is-background .btn-prev:disabled,
+:root .el-pagination.is-background .btn-next:disabled {
+  border-color: var(--ops-border-soft);
+  background: rgb(255 255 255 / 55%);
+  color: var(--ops-muted);
+  opacity: 0.55;
+}
+
+/* 键盘聚焦走与自研按钮一致的内描边，鼠标点击不出现。 */
+:root .el-pagination.is-background .btn-prev:focus-visible,
+:root .el-pagination.is-background .btn-next:focus-visible,
+:root .el-pagination.is-background .el-pager li:focus-visible {
+  outline: none;
+  box-shadow: var(--ops-focus-ring-inset);
+}
