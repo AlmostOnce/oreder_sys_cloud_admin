@@ -22,7 +22,12 @@ export interface KnowledgeDocument {
   docVersion: number
   enabled: boolean
   indexStatus: KnowledgeIndexStatus
+  /** 当前索引进度百分比，仅 INDEXING 期间有意义。 */
+  indexProgress: number
+  /** 已写入块数；索引成功后为最终块数。 */
   chunkCount: number
+  /** 本次解析出的块总数，成功后与 chunkCount 一致。 */
+  chunkTotal: number
   indexSchemaVersion: string | null
   embeddingModel: string | null
   embeddingDimension: number | null
@@ -41,6 +46,17 @@ export interface KnowledgePage {
   size: number
 }
 
+/**
+ * 知识分类下拉项。
+ *
+ * `code` 是台账与过滤条件使用的稳定编码，提交时必须用它；`label` 只用于界面展示，
+ * 服务端未配置名称时会退回编码。
+ */
+export interface KnowledgeCategory {
+  code: string
+  label: string
+}
+
 /** 列表筛选条件；空值不进入查询串。 */
 export interface KnowledgeQuery {
   keyword?: string
@@ -49,27 +65,6 @@ export interface KnowledgeQuery {
   enabled?: boolean | null
   page?: number
   size?: number
-}
-
-/** 检索命中片段，与后端 AiKnowledgeSearchHit 对齐。 */
-export interface KnowledgeSearchHit {
-  kbDocId: number
-  fileKey: string
-  title: string
-  category: string
-  section: string
-  chunkIndex: number
-  snippet: string
-  updatedAt: string
-  score: number
-}
-
-/** 检索请求；条数与阈值为空时由服务端使用配置默认值。 */
-export interface KnowledgeSearchQuery {
-  query: string
-  topK?: number
-  minSimilarity?: number
-  category?: string
 }
 
 /** 索引执行结果，与后端 AiKnowledgeReindexResponse 对齐。 */
@@ -104,9 +99,9 @@ export function fetchKnowledgeDocument(id: number, signal?: AbortSignal): Promis
   return apiRequest<KnowledgeDocument>('/ai/admin/knowledge/documents/' + id, { signal })
 }
 
-/** 读取允许的知识分类白名单；下拉选项与服务端登记校验同源。 */
-export function fetchKnowledgeCategories(signal?: AbortSignal): Promise<string[]> {
-  return apiRequest<string[]>('/ai/admin/knowledge/categories', { signal })
+/** 读取允许的知识分类白名单及展示名称；下拉选项与服务端登记校验同源。 */
+export function fetchKnowledgeCategories(signal?: AbortSignal): Promise<KnowledgeCategory[]> {
+  return apiRequest<KnowledgeCategory[]>('/ai/admin/knowledge/categories', { signal })
 }
 
 /** 登记知识文档；文件键来自上传接口，标题与分类由管理员填写。 */
@@ -161,18 +156,6 @@ export function reindexKnowledge(force: boolean): Promise<KnowledgeReindexResult
     '/ai/admin/knowledge/reindex' + toQueryString({ force: String(force) }),
     { method: 'POST' },
   )
-}
-
-/** 检索启用的知识片段，用于管理端验证索引效果。 */
-export function searchKnowledge(query: KnowledgeSearchQuery, signal?: AbortSignal): Promise<{
-  query: string
-  hits: KnowledgeSearchHit[]
-}> {
-  return apiRequest<{ query: string; hits: KnowledgeSearchHit[] }>('/ai/knowledge/search', {
-    method: 'POST',
-    body: query,
-    signal,
-  })
 }
 
 /** 上传知识原件；业务类型固定为 AI_KNOWLEDGE_DOC，由文件服务校验类型组与角色。 */

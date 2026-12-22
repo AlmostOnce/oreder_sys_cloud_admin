@@ -26,7 +26,7 @@
           <span>分类</span>
           <select v-model="filters.category" class="ops-input">
             <option value="">全部</option>
-            <option v-for="item in categories" :key="item" :value="item">{{ item }}</option>
+            <option v-for="item in categories" :key="item.code" :value="item.code">{{ item.label }}</option>
           </select>
         </label>
         <label class="knowledge-filters__field">
@@ -58,7 +58,7 @@
         :error="loadError"
         :empty="documents.length === 0"
         empty-title="还没有知识文档"
-        empty-description="上传 PDF、Markdown 或 TXT 后，索引完成即可参与帮助中心回答。"
+        empty-description="上传 PDF、Markdown、TXT 或 JSON 后，索引完成即可参与帮助中心回答。"
         @retry="loadPage"
       >
         <div class="ops-table-scroll" tabindex="0" aria-label="知识文档列表，可横向滚动">
@@ -83,11 +83,31 @@
                     </span>
                   </span>
                 </th>
-                <td>{{ document.category }}</td>
+                <td>{{ categoryLabel(document.category) }}</td>
                 <td>
                   <span class="ops-status" :class="statusClass(document)">
                     <i aria-hidden="true"></i>{{ statusLabel(document) }}
                   </span>
+                  <div
+                    v-if="document.indexStatus === 'INDEXING'"
+                    class="knowledge-progress"
+                    role="progressbar"
+                    aria-label="索引进度"
+                    :aria-valuenow="progressPercent(document)"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                  >
+                    <span class="knowledge-progress__track">
+                      <span
+                        class="knowledge-progress__bar"
+                        :style="{ transform: `scaleX(${progressPercent(document) / 100})` }"
+                      ></span>
+                    </span>
+                    <span class="knowledge-progress__text">
+                      {{ progressPercent(document) }}%<template v-if="document.chunkTotal > 0">
+                        · {{ document.chunkCount }}/{{ document.chunkTotal }}</template>
+                    </span>
+                  </div>
                   <span
                     v-if="document.indexStatus === 'FAILED' && document.lastError"
                     class="ops-table__secondary knowledge-cell__error"
@@ -121,62 +141,20 @@
         </div>
       </TableState>
 
-      <div class="knowledge-pager">
-        <BaseButton
-          variant="neutral"
-          :disabled="loading || page <= 1"
-          @click="changePage(page - 1)"
-        >
-          上一页
-        </BaseButton>
-        <span>第 {{ page }} / {{ totalPages }} 页</span>
-        <BaseButton
-          variant="neutral"
-          :disabled="loading || page >= totalPages"
-          @click="changePage(page + 1)"
-        >
-          下一页
-        </BaseButton>
-      </div>
-    </section>
-
-    <section class="ops-panel ops-panel--rise knowledge-panel" style="--i: 2" aria-label="检索测试">
-      <div class="ops-section-heading">
-        <h2>检索测试</h2>
-        <span>按语义召回已启用的知识片段</span>
-      </div>
-      <form class="knowledge-search" @submit.prevent="runSearch">
-        <input
-          v-model="searchForm.query"
-          class="ops-input knowledge-search__input"
-          maxlength="500"
-          placeholder="输入规则或帮助问题"
-          aria-label="检索内容"
-        />
-        <input
-          v-model="searchForm.category"
-          class="ops-input knowledge-search__category"
-          maxlength="64"
-          placeholder="分类（可选）"
-          aria-label="检索分类"
-        />
-        <BaseButton type="submit" :loading="searching" :disabled="!searchForm.query.trim()">
-          检索
-        </BaseButton>
-      </form>
-      <p v-if="searchError" class="ops-alert ops-alert--error" role="alert">{{ searchError }}</p>
-      <p v-else-if="searched && searchHits.length === 0" class="ops-inline-note">没有匹配片段</p>
-      <ul v-if="searchHits.length > 0" class="knowledge-hits">
-        <li v-for="hit in searchHits" :key="hit.kbDocId + ':' + hit.chunkIndex" class="knowledge-hit">
-          <div class="knowledge-hit__head">
-            <strong>{{ hit.title }}</strong>
-            <span>{{ hit.section || hit.category }}</span>
-            <span>相似度 {{ hit.score.toFixed(3) }}</span>
-            <BaseButton variant="quiet" @click="downloadByKey(hit.fileKey, hit.title)">原件</BaseButton>
-          </div>
-          <p>{{ hit.snippet }}</p>
-        </li>
-      </ul>
+      <!--
+        翻页交给组件库：页码、上一页/下一页的禁用态、总页数截断都由分页器自己算，
+        页面只需回传页码给后端。加载中禁用，避免连点翻页把请求顺序打乱。
+      -->
+      <el-pagination
+        class="knowledge-pager"
+        layout="prev, pager, next"
+        background
+        :total="total"
+        :page-size="pageSize"
+        :current-page="page"
+        :disabled="loading"
+        @current-change="changePage"
+      />
     </section>
 
     <dialog ref="formDialog" class="ops-dialog" @cancel="onFormCancel">
@@ -204,7 +182,7 @@
               :aria-invalid="!!formErrors.category"
             >
               <option value="" disabled>请选择分类</option>
-              <option v-for="item in categories" :key="item" :value="item">{{ item }}</option>
+              <option v-for="item in categories" :key="item.code" :value="item.code">{{ item.label }}</option>
             </select>
           </FormField>
           <FormField id="knowledge-file" label="文档" :error="formErrors.file">
@@ -263,7 +241,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import {
   createKnowledgeDocument,
   deleteKnowledgeDocument,
@@ -272,12 +250,11 @@ import {
   listKnowledgeDocuments,
   reindexKnowledge,
   reindexKnowledgeDocument,
-  searchKnowledge,
   setKnowledgeDocumentEnabled,
   updateKnowledgeDocument,
   uploadKnowledgeFile,
+  type KnowledgeCategory,
   type KnowledgeDocument,
-  type KnowledgeSearchHit,
 } from '../../api/ai-knowledge.ts'
 import { deleteManagedFile } from '../../api/files.ts'
 import { describeApiError } from '../../api/http.ts'
@@ -312,15 +289,21 @@ const filters = reactive({
 })
 
 /** 分类候选只来自服务端白名单，页面不维护第二份分类清单。 */
-const categories = ref<string[]>([])
+const categories = ref<KnowledgeCategory[]>([])
 
-/** 拉取分类白名单；失败时下拉为空，提交仍由服务端校验兜底。 */
+/** 拉取分类白名单与展示名称；失败时下拉为空，提交仍由服务端校验兜底。 */
 async function loadCategories(): Promise<void> {
   try {
     categories.value = await fetchKnowledgeCategories()
   } catch {
     categories.value = []
   }
+}
+
+/** 分类编码转中文名称；未知编码按原文展示，避免新分类显示为空。 */
+function categoryLabel(code: string | null | undefined): string {
+  if (!code) return ''
+  return categories.value.find((item) => item.code === code)?.label || code
 }
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
@@ -348,11 +331,23 @@ function statusClass(document: KnowledgeDocument): string {
   return 'ops-status--open'
 }
 
+/** 进度百分比只接受 0-100，避免历史数据或异常值撑破进度条。 */
+function progressPercent(document: KnowledgeDocument): number {
+  return Math.max(0, Math.min(100, document.indexProgress ?? 0))
+}
+
 /** 读取当前页，只接受最新一次请求结果，避免筛选切换时旧响应覆盖新列表。 */
-async function loadPage(): Promise<void> {
+/**
+ * 读取当前页，只接受最新一次请求结果，避免筛选切换时旧响应覆盖新列表。
+ *
+ * @param silent 轮询刷新时为 true：不切换整页 loading，也不因一次轮询失败清空列表
+ */
+async function loadPage(silent = false): Promise<void> {
   const version = ++listVersion
-  loading.value = true
-  loadError.value = ''
+  if (!silent) {
+    loading.value = true
+    loadError.value = ''
+  }
   try {
     const result = await listKnowledgeDocuments({
       keyword: filters.keyword.trim() || undefined,
@@ -368,16 +363,78 @@ async function loadPage(): Promise<void> {
     // 删除最后一页的最后一条后，当前页可能已越界，回退一页重新读取。
     if (result.items.length === 0 && result.total > 0 && page.value > 1) {
       page.value -= 1
-      await loadPage()
+      await loadPage(silent)
     }
   } catch (reason) {
     if (version !== listVersion) return
-    documents.value = []
-    total.value = 0
-    loadError.value = describeApiError(reason, '知识文档加载失败，请稍后重试。')
+    if (!silent) {
+      documents.value = []
+      total.value = 0
+      loadError.value = describeApiError(reason, '知识文档加载失败，请稍后重试。')
+    }
   } finally {
-    if (version === listVersion) loading.value = false
+    if (version === listVersion) {
+      if (!silent) loading.value = false
+      // 列表里出现索引中状态时自动开始轮询，进度结束后停止。
+      syncIndexPolling()
+    }
   }
+}
+
+/** 轮询句柄；只存在一个，避免重复触发请求。 */
+let indexPollTimer: number | null = null
+
+/** 上一轮轮询是否还在途，防止慢请求叠加。 */
+let indexPollBusy = false
+
+/** 登记后短暂观察索引是否启动；异步任务可能晚一两秒才把状态改成 INDEXING。 */
+let indexWatchUntil = 0
+
+/** 是否还有需要跟踪的索引活动：本地请求进行中、观察窗口内或列表中存在索引中状态。 */
+function hasIndexActivity(): boolean {
+  return (
+    reindexing.value ||
+    busyId.value !== null ||
+    Date.now() < indexWatchUntil ||
+    documents.value.some((item) => item.indexStatus === 'INDEXING')
+  )
+}
+
+/** 登记、替换或启用成功后调用：给异步索引留出启动窗口，期间持续轮询。 */
+function watchIndexing(milliseconds = 15000): void {
+  indexWatchUntil = Date.now() + milliseconds
+  startIndexPolling()
+}
+
+/**
+ * 开始每 3 秒静默刷新列表；只在有索引活动时运行。
+ *
+ * <p>一次轮询只是两条走索引的小查询（条件计数 + 当前页），索引期间总量也只有几十次，
+ * 对数据库的压力远低于 embedding 本身。这里再做三层收敛：索引结束立即停、页面不可见
+ * 不发请求、上一轮未返回时跳过，避免后台标签页或慢网络把请求叠起来。</p>
+ */
+function startIndexPolling(): void {
+  if (indexPollTimer !== null) return
+  indexPollTimer = window.setInterval(() => {
+    if (document.visibilityState === 'hidden' || loading.value || indexPollBusy) return
+    indexPollBusy = true
+    void loadPage(true).finally(() => {
+      indexPollBusy = false
+    })
+  }, 3000)
+}
+
+/** 停止轮询并释放定时器。 */
+function stopIndexPolling(): void {
+  if (indexPollTimer === null) return
+  window.clearInterval(indexPollTimer)
+  indexPollTimer = null
+}
+
+/** 按当前索引活动启停轮询。 */
+function syncIndexPolling(): void {
+  if (hasIndexActivity()) startIndexPolling()
+  else stopIndexPolling()
 }
 
 /** 筛选条件变化后回到第一页重新查询。 */
@@ -424,6 +481,8 @@ async function reindexOne(document: KnowledgeDocument): Promise<void> {
   busyId.value = document.id
   actionError.value = ''
   actionNotice.value = ''
+  // 重建请求会一直阻塞到 embedding 写完，先开轮询才能在中途看到进度。
+  syncIndexPolling()
   try {
     const result = await reindexKnowledgeDocument(document.id)
     actionNotice.value = `《${document.title}》重建完成，写入 ${result.chunks} 个知识块。`
@@ -432,6 +491,7 @@ async function reindexOne(document: KnowledgeDocument): Promise<void> {
     actionError.value = describeApiError(reason, '重建失败，请稍后重试。')
   } finally {
     busyId.value = null
+    syncIndexPolling()
   }
 }
 
@@ -443,12 +503,17 @@ async function toggleEnabled(document: KnowledgeDocument): Promise<void> {
   actionNotice.value = ''
   try {
     await setKnowledgeDocumentEnabled(document.id, !document.enabled)
-    notify(document.enabled ? '已停用，向量已清理。' : '已启用，等待索引完成。')
+    if (!document.enabled) {
+      // 启用后后端会立即异步补建向量，开启观察窗口让页面自动跟上进度。
+      watchIndexing()
+    }
+    notify(document.enabled ? '已停用，向量已清理。' : '已启用，正在索引。')
     await loadPage()
   } catch (reason) {
     actionError.value = describeApiError(reason, '状态更新失败，请稍后重试。')
   } finally {
     busyId.value = null
+    syncIndexPolling()
   }
 }
 
@@ -463,6 +528,8 @@ async function runReindex(force: boolean): Promise<void> {
   reindexAllError.value = ''
   actionError.value = ''
   actionNotice.value = ''
+  // 批量重建逐篇执行，同样在请求期间轮询列表才能看到当前篇的进度。
+  syncIndexPolling()
   try {
     const result = await reindexKnowledge(force)
     actionNotice.value = `重建完成：处理 ${result.attempted} 篇，成功 ${result.succeeded} 篇，失败 ${result.failed} 篇，写入 ${result.chunks} 个知识块。`
@@ -474,6 +541,7 @@ async function runReindex(force: boolean): Promise<void> {
     else actionError.value = message
   } finally {
     reindexing.value = false
+    syncIndexPolling()
   }
 }
 
@@ -579,7 +647,7 @@ async function saveForm(): Promise<void> {
         category: form.category.trim(),
         fileKey,
       })
-      notify('已登记，等待索引完成。')
+      notify('已登记，正在索引。')
     } else {
       await updateKnowledgeDocument(editingId.value, {
         version: editingVersion.value,
@@ -587,8 +655,10 @@ async function saveForm(): Promise<void> {
         category: form.category.trim(),
         fileKey,
       })
-      notify('已保存，内容变化将触发重建。')
+      notify('已保存，内容变化将自动重建。')
     }
+    // 后端登记成功后已异步触发索引，先开观察窗口再刷新，避免错过 INDEXING 状态。
+    watchIndexing()
     formDialog.value?.close()
     await loadPage()
   } catch (reason) {
@@ -665,38 +735,14 @@ async function downloadByKey(fileKey: string, fallbackName: string): Promise<voi
   }
 }
 
-const searchForm = reactive({ query: '', category: '' })
-const searching = ref(false)
-const searched = ref(false)
-const searchError = ref('')
-const searchHits = ref<KnowledgeSearchHit[]>([])
-
-/** 检索测试只读，不改变索引；结果用于确认文档是否能被帮助中心召回。 */
-async function runSearch(): Promise<void> {
-  const query = searchForm.query.trim()
-  if (!query || searching.value) return
-  searching.value = true
-  searchError.value = ''
-  searched.value = false
-  try {
-    const result = await searchKnowledge({
-      query,
-      category: searchForm.category.trim() || undefined,
-      topK: 5,
-    })
-    searchHits.value = result.hits
-    searched.value = true
-  } catch (reason) {
-    searchHits.value = []
-    searchError.value = describeApiError(reason, '检索失败，请稍后重试。')
-  } finally {
-    searching.value = false
-  }
-}
-
 onMounted(() => {
   void loadCategories()
   loadPage()
+})
+
+// 离开页面必须清掉轮询，否则会继续在后台请求列表。
+onBeforeUnmount(() => {
+  stopIndexPolling()
 })
 </script>
 
@@ -754,64 +800,51 @@ onMounted(() => {
   color: var(--ops-danger);
 }
 
+.knowledge-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.knowledge-progress__track {
+  display: block;
+  flex: none;
+  width: 88px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--ops-radius-pill);
+  background: var(--ops-surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--ops-border-soft);
+}
+
+.knowledge-progress__bar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ops-honey), var(--ops-accent-strong));
+  transition: transform var(--ops-dur-base) var(--ops-ease);
+}
+
+.knowledge-progress__text {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ops-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .knowledge-progress__bar {
+    transition: none;
+  }
+}
+
+/* 分页器根节点自带弹性布局，这里只负责贴右与上边距，不改组件内部尺寸。 */
 .knowledge-pager {
-  display: flex;
-  align-items: center;
   justify-content: flex-end;
-  gap: 12px;
   margin-top: 14px;
-  font-size: 12px;
-  color: var(--ops-muted);
-}
-
-.knowledge-search {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.knowledge-search__input {
-  flex: 1 1 260px;
-}
-
-.knowledge-search__category {
-  flex: 0 1 180px;
-}
-
-.knowledge-hits {
-  display: grid;
-  gap: 12px;
-  margin: 16px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.knowledge-hit {
-  padding: 14px;
-  border: 1px solid var(--ops-border-soft);
-  border-radius: var(--ops-radius-card);
-  background: rgb(255 255 255 / 72%);
-}
-
-.knowledge-hit__head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--ops-muted);
-}
-
-.knowledge-hit__head strong {
-  font-size: 13px;
-  color: var(--ops-ink);
-}
-
-.knowledge-hit p {
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ops-ink-secondary);
 }
 
 .knowledge-file {

@@ -45,11 +45,12 @@ describe('菜单权限矩阵', () => {
  * 全平台评价入口静默丢掉；其他角色不应看到该入口。
  */
 describe('general manager navigation', () => {
-  it('保留文档要求的 10 个业务入口', () => {
+  it('保留业务入口并包含知识库', () => {
     const names = navigationForRole('GENERAL_MANAGER').map((item) => item.name)
     // 消息中心不在文档的业务入口统计内，单独排除后按文档核对。
     const businessNames = names.filter((name) => name !== 'notifications')
-    expect(businessNames).toHaveLength(10)
+    // 知识库是后续新增的管理入口，总经理与系统管理员可见，因此统计从 10 调整为 11。
+    expect(businessNames).toHaveLength(11)
     expect(businessNames).toEqual(
       expect.arrayContaining([
         'restaurants',
@@ -59,6 +60,7 @@ describe('general manager navigation', () => {
         'tickets',
         'coupons',
         'announcements',
+        'ai-knowledge',
         'scopes',
         'stats',
         'reports',
