@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import {
   ACCOUNT_ALLOWED_ROLES,
+  AI_CONFIG_ALLOWED_ROLES,
   AI_KNOWLEDGE_ALLOWED_ROLES,
   ANNOUNCEMENT_ALLOWED_ROLES,
   AUDIT_ALLOWED_ROLES,
@@ -175,6 +176,12 @@ const router = createRouter({
           name: 'ai-knowledge',
           component: () => import('../pages/ai/KnowledgeBaseView.vue'),
           meta: { allowedRoles: AI_KNOWLEDGE_ALLOWED_ROLES },
+        },
+        {
+          path: 'ai-config',
+          name: 'ai-config',
+          component: () => import('../pages/ai/AiConfigView.vue'),
+          meta: { allowedRoles: AI_CONFIG_ALLOWED_ROLES },
         },
         {
           path: 'stats',

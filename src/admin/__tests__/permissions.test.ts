@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  AI_CONFIG_ALLOWED_ROLES,
   CATALOG_ALLOWED_ROLES,
   CATALOG_WRITE_ALLOWED_ROLES,
   MERCHANT_NOTIFICATION_ALLOWED_ROLES,
@@ -35,6 +36,15 @@ describe('菜单权限矩阵', () => {
     expect(roleCanAccess('RESTAURANT_MANAGER', MERCHANT_NOTIFICATION_ALLOWED_ROLES)).toBe(true)
     expect(roleCanAccess('GENERAL_MANAGER', MERCHANT_NOTIFICATION_ALLOWED_ROLES)).toBe(false)
     expect(roleCanAccess('SYSTEM_ADMIN', MERCHANT_NOTIFICATION_ALLOWED_ROLES)).toBe(false)
+  })
+
+  it('AI 场景与 Prompt 配置只对系统管理员开放', () => {
+    expect(roleCanAccess('SYSTEM_ADMIN', AI_CONFIG_ALLOWED_ROLES)).toBe(true)
+    expect(roleCanAccess('GENERAL_MANAGER', AI_CONFIG_ALLOWED_ROLES)).toBe(false)
+    expect(roleCanAccess('RESTAURANT_MANAGER', AI_CONFIG_ALLOWED_ROLES)).toBe(false)
+    expect(navigationForRole('SYSTEM_ADMIN').some((item) => item.name === 'ai-config')).toBe(true)
+    expect(navigationForRole('GENERAL_MANAGER').some((item) => item.name === 'ai-config')).toBe(false)
+    expect(pageTitle('ai-config')).toBe('AI 场景与 Prompt')
   })
 })
 

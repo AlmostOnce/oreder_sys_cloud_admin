@@ -592,6 +592,7 @@ const NAV_ICONS: Record<string, string[]> = {
     'M12.3 8.2a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4',
   ],
   'ai-knowledge': ['M4 3.5h8l4 4v9H4Z', 'M12 3.5v4h4', 'M7 12h6M7 15h4'],
+  'ai-config': ['M4 4h12v4H4Z', 'M4 10h12v4H4Z', 'M7 6h.01M13 12h.01'],
 }
 
 /** 未知页面返回中性方框图标，避免导航行出现空缺。 */

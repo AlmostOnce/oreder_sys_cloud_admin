@@ -168,6 +168,15 @@ export const FILE_GOVERNANCE_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMI
 export const AI_KNOWLEDGE_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN', 'GENERAL_MANAGER']
 
 /**
+ * AI 场景与 Prompt 配置仅系统管理员可访问。
+ *
+ * 场景级超时、并发、每日配额与 Prompt 版本影响所有用户的模型行为与成本上限；
+ * 后端 AiAdminConfigController 使用类级 {@code hasRole('SYSTEM_ADMIN')}，
+ * 前端隐藏入口不是安全边界。
+ */
+export const AI_CONFIG_ALLOWED_ROLES: readonly AdminRole[] = ['SYSTEM_ADMIN']
+
+/**
  * 通知中心开放给全部运营角色。
  *
  * 消息本身由通知服务按 JWT 用户编号收敛到当前账号，前端不按角色过滤内容；
@@ -346,6 +355,12 @@ export const ADMIN_NAVIGATION: readonly AdminNavigationItem[] = [
     allowedRoles: AI_KNOWLEDGE_ALLOWED_ROLES,
   },
   {
+    name: 'ai-config',
+    label: 'AI 场景与 Prompt',
+    description: '配置场景启停、超时、并发与每日配额，管理 Prompt 版本并切换启用版本。',
+    allowedRoles: AI_CONFIG_ALLOWED_ROLES,
+  },
+  {
     name: 'stats',
     label: '经营统计',
     description: '按食堂查看今日、本周、本月流水与趋势，支持自定义区间和单食堂下钻。',
@@ -417,7 +432,7 @@ const ROLE_NAVIGATION_LAYOUT: Record<AdminRole, readonly NavigationLayoutGroup[]
     {
       key: 'content',
       label: '内容治理',
-      names: ['report-queue', 'image-blacklist', 'nickname-blacklist', 'file-governance', 'ai-knowledge'],
+      names: ['report-queue', 'image-blacklist', 'nickname-blacklist', 'file-governance', 'ai-knowledge', 'ai-config'],
     },
     { key: 'operations', label: '平台运营', names: ['announcements', 'tickets'] },
     { key: 'messages', label: '消息', names: ['notifications'] },
