@@ -254,6 +254,12 @@
                       >编辑</BaseButton
                     >
                     <BaseButton
+                      v-if="canWriteCatalog"
+                      variant="quiet"
+                      @click="openSpecDialog(product)"
+                      >规格</BaseButton
+                    >
+                    <BaseButton
                       v-if="product.saleStatus === 1"
                       variant="danger"
                       @click="
@@ -494,6 +500,111 @@
       </form>
     </dialog>
 
+    <!--
+      菜品规格整份编辑弹窗：后端接口早已存在，但前端此前未接入，店主无法在线配置口味规格。
+      草稿本地编辑、点击「保存规格」才一次性 PUT 替换；切换档口会强制关闭并作废进行中的读取。
+    -->
+    <dialog
+      id="catalog-spec-dialog"
+      ref="specDialog"
+      class="ops-dialog ops-dialog--float-host spec-dialog"
+      @cancel="preventCloseWhileBusy($event, specBusy)"
+    >
+      <form v-if="dialogsReady" class="ops-dialog__form" novalidate @submit.prevent="saveSpecs">
+        <div class="ops-dialog__header">
+          <h2>菜品规格{{ specTargetProduct ? ' · ' + specTargetProduct.productName : '' }}</h2>
+        </div>
+        <p v-if="specError" class="ops-alert ops-alert--error" role="alert">
+          {{ specError }}
+        </p>
+        <p v-if="specLoading" class="ops-form-note">正在加载规格…</p>
+
+        <details class="spec-vocab" open>
+          <summary>口味词表参考（{{ TASTE_VOCAB_VERSION }}）</summary>
+          <ul class="spec-vocab__list">
+            <li v-for="row in TASTE_VOCAB_HINT_ROWS" :key="row.label">
+              <strong>{{ row.label }}</strong><span>{{ row.rule }}：{{ row.options }}</span>
+            </li>
+          </ul>
+        </details>
+
+        <div class="spec-group-list">
+          <section v-for="(group, gi) in specDrafts" :key="gi" class="spec-group-card">
+            <div class="spec-group-head">
+              <input
+                v-model="group.name"
+                class="ops-input spec-group-name"
+                maxlength="50"
+                placeholder="规格组名，如：口味"
+                :aria-label="'第 ' + (gi + 1) + ' 组名称'"
+                :disabled="specBusy || specLoading"
+              />
+              <label class="spec-required-check">
+                <input v-model="group.required" type="checkbox" :disabled="specBusy || specLoading" />
+                必选
+              </label>
+              <BaseButton
+                variant="quiet"
+                :disabled="specBusy || specLoading"
+                @click="removeSpecGroup(gi)"
+                >移除组</BaseButton
+              >
+            </div>
+            <div class="spec-option-list">
+              <div v-for="(option, oi) in group.options" :key="oi" class="spec-option-row">
+                <input
+                  v-model="option.name"
+                  class="ops-input spec-option-name"
+                  maxlength="50"
+                  placeholder="选项名"
+                  :aria-label="group.name + ' 第 ' + (oi + 1) + ' 个选项名'"
+                  :disabled="specBusy || specLoading"
+                />
+                <input
+                  v-model="option.priceText"
+                  class="ops-input spec-option-price"
+                  inputmode="decimal"
+                  placeholder="加价 0"
+                  aria-label="选项加价（元）"
+                  :disabled="specBusy || specLoading"
+                />
+                <BaseButton
+                  variant="quiet"
+                  :disabled="specBusy || specLoading"
+                  @click="group.options.splice(oi, 1)"
+                  >移除</BaseButton
+                >
+              </div>
+            </div>
+            <div class="spec-group-foot">
+              <BaseButton
+                variant="quiet"
+                :disabled="specBusy || specLoading || group.options.length >= 20"
+                @click="group.options.push(createSpecOptionDraft())"
+                >添加选项</BaseButton
+              >
+            </div>
+          </section>
+        </div>
+
+        <div class="spec-group-foot">
+          <BaseButton
+            variant="quiet"
+            :disabled="specBusy || specLoading || specDrafts.length >= 10"
+            @click="addSpecGroup"
+            >添加规格组</BaseButton
+          >
+        </div>
+
+        <div class="ops-dialog__actions">
+          <BaseButton variant="neutral" :disabled="specBusy" @click="specDialog?.close()"
+            >取消</BaseButton
+          >
+          <BaseButton type="submit" :loading="specBusy" :disabled="specLoading">保存规格</BaseButton>
+        </div>
+      </form>
+    </dialog>
+
     <ConfirmDialog
       v-model:open="confirmOpen"
       :title="confirmTitle"
@@ -531,8 +642,10 @@ import {
   createProduct,
   disableCategory,
   listCategories,
+  listProductSpecifications,
   listProducts,
   listWindows,
+  replaceProductSpecifications,
   takeProductOffSale,
   updateCategory,
   updateProduct,
@@ -550,6 +663,15 @@ import {
 } from '../../api/files.ts'
 import { describeApiError } from '../../api/http.ts'
 import { ApiError } from '../../auth/errors.ts'
+import {
+  TASTE_VOCAB_HINT_ROWS,
+  TASTE_VOCAB_VERSION,
+  buildSpecSaveRequest,
+  createSpecGroupDraft,
+  createSpecOptionDraft,
+  toSpecDrafts,
+  type SpecGroupDraft,
+} from './spec-model.ts'
 
 /**
  * 档口菜单管理页：查看菜单；店主可维护分类、菜品与图片，餐厅经理只读并保留单品紧急下架。
@@ -596,6 +718,7 @@ const loading = ref(true)
 const loadError = ref('')
 const categoryDialog = ref<HTMLDialogElement | null>(null)
 const productDialog = ref<HTMLDialogElement | null>(null)
+const specDialog = ref<HTMLDialogElement | null>(null)
 const categoryFirstField = ref<HTMLInputElement | null>(null)
 const productFirstField = ref<HTMLInputElement | null>(null)
 /** 分类表单提交中，用于禁用按钮并阻止关闭。 */
@@ -635,6 +758,15 @@ const pendingAction = ref<
 >(null)
 /** 每次加载自增的序号，用于丢弃过期响应。 */
 let loadSequence = 0
+/** 规格弹窗目标菜品；切换档口或关闭弹窗后重置，避免把 A 的规格写到 B。 */
+const specTargetProduct = ref<ProductAdmin | null>(null)
+/** 规格编辑草稿数组；保存时经 buildSpecSaveRequest 校验后一次性提交。 */
+const specDrafts = ref<SpecGroupDraft[]>([])
+const specLoading = ref(false)
+const specBusy = ref(false)
+const specError = ref('')
+/** 规格读取自增序号：防止连续打开不同菜品规格时，慢响应覆盖当前弹窗内容。 */
+let specLoadSequence = 0
 
 const categoryForm = reactive({ categoryName: '', sortOrder: 0, status: 1 })
 const productForm = reactive({
@@ -762,6 +894,11 @@ function resetWindowScopedState(): void {
   editingProduct.value = null
   categoryDialog.value?.close()
   productDialog.value?.close()
+  specLoadSequence++
+  specDialog.value?.close()
+  specTargetProduct.value = null
+  specDrafts.value = []
+  specError.value = ''
   confirmOpen.value = false
   pendingAction.value = null
   confirmError.value = ''
@@ -853,6 +990,75 @@ async function openProductForm(record?: ProductAdmin): Promise<void> {
   await nextTick()
   if (!productDialog.value?.open) productDialog.value?.showModal()
   productFirstField.value?.focus()
+}
+
+/**
+ * 打开菜品规格弹窗并拉取当前启用规格。
+ *
+ * 先记录目标菜品与请求序号再发请求：用户若连续点不同菜品的「规格」，
+ * 只有最后一次请求的结果允许写入 specDrafts，避免串单覆盖。
+ */
+async function openSpecDialog(product: ProductAdmin): Promise<void> {
+  if (!canWriteCatalog.value) return
+  specTargetProduct.value = product
+  specDrafts.value = []
+  specError.value = ''
+  await nextTick()
+  if (!specDialog.value?.open) specDialog.value?.showModal()
+  const sequence = ++specLoadSequence
+  specLoading.value = true
+  try {
+    const list = await listProductSpecifications(product.productId)
+    if (sequence === specLoadSequence && specTargetProduct.value?.productId === product.productId) {
+      specDrafts.value = toSpecDrafts(list)
+    }
+  } catch (error) {
+    if (sequence === specLoadSequence) {
+      specError.value = errorMessage(error, '规格加载失败，请稍后重试。')
+    }
+  } finally {
+    if (sequence === specLoadSequence) specLoading.value = false
+  }
+}
+
+/** 新增规格组（前端与后端一致限制最多 10 组）。 */
+function addSpecGroup(): void {
+  if (specDrafts.value.length >= 10 || specBusy.value) return
+  specDrafts.value.push(createSpecGroupDraft())
+}
+
+/** 本地移除组草稿；只有点击保存后才会由服务端软停用该组。 */
+function removeSpecGroup(index: number): void {
+  if (specBusy.value) return
+  specDrafts.value.splice(index, 1)
+}
+
+/**
+ * 校验并整份提交菜品规格。
+ * 成功后后端通过搜索同步 outbox 异步刷新菜品文档，因此提示店主搜索口味稍后同步。
+ */
+async function saveSpecs(): Promise<void> {
+  if (specBusy.value || specLoading.value || !specTargetProduct.value) return
+  const target = specTargetProduct.value
+  specError.value = ''
+  let payload
+  try {
+    payload = buildSpecSaveRequest(specDrafts.value)
+  } catch (error) {
+    specError.value = error instanceof Error ? error.message : '请检查规格填写内容。'
+    return
+  }
+
+  specBusy.value = true
+  try {
+    await replaceProductSpecifications(target.productId, payload)
+    notify('菜品规格已保存，搜索口味稍后自动同步。')
+    specDialog.value?.close()
+  } catch (error) {
+    specError.value = errorMessage(error, '保存规格失败，请稍后重试。')
+  } finally {
+    specBusy.value = false
+  }
 }
 
 /** 按后端 DTO 约束校验菜品字段，包括金额最多两位小数。 */
@@ -1402,6 +1608,93 @@ onBeforeUnmount(() => {
 
 .ops-catalog-heading {
   margin-bottom: 16px;
+}
+
+/* 规格弹窗比菜品资料弹窗更宽，内部超长时纵向滚动而不是撑出视口。 */
+.ops-dialog.spec-dialog {
+  width: min(860px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.spec-vocab {
+  padding: 10px 12px;
+  border: 1px solid var(--ops-border-soft, var(--ops-border));
+  border-radius: 10px;
+  background: var(--ops-surface-sunken);
+  font-size: 12px;
+}
+
+.spec-vocab summary {
+  color: var(--ops-ink);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.spec-vocab__list {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 2px;
+  padding: 0;
+  list-style: none;
+  color: var(--ops-muted);
+  line-height: 1.5;
+}
+
+.spec-vocab__list strong {
+  display: inline-block;
+  min-width: 36px;
+  margin-right: 6px;
+  color: var(--ops-ink);
+}
+
+.spec-group-list {
+  display: grid;
+  gap: 12px;
+}
+
+.spec-group-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ops-border);
+  border-radius: 10px;
+  background: var(--ops-surface);
+}
+
+.spec-group-head,
+.spec-option-row,
+.spec-group-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.spec-group-name {
+  flex: 1;
+}
+
+.spec-required-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  color: var(--ops-ink);
+  font-size: 13px;
+}
+
+.spec-option-list {
+  display: grid;
+  gap: 8px;
+}
+
+.spec-option-name {
+  flex: 2;
+}
+
+.spec-option-price {
+  flex: 1;
+  min-width: 110px;
 }
 
 @media (max-width: 760px) {

@@ -214,3 +214,69 @@ export function bindProductImage(productId: number, fileKey: string): Promise<Pr
     body: { fileKey },
   })
 }
+
+/** 后端规格选项视图（ProductSpecificationGroupVO.Option）；BigDecimal 序列化可能为数字或字符串。 */
+export interface ProductSpecificationOption {
+  optionId: number
+  name: string
+  additionalPrice: number | string
+  sortOrder: number
+}
+
+/** 后端规格组视图（ProductSpecificationGroupVO）。 */
+export interface ProductSpecificationGroup {
+  groupId: number
+  name: string
+  required: boolean
+  sortOrder: number
+  options: ProductSpecificationOption[]
+}
+
+/**
+ * 规格整份替换请求（与后端 ProductSpecificationsSaveRequest 对齐）。
+ *
+ * 语义为「整份替换启用配置」：不在 groups 中的旧组、不在 options 中的旧选项都会被服务端软停用；
+ * 已有组/选项必须带回原 groupId/optionId，省略编号的新项按新建处理（传 null 不触发 @Positive 校验）。
+ */
+export interface ProductSpecificationsSaveRequest {
+  groups: Array<{
+    groupId: number | null
+    name: string
+    required: boolean
+    sortOrder: number
+    options: Array<{
+      optionId: number | null
+      name: string
+      additionalPrice: number
+      sortOrder: number
+    }>
+  }>
+}
+
+/**
+ * 读取菜品当前启用的规格组与选项。
+ * 后端允许 STALL_MANAGER 与 RESTAURANT_MANAGER 读取；停用配置不会返回。
+ */
+export function listProductSpecifications(
+  productId: number,
+  signal?: AbortSignal,
+): Promise<ProductSpecificationGroup[]> {
+  return apiRequest<ProductSpecificationGroup[]>(
+    '/products/admin/products/' + productId + '/specifications',
+    { signal },
+  )
+}
+
+/**
+ * 整份替换菜品规格（仅 STALL_MANAGER，服务端校验窗口归属并写审计）。
+ * 保存成功后后端通过搜索同步 outbox 异步刷新菜品搜索文档（含口味标签）。
+ */
+export function replaceProductSpecifications(
+  productId: number,
+  request: ProductSpecificationsSaveRequest,
+): Promise<ProductSpecificationGroup[]> {
+  return apiRequest<ProductSpecificationGroup[]>(
+    '/products/admin/products/' + productId + '/specifications',
+    { method: 'PUT', body: request },
+  )
+}

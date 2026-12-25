@@ -4,7 +4,12 @@ const { request } = vi.hoisted(() => ({ request: vi.fn() }))
 
 vi.mock('../../auth/runtime.ts', () => ({ authSession: { request } }))
 
-import { bindWindowImage, bindWindowImages } from '../catalog.ts'
+import {
+  bindWindowImage,
+  bindWindowImages,
+  listProductSpecifications,
+  replaceProductSpecifications,
+} from '../catalog.ts'
 
 /**
  * 档口图片接口契约。
@@ -43,6 +48,34 @@ describe('window image api', () => {
     expect(request).toHaveBeenCalledWith('/products/admin/windows/7/image', {
       method: 'PUT',
       body: { fileKey: 'ccc' },
+    })
+  })
+})
+
+/**
+ * 菜品规格接口契约：后端 ProductSpecificationController 路径固定为
+ * /products/admin/products/{productId}/specifications，保存为 PUT 整份替换。
+ */
+describe('product specification api', () => {
+  beforeEach(() => {
+    request.mockReset()
+    request.mockResolvedValue([])
+  })
+
+  it('读取规格走 GET 且携带取消信号', async () => {
+    const controller = new AbortController()
+    await listProductSpecifications(42, controller.signal)
+    expect(request).toHaveBeenCalledWith('/products/admin/products/42/specifications', {
+      signal: controller.signal,
+    })
+  })
+
+  it('保存规格走 PUT 并原样提交整份 groups（空组表示清空）', async () => {
+    const payload = { groups: [] as Array<never> }
+    await replaceProductSpecifications(42, payload)
+    expect(request).toHaveBeenCalledWith('/products/admin/products/42/specifications', {
+      method: 'PUT',
+      body: { groups: [] },
     })
   })
 })
