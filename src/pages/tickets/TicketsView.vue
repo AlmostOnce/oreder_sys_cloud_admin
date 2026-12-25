@@ -209,6 +209,103 @@
             </ul>
           </section>
 
+          <section class="ticket-section" aria-labelledby="ticket-ai-title">
+            <div class="ticket-ai-head">
+              <h3 id="ticket-ai-title">AI 辅助参考</h3>
+              <BaseButton
+                v-if="detail.status !== 'CLOSED'"
+                variant="neutral"
+                :loading="aiDraftBusy"
+                :disabled="!!actionBusy || categoryBusy"
+                @click="requestAiDraft(!!aiDraft)"
+              >
+                {{ aiDraft ? '重新生成' : '生成草稿' }}
+              </BaseButton>
+            </div>
+
+            <div class="ticket-category-bar">
+              <label class="ticket-category-select">
+                <span>分类</span>
+                <el-select
+                  v-model="categoryChoice"
+                  class="ticket-filter-select"
+                  :disabled="detail.status === 'CLOSED' || !!actionBusy || categoryBusy"
+                >
+                  <el-option
+                    v-for="opt in categoryOptions"
+                    :key="opt.value"
+                    :value="opt.value"
+                    :label="opt.label"
+                  />
+                </el-select>
+              </label>
+              <BaseButton
+                v-if="detail.status !== 'CLOSED'"
+                variant="neutral"
+                :loading="categoryBusy"
+                :disabled="!!actionBusy || aiDraftBusy || categoryChoice === detail.category"
+                @click="saveCategory(categoryChoice)"
+              >
+                保存分类
+              </BaseButton>
+            </div>
+
+            <p v-if="aiDraftError" class="ticket-ai-error" role="alert">{{ aiDraftError }}</p>
+
+            <div v-if="aiDraft" class="ticket-ai-draft">
+              <div class="ticket-ai-draft__meta">
+                <span v-if="aiDraft.suggestedCategoryLabel">
+                  建议分类：{{ aiDraft.suggestedCategoryLabel }}
+                </span>
+                <BaseButton
+                  v-if="
+                    aiDraft.suggestedCategory &&
+                    aiDraft.suggestedCategory !== detail.category &&
+                    detail.status !== 'CLOSED'
+                  "
+                  variant="quiet"
+                  :loading="categoryBusy"
+                  :disabled="!!actionBusy || aiDraftBusy"
+                  @click="saveCategory(aiDraft.suggestedCategory)"
+                >
+                  采纳分类
+                </BaseButton>
+              </div>
+              <p class="ticket-ai-draft__content">{{ aiDraft.draftContent }}</p>
+              <div v-if="detail.status === 'PROCESSING'" class="ticket-ai-draft__actions">
+                <BaseButton
+                  variant="neutral"
+                  :disabled="!!actionBusy || aiDraftBusy || categoryBusy"
+                  @click="fillDraftIntoReply"
+                >
+                  填入回复框
+                </BaseButton>
+              </div>
+            </div>
+
+            <div class="ticket-ai-similar">
+              <h4>相似工单</h4>
+              <p v-if="similarLoading" class="ticket-state">正在检索相似工单…</p>
+              <p v-else-if="similarError" class="ticket-ai-error" role="status">{{ similarError }}</p>
+              <p v-else-if="similarItems.length === 0" class="ticket-state">暂无相似工单。</p>
+              <ul v-else class="ticket-similar-list">
+                <li v-for="item in similarItems" :key="item.ticketId">
+                  <header class="ticket-similar__head">
+                    <span class="ticket-no">{{ item.displayNo }}</span>
+                    <span>{{ item.categoryLabel }}</span>
+                    <span class="ticket-similar__score">
+                      相似度 {{ Math.round(item.similarity * 100) }}%
+                    </span>
+                  </header>
+                  <p class="ticket-similar__text">{{ item.description }}</p>
+                  <p v-if="item.latestStaffReply" class="ticket-similar__reply">
+                    历史回复：{{ item.latestStaffReply }}
+                  </p>
+                </li>
+              </ul>
+            </div>
+          </section>
+
           <section class="ticket-section" aria-labelledby="ticket-timeline-title">
             <h3 id="ticket-timeline-title">处理时间线</h3>
             <p v-if="detail.messages.length === 0" class="ticket-state">还没有处理记录。</p>
@@ -367,10 +464,17 @@ import {
   acceptManagementTicket,
   addManagementTicketNote,
   closeManagementTicket,
+  fetchSimilarTickets,
+  generateTicketAiDraft,
   getManagementTicket,
+  getTicketAiDraft,
   listManagementTickets,
   replyManagementTicket,
+  ticketCategoryOptions,
+  updateManagementTicketCategory,
   type ManagementTicket,
+  type SimilarTicketItem,
+  type TicketAiDraft,
   type TicketStatus,
   type TicketType,
 } from '../../api/tickets.ts'
@@ -426,6 +530,24 @@ const noteError = ref('')
 const closeOpen = ref(false)
 const closeBusy = ref(false)
 const closeError = ref('')
+
+/** AI 辅助区状态：与回复表单解耦，失败不影响人工处理工单。 */
+const similarItems = ref<SimilarTicketItem[]>([])
+const similarLoading = ref(false)
+const similarError = ref('')
+const aiDraft = ref<TicketAiDraft | null>(null)
+const aiDraftBusy = ref(false)
+const aiDraftError = ref('')
+const categoryChoice = ref('')
+const categoryBusy = ref(false)
+
+/** AI 请求令牌：切换或关闭详情时递增，用于丢弃过期的异步响应。 */
+let aiLoadToken = 0
+
+/** 当前工单类型对应的分类白名单。 */
+const categoryOptions = computed(() =>
+  detail.value ? ticketCategoryOptions(detail.value.type) : [],
+)
 
 /** 队列请求令牌，快速切换状态时丢弃过期响应。 */
 let loadToken = 0
@@ -544,9 +666,49 @@ async function openDetail(ticket: ManagementTicket): Promise<void> {
   noteContent.value = ''
   noteError.value = ''
   closeError.value = ''
+  resetAiAssist()
+  const token = ++aiLoadToken
   await nextTick()
   if (detailDialog.value && !detailDialog.value.open) detailDialog.value.showModal()
   await fetchDetail()
+  if (token === aiLoadToken && detail.value) {
+    void loadAiAssist(activeTicketId.value, token)
+  }
+}
+
+/** 清空上一次详情遗留的 AI 草稿、相似结果与分类选择。 */
+function resetAiAssist(): void {
+  similarItems.value = []
+  similarLoading.value = false
+  similarError.value = ''
+  aiDraft.value = null
+  aiDraftBusy.value = false
+  aiDraftError.value = ''
+  categoryBusy.value = false
+  categoryChoice.value = detail.value?.category ?? ''
+}
+
+/**
+ * 并行读取已保存草稿与相似工单参考；任一路失败只在该区域提示，不阻塞工单处理。
+ */
+async function loadAiAssist(ticketId: string, token: number): Promise<void> {
+  similarLoading.value = true
+  similarError.value = ''
+  const [draftResult, similarResult] = await Promise.allSettled([
+    getTicketAiDraft(ticketId),
+    fetchSimilarTickets(ticketId, 5),
+  ])
+  if (token !== aiLoadToken || ticketId !== activeTicketId.value) return
+
+  if (draftResult.status === 'fulfilled') {
+    aiDraft.value = draftResult.value
+  }
+  if (similarResult.status === 'fulfilled') {
+    similarItems.value = similarResult.value
+  } else {
+    similarError.value = '相似工单检索暂不可用。'
+  }
+  similarLoading.value = false
 }
 
 /** 读取当前工单详情；失败时保留对话框并允许重试。 */
@@ -572,7 +734,8 @@ function retryDetail(): void {
 
 /** 请求进行中禁止关闭，避免结果返回时对话框已不存在。 */
 function closeDetail(): void {
-  if (actionBusy.value || closeBusy.value) return
+  if (actionBusy.value || closeBusy.value || aiDraftBusy.value || categoryBusy.value) return
+  aiLoadToken++
   detailDialog.value?.close()
   detail.value = null
   activeTicketId.value = ''
@@ -593,6 +756,53 @@ function onDetailCancel(event: Event): void {
 function applyTicket(ticket: ManagementTicket): void {
   detail.value = ticket
   tickets.value = tickets.value.map((item) => (item.ticketId === ticket.ticketId ? ticket : item))
+}
+
+/**
+ * 生成（force=true 时重新生成）AI 回复草稿。
+ * 草稿只写入数据库与当前面板，绝不自动填入或自动发表给学生。
+ */
+async function requestAiDraft(force: boolean): Promise<void> {
+  if (!detail.value || aiDraftBusy.value || categoryBusy.value) return
+  const ticketId = detail.value.ticketId
+  const token = aiLoadToken
+  aiDraftBusy.value = true
+  aiDraftError.value = ''
+  try {
+    const draft = await generateTicketAiDraft(ticketId, force)
+    if (token !== aiLoadToken || ticketId !== activeTicketId.value) return
+    aiDraft.value = draft
+  } catch (error) {
+    if (token !== aiLoadToken) return
+    aiDraftError.value = describeApiError(error, '草稿生成失败，请稍后重试。')
+  } finally {
+    if (token === aiLoadToken) aiDraftBusy.value = false
+  }
+}
+
+/** 人工确认修改分类（含采纳 AI 建议分类）；成功后同步详情与列表行。 */
+async function saveCategory(category: string): Promise<void> {
+  if (!detail.value || categoryBusy.value || !category) return
+  categoryBusy.value = true
+  actionError.value = ''
+  try {
+    const updated = await updateManagementTicketCategory(detail.value.ticketId, category)
+    applyTicket(updated)
+    categoryChoice.value = updated.category
+    notify('分类已更新。')
+  } catch (error) {
+    aiDraftError.value = describeApiError(error, '分类更新失败，请稍后重试。')
+  } finally {
+    categoryBusy.value = false
+  }
+}
+
+/** 把 AI 草稿复制到公开回复输入框；是否发送仍由处理人点击「发表回复」决定。 */
+function fillDraftIntoReply(): void {
+  if (!aiDraft.value) return
+  replyContent.value = aiDraft.value.draftContent.slice(0, 1000)
+  replyError.value = ''
+  document.getElementById('ticket-reply')?.focus()
 }
 
 /** 受理当前工单。 */
@@ -1063,6 +1273,129 @@ function formatTime(value: string | null): string {
 
 .ticket-detail__footer {
   margin-top: 20px;
+}
+
+.ticket-ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.ticket-ai-head h3 {
+  margin-bottom: 0;
+}
+
+.ticket-category-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ticket-category-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ops-muted);
+  font-size: 12.5px;
+}
+
+.ticket-category-select .ticket-filter-select {
+  width: 160px;
+}
+
+.ticket-ai-draft {
+  padding: 12px 14px;
+  border: 1px solid var(--ops-border-soft);
+  border-radius: var(--ops-radius-card);
+  background: var(--ops-glass);
+}
+
+.ticket-ai-draft__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ops-ink-secondary);
+  font-size: 12.5px;
+}
+
+.ticket-ai-draft__content {
+  margin: 8px 0 0;
+  color: var(--ops-ink);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ticket-ai-draft__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.ticket-ai-similar {
+  margin-top: 14px;
+}
+
+.ticket-ai-similar h4 {
+  margin: 0 0 8px;
+  color: var(--ops-ink-secondary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ticket-ai-error {
+  margin: 0 0 10px;
+  color: var(--ops-danger);
+  font-size: 12.5px;
+}
+
+.ticket-similar-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ticket-similar-list li {
+  padding: 10px 12px;
+  border: 1px solid var(--ops-border-soft);
+  border-radius: var(--ops-radius-control);
+  background: var(--ops-glass);
+}
+
+.ticket-similar__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ops-muted);
+  font-size: 12px;
+}
+
+.ticket-similar__score {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticket-similar__text,
+.ticket-similar__reply {
+  margin: 6px 0 0;
+  color: var(--ops-ink-secondary);
+  font-size: 12.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.ticket-similar__reply {
+  color: var(--ops-muted);
 }
 
 @media (max-width: 760px) {

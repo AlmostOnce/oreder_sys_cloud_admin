@@ -1,4 +1,4 @@
-import { apiRequest, fetchCursorPage, type CursorPage } from './http.ts'
+import { apiRequest, fetchCursorPage, toQueryString, type CursorPage } from './http.ts'
 
 /**
  * 售后工单的管理端契约。
@@ -170,4 +170,137 @@ export function closeManagementTicket(
     method: 'POST',
     body: { reason: reason?.trim() || null },
   })
+}
+
+/** 相似历史工单参考项，与后端 SimilarTicketVO 对齐（调用前服务端已逐条复核操作者范围）。 */
+export interface SimilarTicketItem {
+  ticketId: string
+  displayNo: string
+  type: TicketType | string
+  typeLabel: string
+  category: string
+  categoryLabel: string
+  status: TicketStatus | string
+  statusLabel: string
+  similarity: number
+  description: string
+  latestStaffReply: string
+  createdAt: string
+}
+
+/** AI 回复草稿，与后端 TicketAiDraftVO 对齐；草稿不会自动发送给学生。 */
+export interface TicketAiDraft {
+  ticketId: string
+  draftContent: string
+  suggestedCategory: string
+  suggestedCategoryLabel: string
+  status: 'DRAFT' | 'SENT' | string
+  promptVersion: number
+  modelName: string
+  createdAt: string | null
+  updatedAt: string | null
+  sentAt: string | null
+}
+
+/** 工单向量补索引批次结果，与后端 TicketIndexBackfillVO 对齐。 */
+export interface TicketIndexBackfillResult {
+  scanned: number
+  changed: number
+  unchanged: number
+  failed: number
+  nextBeforeId: number | null
+  hasMore: boolean
+}
+
+const DINING_CATEGORY_OPTIONS = [
+  { value: 'HYGIENE', label: '卫生/异物' },
+  { value: 'WRONG_ITEM', label: '出餐错误' },
+  { value: 'ATTITUDE', label: '服务态度' },
+  { value: 'WAIT_TIME', label: '等待过久' },
+  { value: 'PORTION_PRICE', label: '分量/价格' },
+  { value: 'OTHER', label: '其他' },
+]
+
+const SOFTWARE_CATEGORY_OPTIONS = [
+  { value: 'CRASH', label: '闪退/卡顿' },
+  { value: 'PAYMENT', label: '支付异常' },
+  { value: 'ORDER', label: '下单/订单异常' },
+  { value: 'DISPLAY', label: '页面显示' },
+  { value: 'ACCOUNT', label: '登录/账号' },
+  { value: 'OTHER', label: '其他' },
+]
+
+/**
+ * 按工单类型返回合法分类白名单（与后端 SupportCategory 一一对应）。
+ * 类型不匹配的分类提交到服务端会返回 400，因此选择器只展示当前类型可选分类。
+ */
+export function ticketCategoryOptions(type: TicketType | string): { value: string; label: string }[] {
+  if (type === 'DINING') return DINING_CATEGORY_OPTIONS
+  if (type === 'SOFTWARE') return SOFTWARE_CATEGORY_OPTIONS
+  return []
+}
+
+/** 检索与目标工单相似的历史工单；服务端逐条按当前操作者餐厅/类型权限过滤。 */
+export function fetchSimilarTickets(
+  ticketId: string,
+  topK = 5,
+  signal?: AbortSignal,
+): Promise<SimilarTicketItem[]> {
+  return apiRequest<SimilarTicketItem[]>(
+    '/support/management/tickets/' + encodeURIComponent(ticketId) + '/similar' + toQueryString({ topK }),
+    { signal },
+  )
+}
+
+/** 读取当前已保存的 AI 草稿；未生成过时返回 null。 */
+export function getTicketAiDraft(
+  ticketId: string,
+  signal?: AbortSignal,
+): Promise<TicketAiDraft | null> {
+  return apiRequest<TicketAiDraft | null>(
+    '/support/management/tickets/' + encodeURIComponent(ticketId) + '/ai-draft',
+    { signal },
+  )
+}
+
+/**
+ * 生成或强制重新生成 AI 草稿。
+ * 只写入草稿表，不会向学生发送任何消息；force=false 时已有草稿会直接复用。
+ */
+export function generateTicketAiDraft(
+  ticketId: string,
+  force = false,
+): Promise<TicketAiDraft> {
+  return apiRequest<TicketAiDraft>(
+    '/support/management/tickets/' +
+      encodeURIComponent(ticketId) +
+      '/ai-draft' +
+      toQueryString({ force: String(force) }),
+    { method: 'POST' },
+  )
+}
+
+/** 人工确认修改工单分类（包括采纳 AI 建议分类）；已关闭工单返回 409。 */
+export function updateManagementTicketCategory(
+  ticketId: string,
+  category: string,
+): Promise<ManagementTicket> {
+  return apiRequest<ManagementTicket>(
+    '/support/management/tickets/' + encodeURIComponent(ticketId) + '/category',
+    {
+      method: 'POST',
+      body: { category },
+    },
+  )
+}
+
+/** 分批补齐存量工单向量索引（仅系统管理员或总经理）。 */
+export function backfillTicketIndex(
+  beforeId?: number | null,
+  limit = 50,
+): Promise<TicketIndexBackfillResult> {
+  return apiRequest<TicketIndexBackfillResult>(
+    '/support/management/tickets/ai-index/backfill' + toQueryString({ beforeId, limit }),
+    { method: 'POST' },
+  )
 }

@@ -7,8 +7,13 @@ vi.mock('../../auth/runtime.ts', () => ({ authSession: { request } }))
 import {
   addManagementTicketNote,
   closeManagementTicket,
+  fetchSimilarTickets,
+  generateTicketAiDraft,
+  getTicketAiDraft,
   listManagementTickets,
   replyManagementTicket,
+  ticketCategoryOptions,
+  updateManagementTicketCategory,
 } from '../tickets.ts'
 
 /**
@@ -73,5 +78,48 @@ describe('tickets api', () => {
       method: 'POST',
       body: { reason: null },
     })
+  })
+
+  it('相似检索与读取草稿走只读 GET 接口', async () => {
+    await fetchSimilarTickets('t-1', 5)
+    expect(request).toHaveBeenCalledWith('/support/management/tickets/t-1/similar?topK=5', {
+      signal: undefined,
+    })
+
+    request.mockClear()
+    await getTicketAiDraft('t-1')
+    expect(request).toHaveBeenCalledWith('/support/management/tickets/t-1/ai-draft', {
+      signal: undefined,
+    })
+  })
+
+  it('生成草稿通过 query 传 force 且不携带回复正文，采纳分类单独走 category 路径', async () => {
+    await generateTicketAiDraft('t-1', true)
+    expect(request).toHaveBeenCalledWith('/support/management/tickets/t-1/ai-draft?force=true', {
+      method: 'POST',
+    })
+
+    request.mockClear()
+    await generateTicketAiDraft('t-1', false)
+    expect(request).toHaveBeenCalledWith('/support/management/tickets/t-1/ai-draft?force=false', {
+      method: 'POST',
+    })
+
+    request.mockClear()
+    await updateManagementTicketCategory('t-1', 'PORTION_PRICE')
+    expect(request).toHaveBeenCalledWith('/support/management/tickets/t-1/category', {
+      method: 'POST',
+      body: { category: 'PORTION_PRICE' },
+    })
+  })
+
+  it('分类白名单按工单类型隔离', () => {
+    const diningCodes = ticketCategoryOptions('DINING').map((item) => item.value)
+    const softwareCodes = ticketCategoryOptions('SOFTWARE').map((item) => item.value)
+    expect(diningCodes).toContain('PORTION_PRICE')
+    expect(diningCodes).not.toContain('CRASH')
+    expect(softwareCodes).toContain('CRASH')
+    expect(softwareCodes).not.toContain('PORTION_PRICE')
+    expect(ticketCategoryOptions('UNKNOWN')).toEqual([])
   })
 })
